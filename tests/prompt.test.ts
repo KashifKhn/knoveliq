@@ -1,0 +1,46 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { buildPrompt, buildQuestion, abstainMessage, type PromptTurn } from '../src/chat/prompt.ts';
+import type { Evidence } from '../src/rag/citations.ts';
+
+const evidence: Evidence[] = [
+  { id: 'S1', documentId: 1, documentName: 'notes.txt', locator: 0, excerpt: 'Revenue rose in Q3.' },
+];
+const history: PromptTurn[] = [{ role: 'user', content: 'Hello' }, { role: 'assistant', content: 'Hi there' }];
+
+test('chatml template wraps system, history and question', () => {
+  const spec = buildPrompt('chatml', { mode: 'general', history, question: 'What is 2+2?' });
+  assert.ok(spec.prompt.startsWith('<|im_start|>system\n'));
+  assert.ok(spec.prompt.includes('<|im_start|>user\nWhat is 2+2?<|im_end|>'));
+  assert.ok(spec.prompt.endsWith('<|im_start|>assistant\n'));
+  assert.deepEqual(spec.stops, ['<|im_end|>']);
+});
+
+test('llama3 template uses its own delimiters', () => {
+  const spec = buildPrompt('llama3', { mode: 'general', history: [], question: 'Hi' });
+  assert.ok(spec.prompt.includes('<|start_header_id|>user<|end_header_id|>'));
+  assert.ok(spec.prompt.endsWith('<|start_header_id|>assistant<|end_header_id|>\n\n'));
+  assert.deepEqual(spec.stops, ['<|eot_id|>']);
+});
+
+test('documents mode demands citations and includes the source block', () => {
+  const spec = buildPrompt('chatml', { mode: 'documents', history: [], question: 'How did revenue do?', evidence });
+  assert.ok(spec.prompt.includes('[S1] notes.txt: Revenue rose in Q3.'));
+  assert.ok(spec.prompt.includes('reply exactly: I could not find supporting evidence'));
+  const question = buildQuestion('documents', 'How did revenue do?', evidence);
+  assert.ok(question.includes('[S1]'));
+});
+
+test('general mode never adds sources', () => {
+  const question = buildQuestion('general', 'Hi', evidence);
+  assert.equal(question, 'Hi');
+});
+
+test('mixed mode allows general knowledge with citations', () => {
+  const spec = buildPrompt('chatml', { mode: 'mixed', history: [], question: 'Q', evidence });
+  assert.ok(spec.prompt.includes('Never invent source labels'));
+});
+
+test('abstain message matches the enforced system contract', () => {
+  assert.equal(abstainMessage, 'I could not find supporting evidence in your selected sources.');
+});
