@@ -32,7 +32,7 @@ let embedding: { key: string; context: LlamaContext } | undefined;
 
 async function release(entry: { context: LlamaContext } | undefined) {
   if (!entry) return;
-  await entry.context.release().catch(() => undefined);
+  await Promise.resolve(entry.context.release()).catch(() => undefined);
 }
 
 async function load(key: string, params: ContextParams, current: { key: string; context: LlamaContext } | undefined) {
@@ -55,12 +55,24 @@ export const llmEngine = {
     generation = await load(`generation:${entry.id}`, { model: entry.path, n_ctx: entry.context, n_batch: 512 }, generation);
   },
 
-  async generate(input: { prompt: string; stops: readonly string[]; maxTokens: number; signal: AbortSignal; onToken: (token: string) => void }): Promise<string> {
+  async generate(input: { prompt: string; stops: readonly string[]; maxTokens: number; temperature?: number; topP?: number; signal: AbortSignal; onToken: (token: string) => void }): Promise<string> {
     if (!generation) throw new EngineError('generate', 'No generation model is loaded.');
     const context = generation.context;
-    const onAbort = () => void context.stopCompletion().catch(() => undefined);
+    const onAbort = () => {
+      try {
+        void Promise.resolve(context.stopCompletion()).catch(() => undefined);
+      } catch {
+        return;
+      }
+    };
     input.signal.addEventListener('abort', onAbort, { once: true });
-    const params: CompletionParams = { prompt: input.prompt, stop: [...input.stops], n_predict: input.maxTokens };
+    const params: CompletionParams = {
+      prompt: input.prompt,
+      stop: [...input.stops],
+      n_predict: input.maxTokens,
+      temperature: input.temperature,
+      top_p: input.topP,
+    };
     try {
       const result = await context.completion(params, (data) => {
         if (data.token) input.onToken(data.token);
@@ -103,7 +115,7 @@ export const embeddingEngine = {
 };
 
 export async function releaseAllEngines(): Promise<void> {
-  await llama().releaseAllLlama().catch(() => undefined);
+  await Promise.resolve(llama().releaseAllLlama()).catch(() => undefined);
   generation = undefined;
   embedding = undefined;
 }
