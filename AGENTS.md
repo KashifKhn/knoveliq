@@ -2,9 +2,10 @@
 
 ## Start here
 
-- [Developer README](Knoveliq_Developer_Docs/README.md) indexes the product scope, architecture, design, roadmap, and engineering rules. Use the root `package.json` scripts and npm lockfile; use `npm test` for host-side checks and `npm run typecheck` after installing dependencies.
-- Build the production Android app from day one: React Native, Expo development builds, Expo Router, and strict TypeScript. Start with [M1](Knoveliq_Developer_Docs/docs/ROADMAP.md#m1--production-foundation-and-first-usable-workflow): skip model setup → import TXT → search offline → open the result → verify persistence after restart. Test native integrations in this app on physical Android with release-like builds; Expo Go cannot validate them. Put generated native config changes in Expo config plugins unless the project deliberately maintains native files.
-- Treat `stitch_knoveliq_ui_ux_design_system/` as read-only. PNGs lead visual decisions; HTML clarifies details or fills gaps. Developer docs govern behavior and feature availability. Build native UI with shared theme tokens, both themes, scalable text, and 48dp touch targets. Bundle fonts and assets locally.
+- [Developer README](docs/Knoveliq_Developer_Docs/README.md) indexes the product scope, architecture, design, roadmap, and engineering rules. Use the root `package.json` scripts and npm lockfile; use `npm test` for host-side checks and `npm run typecheck` after installing dependencies.
+- Verify Android behavior with [docs/TESTING_ANDROID.md](docs/TESTING_ANDROID.md): release-like builds, ADB/UIAutomator bounds, evidence-based checks, and known emulator traps. Treat it as the default procedure for every new page and for whole-app passes.
+- Build the production Android app from day one: React Native, Expo development builds, Expo Router, and strict TypeScript. Start with [M1](docs/Knoveliq_Developer_Docs/docs/ROADMAP.md#m1--production-foundation-and-first-usable-workflow): skip model setup → import TXT → search offline → open the result → verify persistence after restart. Test native integrations in this app on physical Android with release-like builds; Expo Go cannot validate them. Put generated native config changes in Expo config plugins unless the project deliberately maintains native files.
+- Treat `docs/knoveliq_ui_ux_design_system/` as read-only. PNGs lead visual decisions; HTML clarifies details or fills gaps. Developer docs govern behavior and feature availability. Build native UI with shared theme tokens, both themes, scalable text, and 48dp touch targets. Bundle fonts and assets locally.
 
 ## Implementation rules
 
@@ -125,6 +126,8 @@
 - Never rewrite working code unnecessarily.
 
 ## 12. Execution Workflow
+
+Use the available OpenCode tools for reading, searching, and editing files; do not use external scripts or languages for these tasks.
 
 1. Inspect and understand the relevant code before implementing.
 2. Identify the simplest maintainable solution.
