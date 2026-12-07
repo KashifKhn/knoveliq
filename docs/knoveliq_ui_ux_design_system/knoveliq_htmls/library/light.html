@@ -1,0 +1,283 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Knoveliq — Library (Ivory Atelier)</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'aurum-light': '#E8C987',
+        'aurum-mid': '#C79A3B',
+        'aurum-dark': '#8A5C0E',
+        'on-gold': '#1A1206',
+        'light-surface': '#FAF6EF',
+        'light-on-surface': '#1B1524',
+        'light-surface-container-low': '#FFFFFF',
+        'light-surface-container': '#F3EDE2',
+        'light-surface-container-high': '#FFFDF9',
+        'light-on-surface-variant': '#5E5669',
+        'light-on-surface-muted': '#8E8699',
+        'light-outline': '#E6DDCE',
+        'light-primary': '#C79A3B',
+        'light-on-primary': '#1A1206',
+        'light-primary-container': '#F6EBD2',
+        'light-on-primary-container': '#8A5C0E',
+        'light-accent-text': '#8A5C0E',
+        'light-brand-depth': '#3B2252',
+        'light-on-brand-depth': '#FAF6EF',
+        'light-sealed': '#8A5C0E',
+        'light-open': '#6B4BC4',
+        'light-home-network': '#C2476A',
+        'light-warning': '#AD5C0E',
+        'light-error': '#B3283B',
+        'light-success': '#8A5C0E',
+        'dark-surface': '#0D0A12',
+        'dark-on-surface': '#F4EFE7',
+        'dark-surface-container-low': '#15111C',
+        'dark-surface-container': '#1D1826',
+        'dark-surface-container-high': '#262033',
+        'dark-on-surface-variant': '#B3ACBF',
+        'dark-on-surface-muted': '#7D758C',
+        'dark-outline': '#2E2740',
+        'dark-primary': '#D8B36A',
+        'dark-on-primary': '#1A1206',
+        'dark-primary-highlight': '#E8C987',
+        'dark-primary-container': '#2B2315',
+        'dark-on-primary-container': '#D8B36A',
+        'dark-accent-text': '#D8B36A',
+        'dark-brand-depth': '#3A2352',
+        'dark-on-brand-depth': '#F4EFE7',
+        'dark-sealed': '#D8B36A',
+        'dark-open': '#B79CF0',
+        'dark-home-network': '#E58FA5',
+        'dark-warning': '#F2A65A',
+        'dark-error': '#E2606B',
+        'dark-success': '#D8B36A',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'chip': '12px',
+        'button': '16px',
+        'input': '18px',
+        'card': '20px',
+        'sheet': '28px',
+        'full': '9999px',
+      },
+      spacing: {
+        'xs': '4px',
+        'sm': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'page': '20px',
+        'xl': '24px',
+        '2xl': '32px',
+        'section': '40px',
+      },
+      fontFamily: {
+        'display': ['"Fraunces"', 'sans-serif'],
+        'headline': ['"Fraunces"', 'sans-serif'],
+        'title': ['"Fraunces"', 'sans-serif'],
+        'body': ['"Manrope"', 'sans-serif'],
+        'label': ['"Manrope"', 'sans-serif'],
+        'mono': ['"JetBrains Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['32px', { lineHeight: '40px', letterSpacing: '-0.5px', fontWeight: '500' }],
+        'headline-lg': ['22px', { lineHeight: '28px', letterSpacing: '-0.2px', fontWeight: '500' }],
+        'title-md': ['18px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '500' }],
+        'body-lg': ['16px', { lineHeight: '25px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-md': ['13px', { lineHeight: '18px', letterSpacing: '0.1px', fontWeight: '500' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.2px', fontWeight: '500' }],
+        'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'sheet-enter': '280ms',
+        'sheet-exit': '180ms',
+        'gem-pulse': '2400ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'sheet-enter': '0ms',
+        'sheet-exit': '0ms',
+        'gem-pulse': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'sheet-enter': 'cubic-bezier(0.2, 0.9, 0.2, 1)',
+        'sheet-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+        'gem-pulse': 'ease-in-out',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600&amp;family=JetBrains+Mono:wght@400;500&amp;family=Manrope:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; font-variation-settings: 'wght' 300; }
+  </style>
+</head>
+<body class="bg-light-surface text-light-on-surface font-body antialiased">
+  <div class="relative min-h-[884px] w-full max-w-[430px] mx-auto bg-light-surface flex flex-col overflow-x-hidden" data-stitch-vh="min-h-[884px]===min-h-screen">
+
+    <!-- Main Content -->
+    <main class="relative z-10 flex-1 px-page pt-xl pb-[152px] flex flex-col gap-xl">
+
+      <!-- Header -->
+      <header class="flex items-center justify-between gap-md">
+        <div class="flex flex-col gap-xs">
+          <h1 class="font-headline text-display-lg text-light-brand-depth" data-design-text-token="display-lg">Library</h1>
+          <span class="font-mono text-mono-sm text-light-on-surface-variant tabular-nums" data-design-text-token="mono-sm">62 documents · 312 MB</span>
+        </div>
+        <button type="button" aria-label="Toggle grid or list view" class="inline-flex items-center justify-center w-[48px] h-[48px] rounded-full bg-light-surface-container-low border border-light-outline text-light-on-surface-variant">
+          <span class="material-symbols-outlined text-[20px]">view_agenda</span>
+        </button>
+      </header>
+
+      <!-- Search Bar (No AI needed) -->
+      <section aria-label="Search knowledge">
+        <div class="w-full flex items-center gap-sm min-h-[56px] px-lg rounded-input bg-light-surface-container-low border border-light-outline focus-within:border-light-primary">
+          <span class="material-symbols-outlined text-[20px] text-light-on-surface-variant" aria-hidden="true">search</span>
+          <input type="search" placeholder="Search your knowledge" aria-label="Search your knowledge" class="flex-1 min-w-0 bg-transparent border-0 p-0 text-body-md text-light-on-surface placeholder:text-light-on-surface-muted focus:ring-0">
+          <span class="px-sm py-xs rounded-chip bg-light-surface-container border border-light-outline text-label-sm text-light-on-surface-variant shrink-0" data-design-text-token="label-sm">No AI needed</span>
+        </div>
+      </section>
+
+      <!-- Collections 2-Column Grid -->
+      <section aria-label="Collections" class="flex flex-col gap-md">
+        <div class="flex items-baseline justify-between">
+          <h2 class="font-headline text-title-md text-light-on-surface" data-design-text-token="title-md">Collections</h2>
+          <button type="button" class="text-label-md text-light-accent-text" data-design-text-token="label-md">New collection</button>
+        </div>
+
+        <div class="grid grid-cols-2 gap-md items-stretch">
+          <a href="#" class="h-full min-h-[124px] rounded-card bg-light-surface-container-low border border-light-outline p-lg flex flex-col justify-between gap-lg hover:bg-light-surface-container">
+            <div class="flex items-center justify-between">
+              <span class="material-symbols-outlined text-[22px] text-light-accent-text">school</span>
+              <span class="inline-flex items-center gap-xs px-sm py-xs rounded-full bg-light-primary-container text-label-sm text-light-sealed">
+                <span class="material-symbols-outlined text-[12px]">lock</span>
+                <span data-design-text-token="label-sm">Local</span>
+              </span>
+            </div>
+            <div class="flex flex-col gap-xs">
+              <h3 class="font-headline text-title-md text-light-on-surface" data-design-text-token="title-md">University</h3>
+              <span class="font-mono text-mono-sm text-light-on-surface-variant tabular-nums" data-design-text-token="mono-sm">24 docs</span>
+            </div>
+          </a>
+
+          <a href="#" class="h-full min-h-[124px] rounded-card bg-light-surface-container-low border border-light-outline p-lg flex flex-col justify-between gap-lg hover:bg-light-surface-container">
+            <div class="flex items-center justify-between">
+              <span class="material-symbols-outlined text-[22px] text-light-accent-text">work_outline</span>
+            </div>
+            <div class="flex flex-col gap-xs">
+              <h3 class="font-headline text-title-md text-light-on-surface" data-design-text-token="title-md">Business</h3>
+              <span class="font-mono text-mono-sm text-light-on-surface-variant tabular-nums" data-design-text-token="mono-sm">18 docs</span>
+            </div>
+          </a>
+
+          <a href="#" class="h-full min-h-[124px] rounded-card bg-light-surface-container-low border border-light-outline p-lg flex flex-col justify-between gap-lg hover:bg-light-surface-container">
+            <div class="flex items-center justify-between">
+              <span class="material-symbols-outlined text-[22px] text-light-accent-text">bookmark_border</span>
+            </div>
+            <div class="flex flex-col gap-xs">
+              <h3 class="font-headline text-title-md text-light-on-surface" data-design-text-token="title-md">Personal</h3>
+              <span class="font-mono text-mono-sm text-light-on-surface-variant tabular-nums" data-design-text-token="mono-sm">11 docs</span>
+            </div>
+          </a>
+
+          <a href="#" class="h-full min-h-[124px] rounded-card bg-light-surface-container-low border border-light-outline p-lg flex flex-col justify-between gap-lg hover:bg-light-surface-container">
+            <div class="flex items-center justify-between">
+              <span class="material-symbols-outlined text-[22px] text-light-accent-text">article</span>
+            </div>
+            <div class="flex flex-col gap-xs">
+              <h3 class="font-headline text-title-md text-light-on-surface" data-design-text-token="title-md">Saved Articles</h3>
+              <span class="font-mono text-mono-sm text-light-on-surface-variant tabular-nums" data-design-text-token="mono-sm">9 docs</span>
+            </div>
+          </a>
+        </div>
+      </section>
+
+      <!-- Recently Added -->
+      <section aria-label="Recently added" class="flex flex-col gap-md">
+        <div class="flex items-baseline justify-between">
+          <h2 class="font-headline text-title-md text-light-on-surface" data-design-text-token="title-md">Recently added</h2>
+          <a href="#" class="text-label-md text-light-accent-text" data-design-text-token="label-md">All documents</a>
+        </div>
+
+        <div class="flex flex-col gap-sm">
+          <div class="rounded-card bg-light-surface-container-low border border-light-outline px-lg py-md flex items-center justify-between gap-md">
+            <div class="flex items-center gap-md min-w-0">
+              <span class="material-symbols-outlined text-[20px] text-light-accent-text shrink-0">picture_as_pdf</span>
+              <div class="flex flex-col gap-xs min-w-0">
+                <span class="text-label-lg text-light-on-surface truncate" data-design-text-token="label-lg">Business Plan.pdf</span>
+                <span class="font-mono text-mono-sm text-light-on-surface-variant" data-design-text-token="mono-sm">Business · 4.2 MB</span>
+              </div>
+            </div>
+            <span class="material-symbols-outlined text-[18px] text-light-sealed shrink-0" aria-label="Ready">check_circle</span>
+          </div>
+
+          <div class="rounded-card bg-light-surface-container-low border border-light-outline px-lg py-md flex items-center justify-between gap-md">
+            <div class="flex items-center gap-md min-w-0">
+              <span class="material-symbols-outlined text-[20px] text-light-accent-text shrink-0">table_chart</span>
+              <div class="flex flex-col gap-xs min-w-0">
+                <span class="text-label-lg text-light-on-surface truncate" data-design-text-token="label-lg">Financial Records.xlsx</span>
+                <span class="font-mono text-mono-sm text-light-on-surface-variant" data-design-text-token="mono-sm">Business · 1.8 MB</span>
+              </div>
+            </div>
+            <span class="material-symbols-outlined text-[18px] text-light-sealed shrink-0" aria-label="Ready">check_circle</span>
+          </div>
+        </div>
+      </section>
+
+    </main>
+
+    <!-- Floating Import Button -->
+    <div class="fixed bottom-[88px] right-[20px] z-30">
+      <button type="button" class="inline-flex items-center gap-sm min-h-[52px] px-xl rounded-full bg-gradient-to-br from-aurum-light to-aurum-mid text-on-gold shadow-sm">
+        <span class="material-symbols-outlined text-[20px]" aria-hidden="true">add</span>
+        <span class="text-label-lg" data-design-text-token="label-lg">Import</span>
+      </button>
+    </div>
+
+    <!-- Bottom Navigation (4 tabs: Home, Chats, Library active, Models) -->
+    <nav aria-label="Primary navigation" class="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-[430px] z-30 bg-light-surface-container-high/85 backdrop-blur-md border-t border-light-outline px-md py-sm">
+      <ul class="grid grid-cols-4 items-center">
+        <li>
+          <a href="#" class="min-h-[48px] flex flex-col items-center justify-center gap-xs text-light-on-surface-variant hover:text-light-on-surface">
+            <span class="material-symbols-outlined text-[22px]">home</span>
+            <span class="text-label-sm" data-design-text-token="label-sm">Home</span>
+          </a>
+        </li>
+        <li>
+          <a href="#" class="min-h-[48px] flex flex-col items-center justify-center gap-xs text-light-on-surface-variant hover:text-light-on-surface">
+            <span class="material-symbols-outlined text-[22px]">forum</span>
+            <span class="text-label-sm" data-design-text-token="label-sm">Chats</span>
+          </a>
+        </li>
+        <li>
+          <a href="#" aria-current="page" class="min-h-[48px] flex flex-col items-center justify-center gap-xs text-light-accent-text">
+            <span class="material-symbols-outlined text-[22px]" style="font-variation-settings: &#39;FILL&#39; 1, &#39;wght&#39; 400;">folder_open</span>
+            <span class="text-label-sm" data-design-text-token="label-sm">Library</span>
+          </a>
+        </li>
+        <li>
+          <a href="#" class="min-h-[48px] flex flex-col items-center justify-center gap-xs text-light-on-surface-variant hover:text-light-on-surface">
+            <span class="material-symbols-outlined text-[22px]">memory</span>
+            <span class="text-label-sm" data-design-text-token="label-sm">Models</span>
+          </a>
+        </li>
+      </ul>
+    </nav>
+
+  </div>
+
+
+</body></html>

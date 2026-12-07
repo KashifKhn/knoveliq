@@ -1,0 +1,227 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Knoveliq — Download Manager (Ivory Atelier)</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'aurum-light': '#E8C987',
+        'aurum-mid': '#C79A3B',
+        'aurum-dark': '#8A5C0E',
+        'on-gold': '#1A1206',
+        'light-surface': '#FAF6EF',
+        'light-on-surface': '#1B1524',
+        'light-surface-container-low': '#FFFFFF',
+        'light-surface-container': '#F3EDE2',
+        'light-surface-container-high': '#FFFDF9',
+        'light-on-surface-variant': '#5E5669',
+        'light-on-surface-muted': '#8E8699',
+        'light-outline': '#E6DDCE',
+        'light-primary': '#C79A3B',
+        'light-on-primary': '#1A1206',
+        'light-primary-container': '#F6EBD2',
+        'light-on-primary-container': '#8A5C0E',
+        'light-accent-text': '#8A5C0E',
+        'light-brand-depth': '#3B2252',
+        'light-on-brand-depth': '#FAF6EF',
+        'light-sealed': '#8A5C0E',
+        'light-open': '#6B4BC4',
+        'light-home-network': '#C2476A',
+        'light-warning': '#AD5C0E',
+        'light-error': '#B3283B',
+        'light-success': '#8A5C0E',
+        'dark-surface': '#0D0A12',
+        'dark-on-surface': '#F4EFE7',
+        'dark-surface-container-low': '#15111C',
+        'dark-surface-container': '#1D1826',
+        'dark-surface-container-high': '#262033',
+        'dark-on-surface-variant': '#B3ACBF',
+        'dark-on-surface-muted': '#7D758C',
+        'dark-outline': '#2E2740',
+        'dark-primary': '#D8B36A',
+        'dark-on-primary': '#1A1206',
+        'dark-primary-highlight': '#E8C987',
+        'dark-primary-container': '#2B2315',
+        'dark-on-primary-container': '#D8B36A',
+        'dark-accent-text': '#D8B36A',
+        'dark-brand-depth': '#3A2352',
+        'dark-on-brand-depth': '#F4EFE7',
+        'dark-sealed': '#D8B36A',
+        'dark-open': '#B79CF0',
+        'dark-home-network': '#E58FA5',
+        'dark-warning': '#F2A65A',
+        'dark-error': '#E2606B',
+        'dark-success': '#D8B36A',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'chip': '12px',
+        'button': '16px',
+        'input': '18px',
+        'card': '20px',
+        'sheet': '28px',
+        'full': '9999px',
+      },
+      spacing: {
+        'xs': '4px',
+        'sm': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'page': '20px',
+        'xl': '24px',
+        '2xl': '32px',
+        'section': '40px',
+      },
+      fontFamily: {
+        'display': ['"Fraunces"', 'sans-serif'],
+        'headline': ['"Fraunces"', 'sans-serif'],
+        'title': ['"Fraunces"', 'sans-serif'],
+        'body': ['"Manrope"', 'sans-serif'],
+        'label': ['"Manrope"', 'sans-serif'],
+        'mono': ['"JetBrains Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['32px', { lineHeight: '40px', letterSpacing: '-0.5px', fontWeight: '500' }],
+        'headline-lg': ['22px', { lineHeight: '28px', letterSpacing: '-0.2px', fontWeight: '500' }],
+        'title-md': ['18px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '500' }],
+        'body-lg': ['16px', { lineHeight: '25px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-md': ['13px', { lineHeight: '18px', letterSpacing: '0.1px', fontWeight: '500' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.2px', fontWeight: '500' }],
+        'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'sheet-enter': '280ms',
+        'sheet-exit': '180ms',
+        'gem-pulse': '2400ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'sheet-enter': '0ms',
+        'sheet-exit': '0ms',
+        'gem-pulse': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'sheet-enter': 'cubic-bezier(0.2, 0.9, 0.2, 1)',
+        'sheet-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+        'gem-pulse': 'ease-in-out',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600&amp;family=JetBrains+Mono:wght@400;500&amp;family=Manrope:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; font-variation-settings: 'wght' 300; }
+  </style>
+</head>
+<body class="bg-light-surface text-light-on-surface font-body antialiased">
+  <div class="relative min-h-[884px] w-full max-w-[430px] mx-auto bg-light-surface flex flex-col overflow-x-hidden" data-stitch-vh="min-h-[884px]===min-h-screen">
+
+    <!-- Top Bar -->
+    <header class="sticky top-0 z-20 bg-light-surface/95 border-b border-light-outline px-sm py-xs flex items-center justify-between gap-xs">
+      <div class="flex items-center gap-xs min-w-0">
+        <button type="button" aria-label="Back to Models" class="inline-flex items-center justify-center w-[48px] h-[48px] rounded-full text-light-on-surface-variant shrink-0">
+          <span class="material-symbols-outlined text-[22px]">arrow_back</span>
+        </button>
+        <h1 class="font-headline text-title-md text-light-on-surface truncate" data-design-text-token="title-md">Downloads</h1>
+      </div>
+      <span class="font-mono text-mono-sm text-light-on-surface-variant pr-sm tabular-nums" data-design-text-token="mono-sm">9.9 GB free</span>
+    </header>
+
+    <main class="flex-1 px-page py-xl flex flex-col gap-xl">
+      <!-- Active Download -->
+      <section aria-label="Active downloads" class="flex flex-col gap-sm">
+        <h2 class="font-headline text-title-md text-light-on-surface" data-design-text-token="title-md">Active</h2>
+
+        <article class="rounded-card bg-light-surface-container-low border border-light-primary p-lg flex flex-col gap-md">
+          <div class="flex items-start justify-between gap-sm">
+            <div class="flex flex-col gap-xs">
+              <h3 class="font-headline text-title-md text-light-on-surface" data-design-text-token="title-md">Scholar 7B · Q4_K_M</h3>
+              <span class="font-mono text-mono-sm text-light-accent-text tabular-nums" data-design-text-token="mono-sm">2.86 / 4.62 GB · 18.4 MB/s</span>
+            </div>
+            <span class="font-mono text-mono-sm text-light-sealed tabular-nums" data-design-text-token="mono-sm">62%</span>
+          </div>
+
+          <div class="w-full h-2 rounded-full bg-light-surface-container-high overflow-hidden">
+            <div class="h-full w-[62%] rounded-full bg-gradient-to-r from-aurum-light to-aurum-mid"></div>
+          </div>
+
+          <div class="flex items-center justify-between gap-sm text-label-sm text-light-on-surface-variant">
+            <span>~1 min 35 sec remaining · Wi-Fi</span>
+            <span class="font-mono text-mono-sm" data-design-text-token="mono-sm">SHA-256 pending</span>
+          </div>
+
+          <div class="flex items-center gap-sm pt-xs border-t border-light-outline">
+            <button type="button" class="flex-1 min-h-[48px] rounded-button bg-light-surface-container border border-light-outline text-label-md text-light-on-surface inline-flex items-center justify-center gap-xs">
+              <span class="material-symbols-outlined text-[18px]">pause</span>
+              <span>Pause</span>
+            </button>
+            <button type="button" class="min-h-[48px] px-lg rounded-button border border-light-outline text-label-md text-light-error inline-flex items-center justify-center gap-xs">
+              <span class="material-symbols-outlined text-[18px]">close</span>
+              <span>Cancel</span>
+            </button>
+          </div>
+        </article>
+      </section>
+
+      <!-- Paused Download -->
+      <section aria-label="Queued and paused downloads" class="flex flex-col gap-sm">
+        <h2 class="font-headline text-title-md text-light-on-surface" data-design-text-token="title-md">Paused</h2>
+
+        <article class="rounded-card bg-light-surface-container-low border border-light-outline p-lg flex flex-col gap-md">
+          <div class="flex items-start justify-between gap-sm">
+            <div class="flex flex-col gap-xs">
+              <h3 class="font-headline text-title-md text-light-on-surface" data-design-text-token="title-md">Whisper Tiny Voice</h3>
+              <span class="font-mono text-mono-sm text-light-on-surface-variant tabular-nums" data-design-text-token="mono-sm">48 / 145 MB · Paused</span>
+            </div>
+            <span class="font-mono text-mono-sm text-light-on-surface-variant tabular-nums" data-design-text-token="mono-sm">33%</span>
+          </div>
+
+          <div class="w-full h-1.5 rounded-full bg-light-surface-container-high overflow-hidden">
+            <div class="h-full w-1/3 rounded-full bg-light-on-surface-muted"></div>
+          </div>
+
+          <div class="flex items-center gap-sm pt-xs border-t border-light-outline">
+            <button type="button" class="flex-1 min-h-[48px] rounded-button bg-gradient-to-br from-aurum-light to-aurum-mid text-on-gold text-label-md inline-flex items-center justify-center gap-xs">
+              <span class="material-symbols-outlined text-[18px]">play_arrow</span>
+              <span>Resume</span>
+            </button>
+            <button type="button" class="min-h-[48px] px-lg rounded-button border border-light-outline text-label-md text-light-error inline-flex items-center justify-center gap-xs">
+              <span>Cancel</span>
+            </button>
+          </div>
+        </article>
+      </section>
+
+      <!-- Completed & Verified -->
+      <section aria-label="Completed downloads" class="flex flex-col gap-sm">
+        <h2 class="font-headline text-title-md text-light-on-surface" data-design-text-token="title-md">Verified</h2>
+
+        <article class="rounded-card bg-light-surface-container-low border border-light-outline p-lg flex items-center justify-between gap-md">
+          <div class="flex flex-col gap-xs min-w-0">
+            <h3 class="font-headline text-title-md text-light-on-surface truncate" data-design-text-token="title-md">Balanced 3B</h3>
+            <span class="font-mono text-mono-sm text-light-on-surface-variant tabular-nums" data-design-text-token="mono-sm">2.10 GB · SHA-256 verified</span>
+          </div>
+          <span class="inline-flex items-center gap-xs text-label-sm text-light-sealed shrink-0">
+            <span class="material-symbols-outlined text-[16px]">verified</span>
+            <span data-design-text-token="label-sm">Ready</span>
+          </span>
+        </article>
+      </section>
+    </main>
+
+  </div>
+
+
+</body></html>

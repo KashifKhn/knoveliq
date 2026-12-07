@@ -1,0 +1,202 @@
+<!DOCTYPE html><html lang="en" class="dark"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Knoveliq — Knowledge Search (Aurum Night)</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'aurum-light': '#E8C987',
+        'aurum-mid': '#C79A3B',
+        'aurum-dark': '#8A5C0E',
+        'on-gold': '#1A1206',
+        'light-surface': '#FAF6EF',
+        'light-on-surface': '#1B1524',
+        'light-surface-container-low': '#FFFFFF',
+        'light-surface-container': '#F3EDE2',
+        'light-surface-container-high': '#FFFDF9',
+        'light-on-surface-variant': '#5E5669',
+        'light-on-surface-muted': '#8E8699',
+        'light-outline': '#E6DDCE',
+        'light-primary': '#C79A3B',
+        'light-on-primary': '#1A1206',
+        'light-primary-container': '#F6EBD2',
+        'light-on-primary-container': '#8A5C0E',
+        'light-accent-text': '#8A5C0E',
+        'light-brand-depth': '#3B2252',
+        'light-on-brand-depth': '#FAF6EF',
+        'light-sealed': '#8A5C0E',
+        'light-open': '#6B4BC4',
+        'light-home-network': '#C2476A',
+        'light-warning': '#AD5C0E',
+        'light-error': '#B3283B',
+        'light-success': '#8A5C0E',
+        'dark-surface': '#0D0A12',
+        'dark-on-surface': '#F4EFE7',
+        'dark-surface-container-low': '#15111C',
+        'dark-surface-container': '#1D1826',
+        'dark-surface-container-high': '#262033',
+        'dark-on-surface-variant': '#B3ACBF',
+        'dark-on-surface-muted': '#7D758C',
+        'dark-outline': '#2E2740',
+        'dark-primary': '#D8B36A',
+        'dark-on-primary': '#1A1206',
+        'dark-primary-highlight': '#E8C987',
+        'dark-primary-container': '#2B2315',
+        'dark-on-primary-container': '#D8B36A',
+        'dark-accent-text': '#D8B36A',
+        'dark-brand-depth': '#3A2352',
+        'dark-on-brand-depth': '#F4EFE7',
+        'dark-sealed': '#D8B36A',
+        'dark-open': '#B79CF0',
+        'dark-home-network': '#E58FA5',
+        'dark-warning': '#F2A65A',
+        'dark-error': '#E2606B',
+        'dark-success': '#D8B36A',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'chip': '12px',
+        'button': '16px',
+        'input': '18px',
+        'card': '20px',
+        'sheet': '28px',
+        'full': '9999px',
+      },
+      spacing: {
+        'xs': '4px',
+        'sm': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'page': '20px',
+        'xl': '24px',
+        '2xl': '32px',
+        'section': '40px',
+      },
+      fontFamily: {
+        'display': ['"Fraunces"', 'sans-serif'],
+        'headline': ['"Fraunces"', 'sans-serif'],
+        'title': ['"Fraunces"', 'sans-serif'],
+        'body': ['"Manrope"', 'sans-serif'],
+        'label': ['"Manrope"', 'sans-serif'],
+        'mono': ['"JetBrains Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['32px', { lineHeight: '40px', letterSpacing: '-0.5px', fontWeight: '500' }],
+        'headline-lg': ['22px', { lineHeight: '28px', letterSpacing: '-0.2px', fontWeight: '500' }],
+        'title-md': ['18px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '500' }],
+        'body-lg': ['16px', { lineHeight: '25px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-md': ['13px', { lineHeight: '18px', letterSpacing: '0.1px', fontWeight: '500' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.2px', fontWeight: '500' }],
+        'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'sheet-enter': '280ms',
+        'sheet-exit': '180ms',
+        'gem-pulse': '2400ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'sheet-enter': '0ms',
+        'sheet-exit': '0ms',
+        'gem-pulse': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'sheet-enter': 'cubic-bezier(0.2, 0.9, 0.2, 1)',
+        'sheet-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+        'gem-pulse': 'ease-in-out',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600&amp;family=JetBrains+Mono:wght@400;500&amp;family=Manrope:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; font-variation-settings: 'wght' 300; }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+  </style>
+</head>
+<body class="bg-light-surface dark:bg-dark-surface text-light-on-surface dark:text-dark-on-surface font-body antialiased">
+  <div class="relative min-h-[884px] w-full max-w-[430px] mx-auto bg-light-surface dark:bg-dark-surface flex flex-col overflow-x-hidden" data-stitch-vh="min-h-[884px]===min-h-screen">
+
+    <!-- Top Search Header -->
+    <header class="sticky top-0 z-20 bg-light-surface/95 dark:bg-dark-surface/95 border-b border-light-outline dark:border-dark-outline px-page pt-md pb-md flex flex-col gap-md">
+      <div class="flex items-center gap-sm">
+        <button type="button" aria-label="Back to Library" class="inline-flex items-center justify-center w-[48px] h-[48px] -ml-sm rounded-full text-light-on-surface-variant dark:text-dark-on-surface-variant shrink-0">
+          <span class="material-symbols-outlined text-[22px]">arrow_back</span>
+        </button>
+        <div class="flex-1 flex items-center gap-sm min-h-[48px] px-md rounded-input bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline dark:border-dark-outline focus-within:border-light-primary dark:focus-within:border-dark-primary">
+          <span class="material-symbols-outlined text-[18px] text-light-on-surface-variant dark:text-dark-on-surface-variant">search</span>
+          <input type="search" value="margin targets" aria-label="Search query" class="flex-1 min-w-0 bg-transparent border-0 p-0 text-body-md text-light-on-surface dark:text-dark-on-surface focus:ring-0">
+          <span class="px-sm py-xs rounded-chip bg-light-surface-container dark:bg-dark-surface-container-high text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant shrink-0" data-design-text-token="label-sm">No AI</span>
+        </div>
+      </div>
+
+      <!-- Filters -->
+      <div class="flex items-center gap-sm overflow-x-auto no-scrollbar">
+        <button type="button" class="shrink-0 px-md py-xs rounded-chip bg-light-primary-container dark:bg-dark-primary-container border border-light-primary dark:border-dark-primary text-label-md text-light-sealed dark:text-dark-sealed">All (4)</button>
+        <button type="button" class="shrink-0 px-md py-xs rounded-chip bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline dark:border-dark-outline text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant">Business</button>
+        <button type="button" class="shrink-0 px-md py-xs rounded-chip bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline dark:border-dark-outline text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant">PDF</button>
+        <button type="button" class="shrink-0 px-md py-xs rounded-chip bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline dark:border-dark-outline text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant">XLSX</button>
+      </div>
+    </header>
+
+    <!-- Results Grouped by Document -->
+    <main class="flex-1 px-page py-xl pb-[96px] flex flex-col gap-lg">
+      <section class="rounded-card bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline dark:border-dark-outline p-lg flex flex-col gap-md">
+        <div class="flex items-center justify-between gap-sm border-b border-light-outline dark:border-dark-outline pb-sm">
+          <div class="flex items-center gap-xs min-w-0">
+            <span class="material-symbols-outlined text-[18px] text-light-accent-text dark:text-dark-accent-text shrink-0">picture_as_pdf</span>
+            <h2 class="font-headline text-title-md text-light-on-surface dark:text-dark-on-surface truncate" data-design-text-token="title-md">Business Plan.pdf</h2>
+          </div>
+          <span class="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant shrink-0" data-design-text-token="mono-sm">2 matches</span>
+        </div>
+
+        <div class="flex flex-col gap-xs">
+          <span class="font-mono text-mono-sm text-light-accent-text dark:text-dark-accent-text" data-design-text-token="mono-sm">Page 12</span>
+          <p class="text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant text-pretty" data-design-text-token="body-md">
+            “…our operating plan sets <mark class="px-xs rounded-sm bg-light-primary-container dark:bg-dark-primary-container text-light-on-surface dark:text-dark-on-surface">margin targets</mark> at 64% for Q3 following infrastructure consolidation.”
+          </p>
+        </div>
+      </section>
+
+      <section class="rounded-card bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline dark:border-dark-outline p-lg flex flex-col gap-md">
+        <div class="flex items-center justify-between gap-sm border-b border-light-outline dark:border-dark-outline pb-sm">
+          <div class="flex items-center gap-xs min-w-0">
+            <span class="material-symbols-outlined text-[18px] text-light-accent-text dark:text-dark-accent-text shrink-0">table_chart</span>
+            <h2 class="font-headline text-title-md text-light-on-surface dark:text-dark-on-surface truncate" data-design-text-token="title-md">Financial Records.xlsx</h2>
+          </div>
+          <span class="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant shrink-0" data-design-text-token="mono-sm">2 matches</span>
+        </div>
+
+        <div class="flex flex-col gap-xs">
+          <span class="font-mono text-mono-sm text-light-accent-text dark:text-dark-accent-text" data-design-text-token="mono-sm">Sheet 2 · Row 18</span>
+          <p class="text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant text-pretty" data-design-text-token="body-md">
+            “Q3 Actuals vs. <mark class="px-xs rounded-sm bg-light-primary-container dark:bg-dark-primary-container text-light-on-surface dark:text-dark-on-surface">margin targets</mark>: 59.4% realized (-4.6% variance).”
+          </p>
+        </div>
+      </section>
+    </main>
+
+    <!-- Sticky Bottom CTA -->
+    <footer class="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-[430px] z-30 bg-light-surface/95 dark:bg-dark-surface/95 border-t border-light-outline dark:border-dark-outline px-page py-md">
+      <button type="button" class="w-full min-h-[48px] rounded-button bg-gradient-to-br from-aurum-light to-aurum-mid text-on-gold text-label-lg">
+        <span data-design-text-token="label-lg">Ask AI about these results</span>
+      </button>
+    </footer>
+
+  </div>
+
+
+</body></html>
