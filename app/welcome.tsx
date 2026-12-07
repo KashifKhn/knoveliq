@@ -1,7 +1,7 @@
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { Button, Card, Copy, Gem, Heading, Notice, Page } from '@/components/atelier';
+import { Button, Card, Copy, Gem, Heading, ModeSeal, Notice, Page } from '@/components/atelier';
 import { useWorkspace } from '@/features/workspace/state';
 
 export default function Welcome() {
@@ -21,9 +21,10 @@ export default function Welcome() {
 
   return <Page>
     <View style={styles.hero}>
-      <Gem />
+      <Gem size={72} />
+      <ModeSeal mode="sealed" label="Sealed by default" />
       <Heading title="Your knowledge, your device." />
-      <Copy muted>Import PDF, TXT or Markdown files and search them privately. No account or AI model is needed to start.</Copy>
+      <Copy variant="bodyLarge" muted>Import PDF, TXT or Markdown files and search them privately. No account or AI model is needed to start.</Copy>
     </View>
     <Card>
       <Copy variant="heading">Private by default</Copy>
@@ -32,6 +33,10 @@ export default function Welcome() {
     <Card>
       <Copy variant="heading">Works without a model</Copy>
       <Copy muted>Keyword search works immediately. Add a local generation model later in Models if you want on-device chat.</Copy>
+    </Card>
+    <Card>
+      <Copy variant="heading">Grounded, not guessed</Copy>
+      <Copy muted>When you chat with documents, answers cite the passage they used and deep-link back to it. If the evidence is missing, Knoveliq says so instead of inventing an answer.</Copy>
     </Card>
     {status === 'error' && <Notice error message="Could not save setup. Try again." />}
     <Button label={status === 'saving' ? 'Opening workspace…' : 'Continue without a model'} disabled={status === 'saving'} onPress={() => { void finish('home'); }} />

@@ -1,7 +1,7 @@
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
-import { Button, Card, Chip, Copy, Dialog, Field, Heading, MenuRow, Notice, Page } from '@/components/atelier';
+import { Button, Card, Chip, Copy, Dialog, EmptyState, Field, MenuRow, Notice, Page, ScreenHeader, Segmented } from '@/components/atelier';
 import { useChats } from '@/features/chats/useChats';
 import type { ChatRow } from '@/database/workspace';
 import { useTheme } from '@/theme';
@@ -23,14 +23,12 @@ export default function Chats() {
     chat.archived === showArchived && (!term || chat.title.toLowerCase().includes(term)));
 
   return <Page tabs>
-    <Heading title="Chats" caption="General and document-grounded conversations." />
+    <ScreenHeader title="Chats" subtitle="General and document-grounded conversations." />
     <TextInput value={query} onChangeText={setQuery} placeholder="Search chats" accessibilityLabel="Search chats"
       placeholderTextColor={colors.muted} autoCorrect={false} returnKeyType="search"
       style={[styles.search, { color: colors.text, borderColor: colors.border, backgroundColor: colors.card, fontSize: Math.round(15 * fontScale), lineHeight: Math.round(22 * fontScale) }]} />
-    <View style={styles.row}>
-      <Button quiet={showArchived} label="Active" onPress={() => setShowArchived(false)} />
-      <Button quiet={!showArchived} label="Archived" onPress={() => setShowArchived(true)} />
-    </View>
+    <Segmented options={[{ value: 'active', label: 'Active' }, { value: 'archived', label: 'Archived' }]}
+      value={showArchived ? 'archived' : 'active'} onChange={(value) => setShowArchived(value === 'archived')} />
     <View style={styles.row}>
       <Button label="New general chat" disabled={busy} onPress={() => void start('general', false).then((path) => path && router.push(path))} />
       <Button quiet label="Temporary" onPress={() => void start('general', true).then((path) => path && router.push(path))} />
@@ -40,10 +38,9 @@ export default function Chats() {
       <Button quiet label="Mixed" disabled={busy} onPress={() => void start('mixed', false).then((path) => path && router.push(path))} />
     </View>
     {error && <Notice error message="Could not read your chats." />}
-    {!error && visible.length === 0 && <Card>
-      <Copy variant="title">{term ? 'No matching chats' : showArchived ? 'No archived chats' : 'No chats yet'}</Copy>
-      <Copy muted>{term ? 'Try different words.' : showArchived ? 'Archived chats stay private on this device until you delete them.' : 'Temporary chats are never stored.'}</Copy>
-    </Card>}
+    {!error && visible.length === 0 && <EmptyState
+      title={term ? 'No matching chats' : showArchived ? 'No archived chats' : 'No chats yet'}
+      body={term ? 'Try different words.' : showArchived ? 'Archived chats stay private on this device until you delete them.' : 'Start a general, document or mixed chat. Temporary chats are never stored.'} />}
     {visible.map((chat) => <Pressable key={chat.id} accessibilityRole="button" onPress={() => router.push(`/chat/${chat.id}?mode=${chat.mode}`)}>
       <Card>
         <View style={styles.cardHead}>
