@@ -111,16 +111,17 @@ export default function DocumentScreen() {
     await refreshHighlights();
   }
 
-  async function ask() {
+  async function ask(draft?: string) {
     if (asking || state.status !== 'ready') return;
     const documentId = Number(id);
     if (!Number.isSafeInteger(documentId) || documentId < 1) return;
     setAsking(true);
     setAskError(false);
     try {
-      const chatId = await workspace.chats.create({ title: `About ${state.document.name.slice(0, 60)}`, mode: 'documents' });
+      const chatId = await workspace.chats.create({ title: `${draft ? 'Summary of' : 'About'} ${state.document.name.slice(0, 52)}`, mode: 'documents' });
       await workspace.chats.setScope(chatId, [documentId], []);
-      router.push(`/chat/${chatId}?mode=documents`);
+      const query = draft ? `?mode=documents&draft=${encodeURIComponent(draft)}` : '?mode=documents';
+      router.push(`/chat/${chatId}${query}`);
     } catch {
       setAskError(true);
     } finally {
@@ -147,7 +148,10 @@ export default function DocumentScreen() {
       {pdf && !originalOpen && <Chip label="Extracted text, not the original layout" muted />}
       {pdf && originalOpen && <Chip label="Original layout · Rendered on this device" muted />}
       {state.document.revision > 1 && <Chip label={`Revision ${state.document.revision}`} muted />}
-      {!cited && <Button quiet label={asking ? 'Opening chat…' : 'Ask about this document'} disabled={asking} onPress={() => void ask()} />}
+      {!cited && <View style={styles.row}>
+        <Button quiet label={asking ? 'Opening chat…' : 'Ask about this document'} disabled={asking} onPress={() => void ask()} />
+        <Button quiet label="Summarize this document" disabled={asking} onPress={() => void ask('Summarize the key points of this document with citations to the passages you used.')} />
+      </View>}
       {askError && <Notice error message="Could not start a chat for this document." />}
       {cited && <Chip label="Showing the passage a citation pointed to" />}
       {pdf && !cited && <Button quiet label={originalOpen ? 'Show extracted text' : 'View original layout'} onPress={() => setOriginalOpen((open) => !open)} />}

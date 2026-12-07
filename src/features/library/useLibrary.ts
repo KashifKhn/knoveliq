@@ -1,11 +1,12 @@
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 import { workspace, type CollectionRow, type DocumentRow, type DocumentStatus } from '@/database/workspace';
-import { pickDocument } from './picker';
+import { pickDocument, type PickedDocument } from './picker';
 import { isPdf } from './formats';
 import { WorkspaceError } from './text';
 import { prepareKeywordIndex, indexEmbeddings } from '@/rag/indexer';
 import { currentEmbeddingModel } from '@/rag/search';
+import { chunkText } from '@/rag/chunker';
 
 type ImportState = { busy: boolean; message?: string; error?: boolean };
 
@@ -15,6 +16,7 @@ export function useLibrary(query: string) {
   const [collections, setCollections] = useState<CollectionRow[] | null>(null);
   const [error, setError] = useState(false);
   const [importState, setImportState] = useState<ImportState>({ busy: false });
+  const [pending, setPending] = useState<PickedDocument | null>(null);
   const [indexing, setIndexing] = useState<{ id: number; done: number; total: number } | null>(null);
   const importing = useRef(false);
   const indexingRef = useRef<AbortController | null>(null);
@@ -69,13 +71,34 @@ export function useLibrary(query: string) {
     }
   }
 
-  async function importFile(localOnly: boolean) {
+  async function pickForReview() {
     if (importing.current) return;
     importing.current = true;
     setImportState({ busy: true });
     try {
       const picked = await pickDocument();
       if (!picked) { setImportState({ busy: false }); return; }
+      setPending(picked);
+      setImportState({ busy: false });
+    } catch (error) {
+      setImportState({ busy: false, error: true, message: error instanceof WorkspaceError ? error.message : 'Could not read this file. Check available storage and try again.' });
+    } finally {
+      importing.current = false;
+    }
+  }
+
+  function cancelImport() {
+    if (importing.current) return;
+    setPending(null);
+  }
+
+  async function confirmImport(localOnly: boolean) {
+    const picked = pending;
+    if (!picked || importing.current) return;
+    importing.current = true;
+    setPending(null);
+    setImportState({ busy: true });
+    try {
       const documentId = await workspace.importDocument({ ...picked, localOnly });
       if (documentId) {
         const total = await prepareKeywordIndex(documentId);
@@ -148,7 +171,11 @@ export function useLibrary(query: string) {
     collections,
     error,
     refresh: reload,
-    importFile,
+    pending,
+    pickForReview,
+    confirmImport,
+    cancelImport,
+    importPreview: pending ? { passages: chunkText(pending.text).length } : null,
     importState,
     indexing,
     cancelIndexing,

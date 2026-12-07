@@ -1,7 +1,7 @@
 import { useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
-import { Button, Card, Chip, Copy, Dialog, Heading, MenuRow, Notice, Page, Progress, Field } from '@/components/atelier';
+import { Button, Card, Chip, Copy, Dialog, EmptyState, Field, MenuRow, Notice, Page, Progress, ScreenHeader, Segmented } from '@/components/atelier';
 import { useLibrary } from '@/features/library/useLibrary';
 import { useTheme } from '@/theme';
 import { formatCount } from '@/format';
@@ -19,15 +19,13 @@ export default function Library() {
   const searching = query.trim().length > 0;
 
   return <Page scroll={false} tabs>
-    <Heading title="Library" />
+    <ScreenHeader title="Library" subtitle="Import, search and organise your knowledge." />
     <TextInput value={query} onChangeText={setQuery} maxLength={256} placeholder="Search your knowledge" accessibilityLabel="Search Library"
       placeholderTextColor={colors.muted} autoCorrect={false} returnKeyType="search"
       style={[styles.search, { color: colors.text, borderColor: colors.border, backgroundColor: colors.card, fontSize: Math.round(15 * fontScale), lineHeight: Math.round(22 * fontScale) }]} />
     <Copy variant="mono" muted>Keyword search · No AI needed</Copy>
-    <View style={styles.tabs}>
-      <Button quiet={tab !== 'documents'} label="Documents" onPress={() => setTab('documents')} />
-      <Button quiet={tab !== 'collections'} label="Collections" onPress={() => setTab('collections')} />
-    </View>
+    <Segmented options={[{ value: 'documents', label: 'Documents' }, { value: 'collections', label: 'Collections' }]}
+      value={tab} onChange={(value) => setTab(value === 'collections' ? 'collections' : 'documents')} />
 
     {library.importState.message && <Notice message={library.importState.message} error={library.importState.error} />}
     {library.error && <><Notice error message="Could not read your library." /><Button label="Try again" quiet onPress={() => void library.refresh()} /></>}
@@ -47,12 +45,8 @@ export default function Library() {
         <Button quiet label="Cancel indexing" onPress={library.cancelIndexing} /></Card>}
       <FlatDocuments documents={library.documents ?? []} onOpen={(id) => router.push({ pathname: '/document/[id]', params: { id: String(id) } })}
         onMenu={setMenuFor} />
-      <View style={styles.row}>
-        <Button label="Import file" disabled={library.importState.busy}
-          onPress={() => void library.importFile(false)} />
-        <Button quiet label="Import private" disabled={library.importState.busy}
-          onPress={() => void library.importFile(true)} />
-      </View>
+      <Button label={library.importState.busy ? 'Opening picker…' : 'Import file'} disabled={library.importState.busy}
+        onPress={() => void library.pickForReview()} />
       <Copy muted>Private imports never leave this device, even when you send an approved request to a provider.</Copy>
     </>}
 
@@ -65,7 +59,7 @@ export default function Library() {
           <Copy muted>{formatCount(collection.documents, 'document')}{collection.localOnly ? ' · private' : ''}</Copy>
         </Card>
       </Pressable>)}
-      {library.collections?.length === 0 && <Card><Copy variant="title">No collections yet</Copy><Copy muted>Group related documents together and use them as chat sources.</Copy></Card>}
+      {library.collections?.length === 0 && <EmptyState title="No collections yet" body="Group related documents together and use them as chat sources." actionLabel="New collection" onAction={() => setCreateOpen(true)} />}
     </>}
 
     <Dialog visible={menuFor !== null} title={menuFor?.name ?? 'Document'} onClose={() => setMenuFor(null)}>
@@ -81,6 +75,21 @@ export default function Library() {
           onPress={() => { void library.remove(menuFor.id); setMenuFor(null); }} />
       </>}
       <Button quiet label="Close" onPress={() => setMenuFor(null)} />
+    </Dialog>
+
+    <Dialog visible={library.pending !== null} title="Review import" onClose={library.cancelImport}>
+      {library.pending && <>
+        <Copy variant="title" numberOfLines={2}>{library.pending.name}</Copy>
+        <View style={styles.row}>
+          <Chip label={library.pending.mime === 'application/pdf' ? 'PDF' : library.pending.mime === 'text/markdown' ? 'Markdown' : 'Plain text'} muted />
+          <Chip label={`${Math.max(1, Math.round(library.pending.bytes.byteLength / 1024))} KB`} muted />
+          {library.importPreview && <Chip label={`${library.importPreview.passages} passages`} muted />}
+        </View>
+        <Copy muted>Review before it is stored. Private imports are excluded from every approved remote request.</Copy>
+        <Button label="Import" onPress={() => void library.confirmImport(false)} />
+        <Button quiet label="Import as private" onPress={() => void library.confirmImport(true)} />
+        <Button quiet label="Cancel" onPress={library.cancelImport} />
+      </>}
     </Dialog>
 
     <Dialog visible={createOpen} title="New collection" onClose={() => setCreateOpen(false)}>
@@ -101,7 +110,7 @@ function FlatDocuments({ documents, onOpen, onMenu }: {
   onMenu: (document: DocumentStatus) => void;
 }) {
   if (documents.length === 0) {
-    return <Card><Copy variant="title">Your library is empty</Copy><Copy muted>Import a PDF, TXT or Markdown file to get started. No AI model is needed.</Copy></Card>;
+    return <EmptyState title="Your library is empty" body="Import a PDF, TXT or Markdown file to get started. No AI model is needed." />;
   }
   return <>{documents.map((document) => <Pressable key={document.id} accessibilityRole="button" onPress={() => onOpen(document.id)}>
     <Card>
