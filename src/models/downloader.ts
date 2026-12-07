@@ -1,0 +1,96 @@
+import { Directory, File, Paths } from 'expo-file-system';
+import { catalogEntry, type CatalogEntry } from './catalog';
+import { models } from '@/database/repositories';
+import { WorkspaceError } from '@/database/open';
+
+export type DownloadPhase =
+  | { status: 'idle' }
+  | { status: 'downloading'; received: number; total: number }
+  | { status: 'verifying' }
+  | { status: 'error'; message: string };
+
+const modelsDirectory = () => {
+  const directory = new Directory(Paths.document, 'models');
+  if (!directory.exists) directory.create({ idempotent: true });
+  return directory;
+};
+
+const modelFile = (entry: CatalogEntry, partial: boolean) => new File(modelsDirectory(), `${entry.id}${partial ? '.part' : '.gguf'}`);
+
+export function installedFile(entry: CatalogEntry): File {
+  return modelFile(entry, false);
+}
+
+export async function isInstalled(entry: CatalogEntry): Promise<boolean> {
+  const file = modelFile(entry, false);
+  return file.exists && (file.size ?? 0) > 0;
+}
+
+function tryDelete(file: File) {
+  try {
+    if (file.exists) file.delete();
+  } catch {
+    return;
+  }
+}
+
+export async function downloadModel(input: { entry: CatalogEntry; signal: AbortSignal; onPhase: (phase: DownloadPhase) => void }): Promise<void> {
+  const { entry, signal, onPhase } = input;
+  const partial = modelFile(entry, true);
+  const final = modelFile(entry, false);
+  if (final.exists) return;
+  tryDelete(partial);
+  onPhase({ status: 'downloading', received: 0, total: entry.size });
+  try {
+    const task = File.createDownloadTask(entry.url, partial, {
+      onProgress: ({ bytesWritten, totalBytes }) => onPhase({ status: 'downloading', received: bytesWritten, total: totalBytes > 0 ? totalBytes : entry.size }),
+      signal,
+    });
+    const file = await task.downloadAsync();
+    if (!file) throw new WorkspaceError('The download was canceled.');
+    onPhase({ status: 'verifying' });
+    const digest = await partial.digest('SHA-256');
+    if (digest !== entry.sha256) {
+      tryDelete(partial);
+      throw new WorkspaceError('The downloaded file did not match its trusted checksum and was deleted.');
+    }
+    if (partial.size !== undefined && partial.size !== entry.size) {
+      tryDelete(partial);
+      throw new WorkspaceError('The downloaded file has an unexpected size and was deleted.');
+    }
+    await partial.move(final, { overwrite: true });
+    await models.install({
+      id: entry.id,
+      purpose: entry.purpose,
+      path: final.uri,
+      sha256: entry.sha256,
+      size: final.size ?? entry.size,
+      installedAt: Date.now(),
+    });
+  } catch (error) {
+    if (signal.aborted) {
+      tryDelete(partial);
+      throw new WorkspaceError('The download was canceled.');
+    }
+    if (error instanceof WorkspaceError) throw error;
+    throw new WorkspaceError('The download failed. Check your connection and try again.');
+  } finally {
+    onPhase({ status: 'idle' });
+  }
+}
+
+export async function removeModel(id: string): Promise<void> {
+  const entry = catalogEntry(id);
+  if (entry) tryDelete(modelFile(entry, false));
+  await models.remove(id);
+}
+
+export async function modelsDiskBytes(): Promise<number> {
+  const directory = new Directory(Paths.document, 'models');
+  if (!directory.exists) return 0;
+  let total = 0;
+  for (const item of directory.list()) {
+    if (item instanceof File) total += item.size ?? 0;
+  }
+  return total;
+}
