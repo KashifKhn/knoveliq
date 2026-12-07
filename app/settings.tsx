@@ -1,7 +1,7 @@
 import { useRouter, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Alert, StyleSheet, View } from 'react-native';
-import { Button, Card, Copy, Dialog, Field, Heading, MenuRow, Notice, Page } from '@/components/atelier';
+import { Button, Card, Copy, Dialog, Field, MenuRow, Notice, Page, ScreenHeader } from '@/components/atelier';
 import { useWorkspace, type ExecutionMode } from '@/features/workspace/state';
 import { workspace, type ProviderConfig } from '@/database/workspace';
 import { deleteItemAsync, setItemAsync } from 'expo-secure-store';
@@ -23,7 +23,7 @@ const MODE_HELP: Record<ExecutionMode, string> = {
 };
 
 export default function Settings() {
-  const { state, load, changeTheme, changeTextSize, changeMode, setGenerationModel } = useWorkspace();
+  const { state, load, changeTheme, changeTextSize, changeMode, changeReduceMotion, setGenerationModel } = useWorkspace();
   const router = useRouter();
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState(false);
@@ -242,6 +242,7 @@ export default function Settings() {
         body,
         headers: { Authorization: `Bearer ${apiKey.trim()}` },
         signal: new AbortController().signal,
+        meta: { providerLabel: 'Connection test', model: model.trim() },
       });
       if (response.ok) setTestMessage('Endpoint reachable. The URL and key look valid.');
       else if (response.status === 401 || response.status === 403) setTestMessage('The provider rejected the API key.');
@@ -326,8 +327,7 @@ export default function Settings() {
   const ready = state.status === 'ready';
 
   return <Page>
-    <Button quiet label="← Back to Home" onPress={() => router.canGoBack() ? router.back() : router.replace('/')} />
-    <Heading title="Settings" />
+    <ScreenHeader title="Settings" subtitle="Appearance, privacy, data and assistant." onBack={() => router.canGoBack() ? router.back() : router.replace('/')} />
 
     <Copy variant="title" accessibilityRole="header">Appearance</Copy>
     {themeOptions.map(({ value, label: themeLabel }) => {
@@ -342,6 +342,10 @@ export default function Settings() {
           onPress={() => void changeTextSize(value).catch(() => setError(true))} />;
       })}
     </View>
+    <Copy variant="label" muted>Motion</Copy>
+    <Button quiet={!(ready && state.reduceMotion)} label={ready && state.reduceMotion ? 'Reduce motion · On' : 'Reduce motion'}
+      onPress={() => void changeReduceMotion(!(ready && state.reduceMotion)).catch(() => setError(true))} />
+    <Copy variant="monoSm" muted>Stops the Gem shimmer and other non-essential animation.</Copy>
     {error && <Notice error message="Could not save your appearance setting. Try again." />}
 
     <Copy variant="title" accessibilityRole="header">Execution mode</Copy>
@@ -389,10 +393,21 @@ export default function Settings() {
       <Copy muted>{formatCount(storage.documents, 'document')} · {formatCount(storage.chunks, 'indexed passage', 'indexed passages')}</Copy>
       <Copy muted>{formatCount(storage.chats, 'chat')} · {formatCount(storage.messages, 'message')}</Copy>
       <Copy muted>Models on device: {Math.round(storage.modelBytes / (1024 * 1024))} MB</Copy>
+      <Button quiet label="Run device benchmark" onPress={() => router.push('/benchmark')} />
     </Card>}
+
+    <Copy variant="title" accessibilityRole="header">Assistant</Copy>
+    <MenuRow label="Personas" description="Saved instructions you can attach to any chat." onPress={() => router.push('/personas')} />
+    <MenuRow label="Memory" description="Facts you choose to remember. Inspectable, editable and excluded until you approve a request." onPress={() => router.push('/memory')} />
+    <MenuRow label="Generation settings" description="Temperature, top-p and maximum answer length for on-device replies." onPress={() => router.push('/generation')} />
+    <MenuRow label="Knowledge map" description="See how documents connect to collections." onPress={() => router.push('/graph')} />
+    <MenuRow label="Compare models" description="Run the same prompt on two installed on-device models." onPress={() => router.push('/compare')} />
 
     <Copy variant="title" accessibilityRole="header">Study</Copy>
     <MenuRow label="Saved prompts, notes, flashcards and quiz" description="Personal study material stored only on this device." onPress={() => router.push('/study')} />
+
+    <Copy variant="title" accessibilityRole="header">Privacy</Copy>
+    <MenuRow label="Outbound audit log" description="A local record of provider request attempts and blocks. No content is stored." onPress={() => router.push('/privacy')} />
 
     <Copy variant="title" accessibilityRole="header">Your data</Copy>
     <MenuRow label="Export library and chats" description="Writes a JSON file you control with document text and chats. Original file bytes are not included." onPress={() => void exportData()} />
@@ -412,6 +427,7 @@ export default function Settings() {
       <Copy variant="heading">About</Copy>
       <Copy muted>Knoveliq 0.1.0 · Local-first personal AI workspace.</Copy>
       <Copy muted>Fonts: Fraunces, Manrope, JetBrains Mono (bundled). Models: catalog entries show their licenses. No analytics, no accounts, no background network.</Copy>
+      <Button quiet label="Open About" onPress={() => router.push('/about')} />
     </Card>
 
     <Dialog visible={providerOpen} title="Configure provider" onClose={() => setProviderOpen(false)}>
