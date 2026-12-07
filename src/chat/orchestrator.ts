@@ -1,0 +1,57 @@
+import { embeddingEngine } from '@/engines/llm';
+import { catalogEntry } from '@/models/catalog';
+import { systemPrompt, type ChatMode } from './prompt';
+import { currentEmbeddingModel, retrieve } from '@/rag/search';
+import type { Evidence } from '@/rag/citations';
+import { buildRemoteRequest, type RemoteRequest, type RemoteTurn } from '@/privacy/payload';
+
+export type { ChatMode };
+
+export type GenerationPlan = {
+  evidence: Evidence[];
+  localOnly: Set<number>;
+  abstain: boolean;
+};
+
+export async function prepareGeneration(input: {
+  mode: ChatMode;
+  question: string;
+  documentIds: readonly number[];
+}): Promise<GenerationPlan> {
+  if (input.mode === 'general') {
+    return { evidence: [], localOnly: new Set(), abstain: false };
+  }
+  let questionVector: Float32Array | undefined;
+  const model = await currentEmbeddingModel();
+  const entry = model ? catalogEntry(model.id) : undefined;
+  if (model && entry?.embeddingDim) {
+    await embeddingEngine.ensureLoaded({ id: model.id, path: model.path, context: entry.context });
+    const vectors = await embeddingEngine.embed([input.question]);
+    questionVector = vectors[0];
+  }
+  const result = await retrieve({ query: input.question, documentIds: [...input.documentIds], questionVector });
+  const abstain = input.mode === 'documents' && result.evidence.length === 0;
+  return { evidence: result.evidence, localOnly: result.localOnly, abstain };
+}
+
+export function prepareRemote(input: {
+  endpoint: string;
+  model: string;
+  mode: ChatMode;
+  question: string;
+  history: readonly RemoteTurn[];
+  evidence: readonly Evidence[];
+  localOnly: ReadonlySet<number>;
+}): RemoteRequest {
+  return buildRemoteRequest({
+    endpoint: input.endpoint,
+    model: input.model,
+    system: systemPrompt(input.mode),
+    history: input.history,
+    question: input.question,
+    sources: input.evidence.map((entry) => ({
+      text: `[${entry.id}] ${entry.documentName}: ${entry.excerpt}`,
+      restricted: input.localOnly.has(entry.documentId),
+    })),
+  });
+}
