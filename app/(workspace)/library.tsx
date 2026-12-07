@@ -1,0 +1,126 @@
+import { useRouter } from 'expo-router';
+import { useEffect, useState } from 'react';
+import { Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { Button, Card, Chip, Copy, Dialog, Heading, MenuRow, Notice, Page, Progress, Field } from '@/components/atelier';
+import { useLibrary } from '@/features/library/useLibrary';
+import { useTheme } from '@/theme';
+import { formatCount } from '@/format';
+import type { DocumentStatus } from '@/database/workspace';
+
+export default function Library() {
+  const router = useRouter();
+  const { colors, fontScale } = useTheme();
+  const [query, setQuery] = useState('');
+  const [tab, setTab] = useState<'documents' | 'collections'>('documents');
+  const [menuFor, setMenuFor] = useState<DocumentStatus | null>(null);
+  const [createOpen, setCreateOpen] = useState(false);
+  const [collectionName, setCollectionName] = useState('');
+  const library = useLibrary(query);
+  const searching = query.trim().length > 0;
+
+  return <Page scroll={false} tabs>
+    <Heading title="Library" />
+    <TextInput value={query} onChangeText={setQuery} maxLength={256} placeholder="Search your knowledge" accessibilityLabel="Search Library"
+      placeholderTextColor={colors.muted} autoCorrect={false} returnKeyType="search"
+      style={[styles.search, { color: colors.text, borderColor: colors.border, backgroundColor: colors.card, fontSize: Math.round(15 * fontScale), lineHeight: Math.round(22 * fontScale) }]} />
+    <Copy variant="mono" muted>Keyword search · No AI needed</Copy>
+    <View style={styles.tabs}>
+      <Button quiet={tab !== 'documents'} label="Documents" onPress={() => setTab('documents')} />
+      <Button quiet={tab !== 'collections'} label="Collections" onPress={() => setTab('collections')} />
+    </View>
+
+    {library.importState.message && <Notice message={library.importState.message} error={library.importState.error} />}
+    {library.error && <><Notice error message="Could not read your library." /><Button label="Try again" quiet onPress={() => void library.refresh()} /></>}
+
+    {searching && tab === 'documents' && <>
+      {library.searchResults === null && <Notice message="Searching your library…" />}
+      {library.searchResults?.length === 0 && <Notice message="No matches. Try different words." />}
+      {library.searchResults?.map((row) => <Pressable key={row.id} accessibilityRole="button"
+        onPress={() => router.push({ pathname: '/document/[id]', params: { id: String(row.id) } })}>
+        <Card><Copy variant="title" numberOfLines={2}>{row.name}</Copy>{row.excerpt && <Copy muted numberOfLines={4}>{row.excerpt}</Copy>}</Card>
+      </Pressable>)}
+    </>}
+
+    {!searching && tab === 'documents' && <>
+      {library.indexing && <Card><Copy variant="mono" muted>Indexing for semantic search…</Copy>
+        <Progress value={library.indexing.done} total={library.indexing.total} />
+        <Button quiet label="Cancel indexing" onPress={library.cancelIndexing} /></Card>}
+      <FlatDocuments documents={library.documents ?? []} onOpen={(id) => router.push({ pathname: '/document/[id]', params: { id: String(id) } })}
+        onMenu={setMenuFor} />
+      <View style={styles.row}>
+        <Button label="Import file" disabled={library.importState.busy}
+          onPress={() => void library.importFile(false)} />
+        <Button quiet label="Import private" disabled={library.importState.busy}
+          onPress={() => void library.importFile(true)} />
+      </View>
+      <Copy muted>Private imports never leave this device, even when you send an approved request to a provider.</Copy>
+    </>}
+
+    {!searching && tab === 'collections' && <>
+      <Button quiet label="New collection" onPress={() => setCreateOpen(true)} />
+      {(library.collections ?? []).map((collection) => <Pressable key={collection.id} accessibilityRole="button"
+        onPress={() => router.push({ pathname: '/collection/[id]', params: { id: String(collection.id) } })}>
+        <Card>
+          <Copy variant="title">{collection.name}</Copy>
+          <Copy muted>{formatCount(collection.documents, 'document')}{collection.localOnly ? ' · private' : ''}</Copy>
+        </Card>
+      </Pressable>)}
+      {library.collections?.length === 0 && <Card><Copy variant="title">No collections yet</Copy><Copy muted>Group related documents together and use them as chat sources.</Copy></Card>}
+    </>}
+
+    <Dialog visible={menuFor !== null} title={menuFor?.name ?? 'Document'} onClose={() => setMenuFor(null)}>
+      {menuFor && <>
+        <Copy variant="mono" muted>
+          {menuFor.mime === 'application/pdf' ? 'PDF · extracted text' : menuFor.mime === 'text/markdown' ? 'Markdown' : 'Plain text'}
+          {' · Revision '}{menuFor.revision}{' · '}{menuFor.chunks} passages · {menuFor.embedded} embedded
+        </Copy>
+        <MenuRow label={menuFor.localOnly ? 'Allow in approved remote requests' : 'Mark as private (never sent anywhere)'}
+          onPress={() => { void library.toggleLocalOnly(menuFor.id, !menuFor.localOnly); setMenuFor(null); }} />
+        <MenuRow label="Reindex" description="Rebuild keyword and semantic indexes." onPress={() => { void library.reindex(menuFor.id); setMenuFor(null); }} />
+        <MenuRow label="Delete document" danger description="Removes the document everywhere, including collections and chat history references."
+          onPress={() => { void library.remove(menuFor.id); setMenuFor(null); }} />
+      </>}
+      <Button quiet label="Close" onPress={() => setMenuFor(null)} />
+    </Dialog>
+
+    <Dialog visible={createOpen} title="New collection" onClose={() => setCreateOpen(false)}>
+      <Field label="Name" value={collectionName} onChangeText={setCollectionName} placeholder="e.g. Research notes" autoCapitalize="sentences" />
+      <Button label="Create" disabled={!collectionName.trim()} onPress={() => {
+        void library.createCollection(collectionName);
+        setCollectionName('');
+        setCreateOpen(false);
+      }} />
+      <Button quiet label="Cancel" onPress={() => { setCollectionName(''); setCreateOpen(false); }} />
+    </Dialog>
+  </Page>;
+}
+
+function FlatDocuments({ documents, onOpen, onMenu }: {
+  documents: DocumentStatus[];
+  onOpen: (id: number) => void;
+  onMenu: (document: DocumentStatus) => void;
+}) {
+  if (documents.length === 0) {
+    return <Card><Copy variant="title">Your library is empty</Copy><Copy muted>Import a PDF, TXT or Markdown file to get started. No AI model is needed.</Copy></Card>;
+  }
+  return <>{documents.map((document) => <Pressable key={document.id} accessibilityRole="button" onPress={() => onOpen(document.id)}>
+    <Card>
+      <Copy variant="title" numberOfLines={2}>{document.name}</Copy>
+      <View style={styles.row}>
+        <Chip label={document.mime === 'application/pdf' ? 'PDF' : document.mime === 'text/markdown' ? 'Markdown' : 'Text'} muted />
+        <Chip label={document.chunks === 0 ? 'Not indexed' : document.chunks > document.embedded ? 'Keyword ready' : 'Keyword + semantic'} muted />
+        {document.revision > 1 && <Chip label={`Rev ${document.revision}`} muted />}
+        {document.localOnly && <Chip label="Private" />}
+        <Pressable accessibilityRole="button" accessibilityLabel={`Actions for ${document.name}`} onPress={() => onMenu(document)}>
+          <Copy variant="mono" muted>Manage</Copy>
+        </Pressable>
+      </View>
+    </Card>
+  </Pressable>)}</>;
+}
+
+const styles = StyleSheet.create({
+  search: { minHeight: 48, borderWidth: 1, borderRadius: 18, paddingHorizontal: 16, fontFamily: 'Manrope_400Regular', fontSize: 15 },
+  row: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, alignItems: 'center' },
+  tabs: { flexDirection: 'row', gap: 10 },
+});
