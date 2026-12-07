@@ -18,6 +18,18 @@ export function systemPrompt(mode: ChatMode): string {
   return 'You are Knoveliq, a private assistant that runs entirely on the user\'s device. Answer directly and honestly. If you are unsure, say so.';
 }
 
+export function composeSystem(mode: ChatMode, persona?: string, memory?: readonly string[]): string {
+  const parts: string[] = [];
+  const base = persona?.trim();
+  if (base) parts.push(base);
+  parts.push(systemPrompt(mode));
+  const facts = (memory ?? []).map((fact) => fact.trim()).filter((fact) => fact.length > 0);
+  if (facts.length > 0) {
+    parts.push(`Saved facts the user chose to remember:\n${facts.map((fact) => `- ${fact}`).join('\n')}`);
+  }
+  return parts.join('\n\n');
+}
+
 function sourceBlock(evidence: readonly Evidence[]): string {
   return ['', 'Sources:', ...evidence.map((entry) => `[${entry.id}] ${entry.documentName}: ${entry.excerpt}`), ''].join('\n');
 }
@@ -32,8 +44,10 @@ export function buildPrompt(template: 'chatml' | 'llama3', input: {
   history: readonly PromptTurn[];
   question: string;
   evidence?: readonly Evidence[];
+  system?: string;
+  memory?: readonly string[];
 }): PromptSpec {
-  const system = systemPrompt(input.mode);
+  const system = composeSystem(input.mode, input.system, input.memory);
   const question = buildQuestion(input.mode, input.question, input.evidence);
   const turns = (template === 'chatml'
     ? (role: string, content: string) => `<|im_start|>${role}\n${content}<|im_end|>\n`

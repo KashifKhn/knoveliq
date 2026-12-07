@@ -14,6 +14,7 @@ export function buildRemoteRequest(input: {
   history: readonly RemoteTurn[];
   question: string;
   sources?: readonly RemoteSource[];
+  maxTokens?: number;
 }): RemoteRequest {
   let excluded = 0;
   const messages: RemoteMessage[] = [{ role: 'system', content: input.system }];
@@ -35,7 +36,7 @@ export function buildRemoteRequest(input: {
     return { ok: false, reason: 'Your selected sources are marked private, so their content was not sent. Nothing left your device.' };
   }
   messages.push({ role: 'user', content: input.question });
-  const payload: RemotePayload = { model: input.model, messages, stream: true, max_tokens: 1024 };
+  const payload: RemotePayload = { model: input.model, messages, stream: true, max_tokens: input.maxTokens ?? 1024 };
   const endpoint = `${input.endpoint.replace(/\/+$/, '')}/chat/completions`;
   return { ok: true, endpoint, body: JSON.stringify(payload), payload, excluded };
 }

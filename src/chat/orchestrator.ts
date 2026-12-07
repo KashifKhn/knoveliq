@@ -1,6 +1,6 @@
 import { embeddingEngine } from '@/engines/llm';
 import { catalogEntry } from '@/models/catalog';
-import { systemPrompt, type ChatMode } from './prompt';
+import { composeSystem, type ChatMode } from './prompt';
 import { currentEmbeddingModel, retrieve } from '@/rag/search';
 import type { Evidence } from '@/rag/citations';
 import { buildRemoteRequest, type RemoteRequest, type RemoteTurn } from '@/privacy/payload';
@@ -42,16 +42,21 @@ export function prepareRemote(input: {
   history: readonly RemoteTurn[];
   evidence: readonly Evidence[];
   localOnly: ReadonlySet<number>;
+  system?: string;
+  memory?: readonly string[];
+  maxTokens?: number;
 }): RemoteRequest {
+  const system = composeSystem(input.mode, input.system, input.memory);
   return buildRemoteRequest({
     endpoint: input.endpoint,
     model: input.model,
-    system: systemPrompt(input.mode),
+    system,
     history: input.history,
     question: input.question,
     sources: input.evidence.map((entry) => ({
       text: `[${entry.id}] ${entry.documentName}: ${entry.excerpt}`,
       restricted: input.localOnly.has(entry.documentId),
     })),
+    maxTokens: input.maxTokens,
   });
 }

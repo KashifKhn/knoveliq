@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { buildPrompt, buildQuestion, abstainMessage, type PromptTurn } from '../src/chat/prompt.ts';
+import { buildPrompt, buildQuestion, composeSystem, abstainMessage, type PromptTurn } from '../src/chat/prompt.ts';
 import type { Evidence } from '../src/rag/citations.ts';
 
 const evidence: Evidence[] = [
@@ -39,6 +39,19 @@ test('general mode never adds sources', () => {
 test('mixed mode allows general knowledge with citations', () => {
   const spec = buildPrompt('chatml', { mode: 'mixed', history: [], question: 'Q', evidence });
   assert.ok(spec.prompt.includes('Never invent source labels'));
+});
+
+test('persona and saved memory compose above the grounding contract', () => {
+  const system = composeSystem('documents', 'Be Socratic.', ['I am preparing for an exam.']);
+  assert.ok(system.startsWith('Be Socratic.'));
+  assert.ok(system.includes('Saved facts the user chose to remember:'));
+  assert.ok(system.includes('- I am preparing for an exam.'));
+  assert.ok(system.includes('Cite every claim with its source label'));
+});
+
+test('memory is included in the built prompt', () => {
+  const spec = buildPrompt('chatml', { mode: 'general', history: [], question: 'Hi', memory: ['Prefers concise answers.'] });
+  assert.ok(spec.prompt.includes('- Prefers concise answers.'));
 });
 
 test('abstain message matches the enforced system contract', () => {

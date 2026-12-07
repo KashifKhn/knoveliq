@@ -1,6 +1,6 @@
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
-import { Button, Card, Chip, Copy, Dialog, Heading, Notice, Page, Progress } from '@/components/atelier';
+import { Button, Card, Chip, Copy, Dialog, MenuRow, Notice, Page, Progress, ScreenHeader } from '@/components/atelier';
 import { useModels } from '@/features/models/useModels';
 import type { CatalogEntry } from '@/models/catalog';
 import { useTheme } from '@/theme';
@@ -13,7 +13,7 @@ export default function Models() {
   const { models, error, download, cancel, remove, chooseDefault, activeGeneration } = useModels();
   const [details, setDetails] = useState<CatalogEntry | null>(null);
   return <Page tabs>
-    <Heading title="Models" caption="Generation and embedding models run on this device." />
+    <ScreenHeader title="Models" subtitle="Generation and embedding models run on this device." />
     {error && <Notice error message={error} />}
     {models.map(({ entry, installed, phase }) => <Card key={entry.id}>
       <Copy variant="heading">{entry.name}</Copy>
@@ -44,6 +44,8 @@ export default function Models() {
     <Card>
       <Copy variant="heading">What models do</Copy>
       <Copy muted>Generation models power chat answers. The embedding model enables semantic search and grounded answers with citations. Keyword search always works without any model.</Copy>
+      <MenuRow label="Answer settings" description="Temperature, top-p and maximum reply length for on-device answers." onPress={() => router.push('/generation')} />
+      <MenuRow label="Compare two models" description="Run the same prompt on two installed models side by side." onPress={() => router.push('/compare')} />
       <Button quiet label="Back to Home" onPress={() => router.back()} />
     </Card>
 
