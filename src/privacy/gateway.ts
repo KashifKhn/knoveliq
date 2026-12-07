@@ -11,8 +11,31 @@ export class GatewayError extends Error {
 
 export type Approval = { destination: string; digest: string };
 
+export type OutboundOutcome = 'sent' | 'denied' | 'failed' | 'sealed';
+export type OutboundRecord = {
+  destination: string;
+  providerLabel?: string;
+  model?: string;
+  digest?: string;
+  outcome: OutboundOutcome;
+  status?: number;
+};
+
 let sealed = true;
 let approval: Approval | null = null;
+let recorder: ((record: OutboundRecord) => void) | undefined;
+
+export function setOutboundRecorder(next: ((record: OutboundRecord) => void) | undefined) {
+  recorder = next;
+}
+
+function recordOutbound(entry: OutboundRecord) {
+  try {
+    recorder?.(entry);
+  } catch {
+    recorder = undefined;
+  }
+}
 
 export function configureGateway(input: { isSealed: () => boolean }) {
   sealed = input.isSealed();
@@ -35,10 +58,14 @@ export async function payloadDigest(body: string): Promise<string> {
   return Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('');
 }
 
-export async function sendAuthorizedJson(input: { url: string; body: string; headers: Record<string, string>; signal: AbortSignal }): Promise<Response> {
-  if (sealed) throw new GatewayError('sealed', 'Sealed mode keeps everything on this device. Nothing was sent.');
+export async function sendAuthorizedJson(input: { url: string; body: string; headers: Record<string, string>; signal: AbortSignal; meta?: { providerLabel?: string; model?: string } }): Promise<Response> {
+  if (sealed) {
+    recordOutbound({ destination: input.url, outcome: 'sealed', ...input.meta });
+    throw new GatewayError('sealed', 'Sealed mode keeps everything on this device. Nothing was sent.');
+  }
   const digest = await payloadDigest(input.body);
   if (!approval || approval.destination !== input.url || approval.digest !== digest) {
+    recordOutbound({ destination: input.url, outcome: 'denied', digest, ...input.meta });
     throw new GatewayError('unauthorized', 'This exact request was not approved for sending.');
   }
   try {
@@ -48,9 +75,11 @@ export async function sendAuthorizedJson(input: { url: string; body: string; hea
       body: input.body,
       signal: input.signal,
     });
+    recordOutbound({ destination: input.url, outcome: 'sent', digest, status: response.status, ...input.meta });
     return response;
   } catch (error) {
     if (error instanceof Error && error.name === 'AbortError') throw error;
+    recordOutbound({ destination: input.url, outcome: 'failed', digest, ...input.meta });
     throw new GatewayError('network', 'The provider could not be reached. Check the endpoint and connection.');
   }
 }

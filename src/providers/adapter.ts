@@ -8,6 +8,7 @@ export type ProviderCall = {
   body: string;
   signal: AbortSignal;
   onToken: (token: string) => void;
+  meta?: { providerLabel?: string; model?: string };
 };
 
 export class ProviderError extends Error {
@@ -24,6 +25,7 @@ export async function streamProviderChat(input: ProviderCall): Promise<string> {
     body: input.body,
     headers: { Authorization: `Bearer ${input.apiKey}` },
     signal: input.signal,
+    meta: input.meta,
   });
   if (!response.ok) {
     if (response.status === 401 || response.status === 403) throw new ProviderError('The provider rejected the API key.', response.status);
