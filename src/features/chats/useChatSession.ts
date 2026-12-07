@@ -10,6 +10,7 @@ import { applyCitations, type Evidence } from '@/rag/citations';
 import { approve, isSealed, payloadDigest, revokeApproval } from '@/privacy/gateway';
 import { streamProviderChat, ProviderError } from '@/providers/adapter';
 import { useWorkspace } from '@/features/workspace/state';
+import { DEFAULT_GENERATION, loadGenerationSettings, type GenerationSettings } from '@/features/generation/settings';
 
 export type UiMessage = Omit<MessageRow, 'id' | 'createdAt'> & { key: string; dbId?: number; unverified?: boolean };
 
@@ -25,7 +26,6 @@ type Consent = {
 };
 
 const HISTORY_LIMIT = 8;
-const MAX_TOKENS = 512;
 const FLUSH_MS = 90;
 
 const blankMessage = (key: string, role: 'user' | 'assistant'): UiMessage => ({
@@ -58,7 +58,14 @@ export function useChatSession() {
   const [providerLabel, setProviderLabel] = useState<string | null>(null);
   const [generationEntry, setGenerationEntry] = useState<(EngineModel & { template: 'chatml' | 'llama3' }) | null>(null);
   const [generationOptions, setGenerationOptions] = useState<{ id: string; name: string }[]>([]);
+  const [persona, setPersona] = useState<{ id: number; name: string; body: string } | null>(null);
+  const [personaOptions, setPersonaOptions] = useState<{ id: number; name: string }[]>([]);
+  const [memoryCount, setMemoryCount] = useState(0);
+  const personaRef = useRef<string | undefined>(undefined);
+  const memoryRef = useRef<string[]>([]);
+  personaRef.current = persona?.body;
 
+  const generationSettings = useRef<GenerationSettings>({ ...DEFAULT_GENERATION });
   const streamingRef = useRef(false);
   const abortRef = useRef<AbortController | null>(null);
   const pendingRef = useRef('');
@@ -80,10 +87,20 @@ export function useChatSession() {
         if (row) {
           const count = await workspace.chats.scopeSummary(id).catch(() => 0);
           if (active) setScopeCount(count);
+          if (row.personaId) {
+            const saved = await workspace.personas.get(row.personaId).catch(() => undefined);
+            if (active) setPersona(saved ? { id: saved.id, name: saved.name, body: saved.body } : null);
+          } else if (active) {
+            setPersona(null);
+          }
         }
       } else if (!temporary) {
         if (active) setChat(null);
       }
+      const savedPersonas = await workspace.personas.list().catch(() => []);
+      if (active) setPersonaOptions(savedPersonas.map((item) => ({ id: item.id, name: item.name })));
+      const savedMemories = await workspace.memories.list().catch(() => []);
+      if (active) { memoryRef.current = savedMemories.map((item) => item.body); setMemoryCount(savedMemories.length); }
       if (workspaceState.status === 'ready' && workspaceState.mode !== 'sealed') {
         const provider = await workspace.providers.get().catch(() => undefined);
         if (active && provider) setProviderLabel(provider.label);
@@ -218,6 +235,8 @@ export function useChatSession() {
       history: input.prior,
       question: input.question,
       evidence: input.plan.evidence,
+      system: personaRef.current,
+      memory: memoryRef.current,
     });
     const controller = new AbortController();
     abortRef.current = controller;
@@ -226,7 +245,9 @@ export function useChatSession() {
       const text = await llmEngine.generate({
         prompt: spec.prompt,
         stops: spec.stops,
-        maxTokens: MAX_TOKENS,
+        maxTokens: generationSettings.current.maxTokens,
+        temperature: generationSettings.current.temperature,
+        topP: generationSettings.current.topP,
         signal: controller.signal,
         onToken: (token) => { pendingRef.current += token; },
       });
@@ -260,6 +281,10 @@ export function useChatSession() {
     streamingRef.current = true;
     setStreaming(true);
     revokeApproval();
+    generationSettings.current = await loadGenerationSettings().catch(() => generationSettings.current);
+    const savedMemories = await workspace.memories.list().catch(() => []);
+    memoryRef.current = savedMemories.map((item) => item.body);
+    setMemoryCount(savedMemories.length);
     const trimmed = text.trim();
     const prior = history();
     const userMessage = appendMessage({ ...blankMessage(`u${Date.now()}`, 'user'), content: trimmed });
@@ -286,6 +311,9 @@ export function useChatSession() {
           history: prior.map((turn) => ({ ...turn, restricted: false })),
           evidence: plan.evidence,
           localOnly: plan.localOnly,
+          system: personaRef.current,
+          memory: memoryRef.current,
+          maxTokens: generationSettings.current.maxTokens,
         });
         if (!request.ok) {
           patchMessage(assistantKey, { content: request.reason, state: 'failed' });
@@ -335,6 +363,7 @@ export function useChatSession() {
           body: pending.body,
           signal: controller.signal,
           onToken: (token) => { pendingRef.current += token; },
+          meta: { providerLabel: pending.providerLabel, model: pending.providerModel },
         });
       } catch (error) {
         if (!(error instanceof Error && error.name === 'AbortError')) {
@@ -433,6 +462,27 @@ export function useChatSession() {
     if (!temporary && chat && chat.id !== 0) await workspace.chats.setModel(chat.id, modelId).catch(() => undefined);
   }, [chat, temporary]);
 
+  const branchFrom = useCallback(async (message: UiMessage) => {
+    if (temporary || !chat || chat.id === 0) return;
+    const branchId = await workspace.chats.branch(chat.id, message.dbId ?? null, `${chat.title} · branch`).catch(() => null);
+    if (branchId) router.push(`/chat/${branchId}?mode=${chat.mode}`);
+  }, [chat, router, temporary]);
+
+  const saveAnswerAsNote = useCallback(async (message: UiMessage) => {
+    const content = message.content.trim();
+    if (message.role !== 'assistant' || !content) return false;
+    const title = `Answer · ${(chat?.title ?? 'Chat').slice(0, 56)}`;
+    await workspace.notes.create(title, content).catch(() => undefined);
+    return true;
+  }, [chat]);
+
+  const choosePersona = useCallback(async (personaId: number | null) => {
+    if (!temporary && chat && chat.id !== 0) await workspace.chats.setPersona(chat.id, personaId).catch(() => undefined);
+    if (personaId === null) { setPersona(null); return; }
+    const saved = await workspace.personas.get(personaId).catch(() => undefined);
+    setPersona(saved ? { id: saved.id, name: saved.name, body: saved.body } : null);
+  }, [chat, temporary]);
+
   const setScope = useCallback(async (documentIds: number[], collectionIds: number[]) => {
     if (temporary || !chat || chat.id === 0) return;
     await workspace.chats.setScope(chat.id, documentIds, collectionIds).catch(() => undefined);
@@ -472,6 +522,12 @@ export function useChatSession() {
     generationOptions,
     activeGeneration: generationEntry?.id,
     chooseGeneration,
+    persona,
+    personaOptions,
+    choosePersona,
+    memoryCount,
+    saveAnswerAsNote,
+    branchFrom,
     sealed: isSealed(),
   };
 }

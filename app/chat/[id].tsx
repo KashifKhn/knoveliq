@@ -1,16 +1,21 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { FlatList, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { File, Paths } from 'expo-file-system';
+import { shareAsync } from 'expo-sharing';
 import { Button, Card, Chip, Copy, Dialog, Field, Heading, MenuRow, Notice, Page } from '@/components/atelier';
 import { useChatSession, type UiMessage } from '@/features/chats/useChatSession';
+import { useCitationHealth } from '@/features/chats/useCitationHealth';
 import { workspace, type CollectionRow, type DocumentStatus } from '@/database/workspace';
 import type { Evidence } from '@/rag/citations';
+import type { CitationHealth } from '@/rag/staleness';
 import { useTheme } from '@/theme';
 
 export default function ChatScreen() {
   const router = useRouter();
   const { colors, fontScale } = useTheme();
   const session = useChatSession();
+  const citationHealth = useCitationHealth(session.messages);
   const draftParam = useLocalSearchParams<{ draft?: string }>().draft;
   const [draft, setDraft] = useState(typeof draftParam === 'string' ? draftParam : '');
   const [editing, setEditing] = useState<UiMessage | null>(null);
@@ -18,9 +23,12 @@ export default function ChatScreen() {
   const [titleDraft, setTitleDraft] = useState('');
   const [preview, setPreview] = useState<Evidence | null>(null);
   const [modelOpen, setModelOpen] = useState(false);
+  const [personaOpen, setPersonaOpen] = useState(false);
   const [menuFor, setMenuFor] = useState<UiMessage | null>(null);
   const [scopeOpen, setScopeOpen] = useState(false);
   const [payloadOpen, setPayloadOpen] = useState(false);
+  const [noteSaved, setNoteSaved] = useState(false);
+  const [exportError, setExportError] = useState(false);
   const listRef = useRef<FlatList<UiMessage>>(null);
 
   const scrollToBottom = useCallback(() => {
@@ -30,6 +38,31 @@ export default function ChatScreen() {
   const openSource = useCallback((documentId: number, locator: number) => {
     router.push({ pathname: '/document/[id]', params: { id: String(documentId), locator: String(locator) } });
   }, [router]);
+
+  const exportChat = useCallback(async () => {
+    if (!session.chat) return;
+    setExportError(false);
+    try {
+      const payload = {
+        app: 'Knoveliq',
+        exportedAt: new Date().toISOString(),
+        chat: { id: session.chat.id, title: session.chat.title, mode: session.mode },
+        messages: session.messages.map((message) => ({
+          role: message.role,
+          content: message.content,
+          state: message.state,
+          model: message.model,
+          destination: message.destination,
+          evidence: message.evidence,
+        })),
+      };
+      const file = new File(Paths.cache, `knoveliq-chat-${session.chat.id}-${Date.now()}.json`);
+      await file.write(JSON.stringify(payload, null, 2));
+      await shareAsync(file.uri, { mimeType: 'application/json' });
+    } catch {
+      setExportError(true);
+    }
+  }, [session.chat, session.messages, session.mode]);
 
   const submit = useCallback(() => {
     const text = draft;
@@ -65,21 +98,26 @@ export default function ChatScreen() {
             label={session.generationOptions.find((option) => option.id === session.activeGeneration)?.name ?? 'No model'}
             onPress={() => setModelOpen(true)} accessibilityLabel="Choose local model" />}
           {session.mode !== 'general' && <Chip label={session.scopeCount > 0 ? `Sources: ${session.scopeCount}` : 'No sources'} onPress={() => setScopeOpen(true)} />}
+          <Chip label={session.persona ? `Persona · ${session.persona.name}` : 'Persona'} onPress={() => setPersonaOpen(true)} accessibilityLabel="Choose a persona" />
+          {session.memoryCount > 0 && <Chip label={`Memory: ${session.memoryCount}`} onPress={() => router.push('/memory')} accessibilityLabel="Manage saved memory" />}
         </View>
       </View>
       {!session.temporary && <View style={styles.headerActions}>
         <Button quiet label="Rename" onPress={() => { setTitleDraft(session.chat!.title); setRenameOpen(true); }} />
+        <Button quiet label="Export" onPress={() => void exportChat()} />
         <Button quiet danger label="Delete" onPress={() => void session.deleteChat()} />
       </View>}
     </View>
 
     {session.temporary && <Notice message="Temporary chat: messages stay off this device's history. A provider may still retain any request you approve." />}
+    {noteSaved && <Notice message="Answer saved to Study → Notes." />}
+    {exportError && <Notice error message="Could not export this chat." />}
 
     <FlatList ref={listRef} data={session.messages} keyExtractor={(message) => message.key}
       contentContainerStyle={styles.list} keyboardShouldPersistTaps="handled" onContentSizeChange={scrollToBottom}
       ListEmptyComponent={<Card><Copy variant="title">{session.mode === 'general' ? 'Ask anything.' : 'Ask your documents.'}</Copy>
         <Copy muted>{session.mode === 'general' ? 'In Sealed mode every answer is generated on this device.' : 'Choose the sources this chat may use, then ask.'}</Copy></Card>}
-      renderItem={({ item }) => <MessageRow message={item} onMenu={setMenuFor} onPreview={setPreview} />}
+      renderItem={({ item }) => <MessageRow message={item} health={citationHealth(item)} onMenu={setMenuFor} onPreview={setPreview} />}
     />
 
     {session.consent && <ConsentCard consent={session.consent} expanded={payloadOpen} onToggle={() => setPayloadOpen((value) => !value)}
@@ -103,7 +141,20 @@ export default function ChatScreen() {
             setEditing(menuFor);
             setMenuFor(null);
           }} />
-        : <MenuRow label="Regenerate answer" onPress={() => { setMenuFor(null); void session.regenerate(); }} />}
+        : <>
+          <MenuRow label="Regenerate answer" onPress={() => { setMenuFor(null); void session.regenerate(); }} />
+          <MenuRow label="Save answer as note" description="Adds this answer to Study → Notes." onPress={() => {
+            const target = menuFor;
+            setMenuFor(null);
+            if (target) void session.saveAnswerAsNote(target).then((saved) => setNoteSaved(saved));
+          }} />
+        </>}
+      <MenuRow label="Branch from here" description="Copy this conversation into a new chat and continue from this point."
+        onPress={() => {
+          const target = menuFor;
+          setMenuFor(null);
+          if (target) void session.branchFrom(target);
+        }} />
       <Button quiet label="Close" onPress={() => setMenuFor(null)} />
     </Dialog>
 
@@ -138,6 +189,17 @@ export default function ChatScreen() {
       <Button quiet label="Close" onPress={() => setModelOpen(false)} />
     </Dialog>
 
+    <Dialog visible={personaOpen} title="Persona" onClose={() => setPersonaOpen(false)}>
+      <Copy muted>Personas add a saved instruction to the assistant while keeping Knoveliq's grounding and citation rules.</Copy>
+      <MenuRow label={`${session.persona ? '' : '✓ '}No persona`} description="Use the default Knoveliq voice." onPress={() => { void session.choosePersona(null); setPersonaOpen(false); }} />
+      {session.personaOptions.map((option) => <MenuRow key={option.id}
+        label={`${session.persona?.id === option.id ? '✓ ' : ''}${option.name}`}
+        onPress={() => { void session.choosePersona(option.id); setPersonaOpen(false); }} />)}
+      {session.personaOptions.length === 0 && <Copy muted>No saved personas yet.</Copy>}
+      <Button quiet label="Manage personas" onPress={() => { setPersonaOpen(false); router.push('/personas'); }} />
+      <Button quiet label="Close" onPress={() => setPersonaOpen(false)} />
+    </Dialog>
+
     <ScopeSheet open={scopeOpen} chatId={session.chat.id} onClose={() => setScopeOpen(false)} onSave={(docs, cols) => {
       setScopeOpen(false);
       void session.setScope(docs, cols);
@@ -145,8 +207,9 @@ export default function ChatScreen() {
   </Page>;
 }
 
-function MessageRow({ message, onMenu, onPreview }: {
+function MessageRow({ message, health, onMenu, onPreview }: {
   message: UiMessage;
+  health: CitationHealth;
   onMenu: (message: UiMessage) => void;
   onPreview: (entry: Evidence) => void;
 }) {
@@ -160,6 +223,8 @@ function MessageRow({ message, onMenu, onPreview }: {
         {message.state === 'failed' && <Copy variant="mono" style={{ color: colors.error }}>Failed</Copy>}
         {message.unverified && <Copy variant="mono" muted>Some cited labels were not in the sources and were removed.</Copy>}
         {message.restricted && <Copy variant="mono" muted>Contains private source content — never sent anywhere.</Copy>}
+        {health.stale && <Copy variant="monoSm" style={{ color: colors.warning }}>Source updated: {health.staleNames.join(', ')} changed since this answer. Open a citation to re-check.</Copy>}
+        {health.conflicting && <Copy variant="monoSm" style={{ color: colors.warning }}>This answer drew on more than one revision of {health.conflictNames.join(', ')}.</Copy>}
         {message.model && <Copy variant="mono" muted>{message.destination === 'local' ? `Local · ${message.model}` : `Sent to ${message.destination}`}</Copy>}
         {!isUser && message.evidence.length > 0 && <View style={styles.row}>
           {message.evidence.map((entry) => <Chip key={entry.id} label={`${entry.id} · ${entry.documentName}`}
