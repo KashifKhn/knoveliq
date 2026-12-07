@@ -4,7 +4,7 @@ import { textSizeOptions, themeOptions, type TextSize, type ThemeChoice } from '
 
 export type ExecutionMode = 'sealed' | 'cloud' | 'home';
 
-type Ready = { onboarded: boolean; theme: ThemeChoice; textSize: TextSize; mode: ExecutionMode; generationModel?: string };
+type Ready = { onboarded: boolean; theme: ThemeChoice; textSize: TextSize; mode: ExecutionMode; reduceMotion: boolean; generationModel?: string };
 type State = { status: 'loading' } | { status: 'error' } | ({ status: 'ready' } & Ready);
 type WorkspaceState = {
   state: State;
@@ -13,6 +13,7 @@ type WorkspaceState = {
   changeTheme: (choice: ThemeChoice) => Promise<void>;
   changeTextSize: (size: TextSize) => Promise<void>;
   changeMode: (mode: ExecutionMode) => Promise<void>;
+  changeReduceMotion: (enabled: boolean) => Promise<void>;
   setGenerationModel: (modelId: string | undefined) => Promise<void>;
 };
 
@@ -31,7 +32,8 @@ export function WorkspaceProvider({ children }: PropsWithChildren) {
       const rawMode = preferences.get('mode');
       const mode = MODES.find((value) => value === rawMode) ?? 'sealed';
       const generationModel = preferences.get('generationModel') ?? undefined;
-      setState({ status: 'ready', theme, textSize, mode, generationModel, onboarded: preferences.get('onboarded') === 'yes' });
+      const reduceMotion = preferences.get('reduceMotion') === 'yes';
+      setState({ status: 'ready', theme, textSize, mode, reduceMotion, generationModel, onboarded: preferences.get('onboarded') === 'yes' });
     } catch {
       setState({ status: 'error' });
     }
@@ -63,13 +65,18 @@ export function WorkspaceProvider({ children }: PropsWithChildren) {
     save({ mode });
   }
 
+  async function changeReduceMotion(enabled: boolean) {
+    await workspace.savePreference('reduceMotion', enabled ? 'yes' : 'no');
+    save({ reduceMotion: enabled });
+  }
+
   async function setGenerationModel(modelId: string | undefined) {
     if (modelId) await workspace.savePreference('generationModel', modelId);
     else await workspace.savePreference('generationModel', '');
     save({ generationModel: modelId });
   }
 
-  return <Context.Provider value={{ state, load, finishOnboarding, changeTheme, changeTextSize, changeMode, setGenerationModel }}>{children}</Context.Provider>;
+  return <Context.Provider value={{ state, load, finishOnboarding, changeTheme, changeTextSize, changeMode, changeReduceMotion, setGenerationModel }}>{children}</Context.Provider>;
 }
 
 export function useWorkspace() {
