@@ -1,0 +1,54 @@
+{
+  "expo": {
+    "name": "Knoveliq",
+    "slug": "knoveliq",
+    "scheme": "knoveliq",
+    "version": "0.1.0",
+    "platforms": [
+      "android",
+      "ios"
+    ],
+    "userInterfaceStyle": "automatic",
+    "android": {
+      "package": "app.knoveliq.mobile",
+      "allowBackup": false
+    },
+    "ios": {
+      "bundleIdentifier": "app.knoveliq.mobile"
+    },
+    "updates": {
+      "enabled": false
+    },
+    "plugins": [
+      "expo-router",
+      "expo-secure-store",
+      "expo-sharing",
+      "llama.rn",
+      [
+        "expo-sqlite",
+        {
+          "useSQLCipher": true,
+          "enableFTS": true
+        }
+      ],
+      [
+        "expo-share-intent",
+        {
+          "androidIntentFilters": [
+            "*/*"
+          ],
+          "iosActivationRules": {
+            "NSExtensionActivationSupportsFileWithMaxCount": 1,
+            "NSExtensionActivationSupportsText": true
+          }
+        }
+      ],
+      "react-native-blob-util"
+    ],
+    "extra": {
+      "router": {
+        "sitemap": false
+      }
+    }
+  }
+}
