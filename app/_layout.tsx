@@ -1,0 +1,91 @@
+import { Fraunces_500Medium } from '@expo-google-fonts/fraunces/500Medium';
+import { JetBrainsMono_500Medium } from '@expo-google-fonts/jetbrains-mono/500Medium';
+import { Manrope_400Regular } from '@expo-google-fonts/manrope/400Regular';
+import { Manrope_600SemiBold } from '@expo-google-fonts/manrope/600SemiBold';
+import { useFonts } from 'expo-font';
+import { useRouter, Stack } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
+import { useEffect, useRef } from 'react';
+import { Alert } from 'react-native';
+import { ShareIntentProvider, useShareIntentContext } from 'expo-share-intent';
+import { Button, Gem, Heading, Notice, Page } from '@/components/atelier';
+import { AppErrorBoundary } from '@/components/error-boundary';
+import { LockGate } from '@/components/lock-gate';
+import { importSharedFile } from '@/features/library/share';
+import { discardStaleOriginals } from '@/features/library/original';
+import { useWorkspace, WorkspaceProvider } from '@/features/workspace/state';
+import { configureGateway } from '@/privacy/gateway';
+import { AtelierTheme, textScaleFor, useTheme } from '@/theme';
+
+export default function RootLayout() {
+  const [loaded, error] = useFonts({ Fraunces_500Medium, JetBrainsMono_500Medium, Manrope_400Regular, Manrope_600SemiBold });
+  if (!loaded && !error) return null;
+  return <ShareIntentProvider><WorkspaceProvider><Root /></WorkspaceProvider></ShareIntentProvider>;
+}
+
+function ShareIntentBridge() {
+  const { hasShareIntent, shareIntent, resetShareIntent } = useShareIntentContext();
+  const { state } = useWorkspace();
+  const router = useRouter();
+  const busy = useRef(false);
+
+  useEffect(() => {
+    if (!hasShareIntent || busy.current) return;
+    if (state.status !== 'ready' || !state.onboarded) return;
+    busy.current = true;
+    void (async () => {
+      try {
+        const file = shareIntent.files?.[0];
+        if (!file) {
+          Alert.alert('Nothing to import', 'Share a PDF, TXT or Markdown file to Knoveliq.');
+          return;
+        }
+        const result = await importSharedFile({ path: file.path, fileName: file.fileName, mimeType: file.mimeType, size: file.size });
+        router.push('/library');
+        if (result === 'duplicate') Alert.alert('Already in your library', `${file.fileName} was imported before.`);
+      } catch (error) {
+        Alert.alert('Could not import the shared file', error instanceof Error ? error.message : 'Try importing it from the Library instead.');
+      } finally {
+        busy.current = false;
+        resetShareIntent();
+      }
+    })();
+  }, [hasShareIntent, shareIntent, state, router, resetShareIntent]);
+
+  return null;
+}
+
+function Root() {
+  const { state } = useWorkspace();
+  useEffect(() => {
+    configureGateway({ isSealed: () => state.status === 'ready' ? state.mode === 'sealed' : true });
+  }, [state]);
+  useEffect(() => { discardStaleOriginals(); }, []);
+  const fontScale = state.status === 'ready' ? textScaleFor(state.textSize) : 1;
+  return <AtelierTheme choice={state.status === 'ready' ? state.theme : 'system'} fontScale={fontScale}>
+    <AppErrorBoundary><LockGate><Navigation /></LockGate></AppErrorBoundary>
+  </AtelierTheme>;
+}
+
+function Navigation() {
+  const { state, load } = useWorkspace();
+  const { colors, dark } = useTheme();
+  return <>
+    <StatusBar style={dark ? 'light' : 'dark'} />
+    <ShareIntentBridge />
+    {state.status === 'ready' ? <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.background } }}>
+      <Stack.Protected guard={!state.onboarded}><Stack.Screen name="welcome" /></Stack.Protected>
+      <Stack.Protected guard={state.onboarded}>
+        <Stack.Screen name="(workspace)" />
+        <Stack.Screen name="chat/[id]" />
+        <Stack.Screen name="collection/[id]" />
+        <Stack.Screen name="document/[id]" />
+        <Stack.Screen name="study" />
+        <Stack.Screen name="settings" />
+      </Stack.Protected>
+    </Stack> : <Page><Gem /><Heading title="Knoveliq" />
+      <Notice error={state.status === 'error'} message={state.status === 'loading' ? 'Opening your workspace…' : 'Could not open encrypted storage. Unlock your phone and try again.'} />
+      {state.status === 'error' && <Button label="Try again" onPress={() => { void load(); }} />}
+    </Page>}
+  </>;
+}
