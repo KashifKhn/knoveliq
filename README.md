@@ -1,0 +1,138 @@
+# Knoveliq
+
+**Your knowledge. Your device. Your choice.**
+
+Knoveliq is a local-first, encrypted AI knowledge workspace for Android. Import PDFs, TXT and Markdown files, index them on-device, search them offline, and generate grounded answers locally with `llama.cpp` — or through an explicitly approved external provider. No account, no backend, no default telemetry.
+
+## Highlights
+
+- **Offline by default.** Sealed mode makes no app-initiated network calls. Keyword search works with no model installed.
+- **Encrypted at rest.** Workspace data lives in SQLCipher; keys live in SecureStore; original files are stored as encrypted BLOBs.
+- **Grounded answers.** Retrieved passages carry revisions and citations that deep-link back to the source document.
+- **Consent-gated remote AI.** Every outbound request passes a single privacy gateway; approval is bound to the exact payload and destination, and local-only material is excluded before preview.
+- **Account-free.** Onboarding, search and local chat require no sign-in.
+
+## Features
+
+- **Library** — PDF/TXT/Markdown import, share-sheet import, collections (including private collections), duplicate detection, revision history, bookmarks and text highlights, keyword + semantic indexing, and an original-layout PDF viewer alongside extracted text.
+- **Chat** — general, document-grounded and mixed chats; streaming with stop/regenerate; citations and source preview with stale-source warnings; abstention when evidence is weak; temporary chats; rename, pin, archive, search, branch, save-answer-as-note, JSON export and per-chat scope.
+- **Assistant** — reusable personas, inspectable opt-in memory, generation controls (temperature, top-p, max answer length), two-model comparison, a device benchmark and an on-device knowledge map of documents and collections.
+- **Models** — GGUF catalog, SHA-256 verified downloads, cancel/remove, default selection, and local generation through `llama.rn`.
+- **Providers** — OpenAI-compatible cloud or home server endpoints, masked secure keys, endpoint test, edit/remove, exact-payload approval and a local outbound audit log.
+- **Study** — saved notes, reusable prompts, flashcards and quiz items with self-graded review results.
+- **Security & data** — PIN app lock (re-arms on background), passphrase-encrypted backup/restore (scrypt + XChaCha20-Poly1305), JSON export, and delete-all for data, keys and models.
+- **Interface** — Private Atelier design with Aurum Night and Ivory Atelier themes, bundled fonts, scalable text, a reduce-motion option, mode seal and bottom-sheet primitives.
+
+## Stack
+
+| Layer | Choice |
+| --- | --- |
+| App | React Native 0.88 + Expo 58 development builds, Expo Router, strict TypeScript |
+| Storage | Expo SQLite + SQLCipher + FTS5 |
+| On-device AI | `llama.rn` (`llama.cpp`) for generation and embeddings |
+| Documents | `expo-pdf-text-extract` (Android PDFBox), `react-native-pdf` for original layout |
+| Sharing | `expo-share-intent` |
+| Crypto | `@noble/ciphers` (XChaCha20-Poly1305), `@noble/hashes` (scrypt) |
+
+Android is the first target; an iOS release is deferred.
+
+## Architecture
+
+A modular monolith: UI → typed use cases → repositories/engines. The UI never calls SQLite, inference, or providers directly.
+
+```
+app/                      Expo Router routes (welcome, tabs, chat, document, collection, study, settings)
+src/
+  components/             shared Private Atelier UI and error boundary
+  theme/                  semantic tokens, both themes, text scaling
+  features/               workspace state, library, chats, models, backup, lock
+  database/               schema, migrations, repositories, encrypted open/wipe
+  rag/                    chunker, hybrid retrieval, citations, indexer
+  chat/                   prompt templates, generation orchestration
+  privacy/                policy gateway, exact payload builder
+  providers/              OpenAI-compatible streaming adapter
+  engines/                llama.rn generation engine
+  models/                 catalog, verified downloader
+  resources/              AI resource gate (serializes heavy indexing)
+  format.ts               shared count formatting
+tests/                    Node host tests (schema, import, retrieval, payload, backup, prompts)
+docs/                     developer docs and read-only UI/UX reference
+```
+
+Key invariants:
+
+- One privacy gateway for every outbound request; Sealed mode is default-deny.
+- Exact-payload consent: approval invalidates when the payload or destination changes.
+- The AI Resource Manager serializes heavy indexing; cancellation is cooperative.
+- Adapters are replaceable: LLM, embeddings, document parser, remote provider.
+
+## Getting started
+
+Prerequisites: Node `^22.13 || ^24.3 || ^26 || >=27`, npm, JDK 17, and the Android SDK (or Android Studio). Expo Go cannot load the custom native modules: use a development build for live-reload iteration, or a release-like build for production-parity verification. See [Android emulator testing](docs/TESTING_ANDROID.md).
+
+```bash
+npm ci
+npm run typecheck
+npm test          # 76 host tests
+```
+
+Run the Android app:
+
+```bash
+npm start         # Expo dev client
+npm run android   # build and install on a connected device
+```
+
+Release-style build (the native `android/` project is generated, not tracked):
+
+```bash
+npx expo prebuild -p android
+cd android
+./gradlew :app:assembleRelease
+```
+
+Output: `android/app/build/outputs/apk/release/app-release.apk`. If your environment has a partial or mismatched NDK install, pass the installed version explicitly with `-PndkVersion=<version>`.
+
+## Status
+
+- **M1 — foundation and first usable workflow:** implemented and verified on an Android 14 emulator (onboarding → encrypted workspace → TXT import → keyword search → open → restart persistence, including airplane mode).
+- **M2–M6:** implemented in code, pending physical-device validation — models, library, grounded chat, providers/privacy, and data/settings.
+- **Later features:** chat organization and branching, personas, memory, generation controls, model comparison, device benchmark, knowledge map, bookmarks/highlights, original PDF layout, study tools with self-graded review, PIN lock, encrypted backup/restore, privacy audit log, and revision-aware stale-citation messaging.
+- **On-device generation:** verified with SmolLM2 360M and Qwen2.5 1.5B — local answers, grounded document retrieval, revision-2 re-import, in-session model switching and two-model comparison. A Stop crash from an unguarded native promise was found and fixed.
+
+Known gaps / next steps:
+
+- Physical Android device validation and performance metrics (RAM, tokens/sec, indexing latency, thermal).
+- OCR (ML Kit), offline voice (whisper.cpp), encrypted device sync, and iOS release.
+- Citation-chip and stale-source UI are unit-verified but not yet shown end to end: the small models paraphrase or rewrite the `[Sx]` label instead of emitting it exactly.
+
+See [PRORJECT_OVERVIEW.md](PRORJECT_OVERVIEW.md) for the current status summary.
+
+## Privacy and security
+
+- Sealed mode makes no app-initiated network calls; downloads and remote AI require explicit user action and approval.
+- Local-only documents and private collections are excluded from every remote payload.
+- Workspace and provider keys live in SecureStore; the database and stored originals are encrypted.
+- Original-layout PDF viewing writes a decrypted copy to the app's private cache only while the view is open and deletes it on exit (and at startup).
+- Shared-file plaintext copies are deleted after import.
+- Delete-all removes the database, keys, indexes and downloaded models.
+
+## Documentation
+
+- [Developer docs](docs/Knoveliq_Developer_Docs/README.md) — product scope, architecture, design, roadmap and engineering rules. This is the authoritative source.
+- [Android emulator testing](docs/TESTING_ANDROID.md) — build, install, and evidence-based UI testing procedure for agents and humans.
+- [Project overview](PRORJECT_OVERVIEW.md) — concise status and coverage summary.
+- [UI/UX design reference](docs/knoveliq_ui_ux_design_system/) — read-only visual reference; PNGs lead visual decisions.
+
+## Contributing
+
+Focused issues and pull requests are welcome. Please:
+
+- Follow Conventional Commits (`type(scope): summary`).
+- Run `npm run typecheck` and `npm test` before opening a PR.
+- Keep screens short, delegate logic to typed use cases, and keep UI away from SQLite, inference, and provider APIs directly.
+- Preserve the privacy model: no app-initiated network traffic in sealed mode, and no local-only material in remote payloads.
+
+## License
+
+No license file has been added yet. Add one before redistributing or reusing this code.

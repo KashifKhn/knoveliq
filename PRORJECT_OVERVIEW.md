@@ -52,29 +52,41 @@ tests/          Node host tests (schema, import, retrieval, payload, prompts)
 - M5 Providers/privacy: OpenAI-compatible adapter, masked secure keys, exact-payload approval, endpoint test, provider edit/remove, Sealed default.
 - M6 Data/settings: themes, text size, storage overview, export (document text + chats), delete-all (DB, keys, models), temporary chats.
 
+**Emulator verification (later features):** the following were exercised on the Android 14 emulator with a release-like APK and evidence-based checks: import review + keyword search (airplane mode), persistence across restart, Home mode switch, knowledge map, privacy audit log (receipt of a failed provider attempt and clear), personas create/attach, generation setting persistence, chat branching, Study self-grading, document summary hand-off, save-answer-as-note, JSON chat export, device benchmark, archive/unarchive, both themes, largest text, and reduce motion.
+
+**Generation verification (SmolLM2 360M + Qwen2.5 1.5B installed):** on-device local generation produced answers with recorded local model metadata; document-grounded retrieval supplied the source and the answer stayed grounded in it; installing a changed file with the same name advanced it to revision 2 and replaced its text; in-session model switching updated the chat model; and two-model comparison produced real answers and timings (SmolLM2 ≈6.0 s, Qwen2.5 ≈11.0 s). A crash when pressing Stop (calling `.catch` on a native `stopCompletion()` that returned undefined) was found on-device, fixed with a guarded promise boundary, and re-verified: Stop now ends in a `Stopped` state with no crash. Citation-chip and stale-source UI remain unit-verified only: the small models paraphrase or rewrite `[S1]` instead of emitting the exact label, so no verified citation was produced to drive those states.
+
 **Later feature milestones (started):**
-- Chat organization: pin, archive, search and Active/Archived filtering.
-- Library: bookmarks and text-range highlights with jump-to and remove; PDFs can switch between extracted text and an original-layout renderer (decrypted to a private temp file on demand and deleted when leaving the view).
-- Study: saved notes, saved prompts (reusable in chat), flashcards and quiz items with review modes.
+- Chat organization: pin, archive, search, Active/Archived filtering, branch a conversation from any message into a new chat, save an answer as a study note, and export a chat as JSON.
+- Personas: saved instruction sets attachable per chat; they layer on top of the grounding and citation rules.
+- Memory: inspectable, opt-in saved facts that are added to new answers, editable/deletable, and only leave the device inside an approved exact payload.
+- Generation controls: temperature, top-p and maximum answer length, persisted locally and applied to local generation and approved provider payloads.
+- Library: review-before-import (format, size and passage estimate, with a private-import choice); bookmarks and text-range highlights with jump-to and remove; PDFs can switch between extracted text and an original-layout renderer (decrypted to a private temp file on demand and deleted when leaving the view); one-tap grounded summaries via the document chat.
+- Knowledge map: on-device constellation of documents, collections, shared files and private items.
+- Model comparison: run the same prompt sequentially on two installed generation models and compare answers and elapsed time.
+- Device benchmark: median keyword-search and library-listing latency against the real encrypted workspace.
+- Accessibility: an explicit reduce-motion preference (respected by the Gem shimmer) alongside the two themes and three text sizes.
+- Study: saved notes, saved prompts (reusable in chat), flashcards and quiz items with self-graded review results.
 - Security: PIN app lock (re-arms on background; SecureStore-backed hash).
+- Privacy: local outbound audit log recording destination, provider, model, payload digest, outcome and status for every provider attempt or block — never message content.
 - Data: passphrase-encrypted backup/restore (scrypt + XChaCha20-Poly1305) covering documents, chats, bookmarks, highlights and study items; installed models and provider settings are kept.
-- Sources: revision tracking — re-importing a changed file with the same name stores the prior revision, increments the document revision and keeps citations tied to the revision they used. Migration v8 adds a document-search UPDATE trigger (and rebuilds the index), so library keyword search sees the newest revision text.
+- Sources: revision tracking — re-importing a changed file with the same name stores the prior revision, increments the document revision and keeps citations tied to the revision they used. Migration v8 adds a document-search UPDATE trigger (and rebuilds the index), so library keyword search sees the newest revision text. Answers now surface stale citations (a source re-imported after the answer) and revision conflicts.
 
 ## Must-have coverage (PRODUCT FR-01–FR-18)
 
 Implemented: account-free onboarding, persistent sessions with rename/delete/ordering/scope, general + document + mixed chat, stream/stop/edit/regenerate, model switching with recorded destination/model, validated picker + share import, collection CRUD and unlink-vs-delete, indexing progress/cancel/retry/reindex, keyword + semantic retrieval with scope filters and keyword-only labeling, resolvable citations and abstention, source preview/original viewer, model catalog/verification/lifecycle, provider adapter with consent, central privacy enforcement including collection-level local-only, temporary chats with retention disclosure, encrypted data/keys/export/delete-all, both themes with scalable text, cancellation and recovery states.
 
 Known gaps / next steps:
-- Physical Android device validation and performance metrics (RAM, tokens/sec, indexing latency, thermal).
-- Richer conflicting-source detection and stale-citation messaging beyond the stored revision.
+- Physical Android device validation and performance metrics (RAM, tokens/sec, indexing latency, thermal). The in-app benchmark measures search/list latency on the emulator; generation metrics need a physical device and installed generation models.
 - Remaining deferred milestones: OCR (ML Kit) and offline voice (whisper.cpp), encrypted device sync, iOS release. OCR/voice require native modules, permissions and physical-device validation.
+- Model comparison and local generation are verified with two installed models. Citation-format adherence from small models is weak; the citation-chip and stale-source UI need a model that emits the exact `[Sx]` label (or a future retrieval-footer design) before they can be shown end to end.
 
 ## Run and test
 
 ```bash
 npm ci
 npm run typecheck      # strict TypeScript
-npm test               # 63 host tests (schema, import, retrieval, payload, prompts, backup crypto, revisions, search sync)
+npm test               # 76 host tests (schema, import, retrieval, payload, prompts, backup crypto, revisions, search sync, citation health, knowledge map, audit/personas, memory)
 ```
 
 Native development (Expo dev client):
