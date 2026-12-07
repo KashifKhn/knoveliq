@@ -1,6 +1,8 @@
 import { Fraunces_500Medium } from '@expo-google-fonts/fraunces/500Medium';
+import { JetBrainsMono_400Regular } from '@expo-google-fonts/jetbrains-mono/400Regular';
 import { JetBrainsMono_500Medium } from '@expo-google-fonts/jetbrains-mono/500Medium';
 import { Manrope_400Regular } from '@expo-google-fonts/manrope/400Regular';
+import { Manrope_500Medium } from '@expo-google-fonts/manrope/500Medium';
 import { Manrope_600SemiBold } from '@expo-google-fonts/manrope/600SemiBold';
 import { useFonts } from 'expo-font';
 import { useRouter, Stack } from 'expo-router';
@@ -14,11 +16,12 @@ import { LockGate } from '@/components/lock-gate';
 import { importSharedFile } from '@/features/library/share';
 import { discardStaleOriginals } from '@/features/library/original';
 import { useWorkspace, WorkspaceProvider } from '@/features/workspace/state';
-import { configureGateway } from '@/privacy/gateway';
+import { workspace } from '@/database/workspace';
+import { configureGateway, setOutboundRecorder } from '@/privacy/gateway';
 import { AtelierTheme, textScaleFor, useTheme } from '@/theme';
 
 export default function RootLayout() {
-  const [loaded, error] = useFonts({ Fraunces_500Medium, JetBrainsMono_500Medium, Manrope_400Regular, Manrope_600SemiBold });
+  const [loaded, error] = useFonts({ Fraunces_500Medium, JetBrainsMono_400Regular, JetBrainsMono_500Medium, Manrope_400Regular, Manrope_500Medium, Manrope_600SemiBold });
   if (!loaded && !error) return null;
   return <ShareIntentProvider><WorkspaceProvider><Root /></WorkspaceProvider></ShareIntentProvider>;
 }
@@ -60,6 +63,19 @@ function Root() {
   useEffect(() => {
     configureGateway({ isSealed: () => state.status === 'ready' ? state.mode === 'sealed' : true });
   }, [state]);
+  useEffect(() => {
+    setOutboundRecorder((record) => {
+      void workspace.audit.add({
+        destination: record.destination,
+        providerLabel: record.providerLabel ?? null,
+        model: record.model ?? null,
+        digest: record.digest ?? null,
+        outcome: record.outcome,
+        status: record.status ?? null,
+      }).catch(() => undefined);
+    });
+    return () => setOutboundRecorder(undefined);
+  }, []);
   useEffect(() => { discardStaleOriginals(); }, []);
   const fontScale = state.status === 'ready' ? textScaleFor(state.textSize) : 1;
   return <AtelierTheme choice={state.status === 'ready' ? state.theme : 'system'} fontScale={fontScale}>
@@ -81,6 +97,14 @@ function Navigation() {
         <Stack.Screen name="collection/[id]" />
         <Stack.Screen name="document/[id]" />
         <Stack.Screen name="study" />
+        <Stack.Screen name="personas" />
+        <Stack.Screen name="memory" />
+        <Stack.Screen name="compare" />
+        <Stack.Screen name="benchmark" />
+        <Stack.Screen name="generation" />
+        <Stack.Screen name="privacy" />
+        <Stack.Screen name="graph" />
+        <Stack.Screen name="about" />
         <Stack.Screen name="settings" />
       </Stack.Protected>
     </Stack> : <Page><Gem /><Heading title="Knoveliq" />
