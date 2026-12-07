@@ -1,0 +1,109 @@
+# Knoveliq — Project Overview
+
+**Your knowledge. Your device. Your choice.**
+
+Knoveliq is a local-first personal AI knowledge workspace for Android. It imports documents, indexes them on-device, searches them offline, and generates grounded answers locally with `llama.cpp` — or through an explicitly approved external provider. No account, no backend, no default telemetry.
+
+The authoritative requirements live in [`Knoveliq_Developer_Docs/`](Knoveliq_Developer_Docs/README.md). This file is a concise status overview.
+
+## Stack
+
+- React Native + Expo development builds + Expo Router, strict TypeScript, Android first.
+- Expo SQLite + SQLCipher + FTS5 for encrypted storage and keyword search.
+- `llama.rn` (llama.cpp) for local generation and embeddings (GGUF).
+- `expo-pdf-text-extract` (Android PDFBox) for text-PDF import.
+- `expo-share-intent` for Android/iOS share-sheet import.
+- Local fonts (Fraunces, Manrope, JetBrains Mono), Private Atelier theme (Aurum Night / Ivory Atelier).
+
+## Architecture
+
+- Modular monolith: UI → typed use cases → repositories/engines. UI never calls SQLite, inference, or providers directly.
+- One privacy gateway for every outbound request; Sealed mode is default-deny.
+- Exact-payload consent: approval is bound to destination + payload digest, and local-only material is filtered out before preview/send.
+- Encrypted workspace key in SecureStore; SQLCipher database; originals stored as encrypted BLOBs.
+- AI Resource Manager gate serializes heavy indexing work; cancellation is cooperative.
+- Replaceable adapters: LLM, embeddings, document parser, remote provider.
+
+```
+app/            Expo Router routes (tabs, chat, document, collection, settings, welcome)
+src/
+  components/   shared Private Atelier UI (atelier.tsx, error boundary)
+  theme/        semantic tokens, both themes, text scaling
+  features/     workspace state, library import/search, chats, models
+  database/     schema, migrations, repositories, encrypted open/wipe
+  rag/          chunker, hybrid retrieval, citations, indexer
+  chat/         prompt templates, generation orchestration
+  privacy/      policy gateway, exact payload builder
+  providers/    OpenAI-compatible streaming adapter
+  engines/      llama.rn generation + embedding engine
+  models/       catalog, verified downloader
+  resources/    AI resource gate
+tests/          Node host tests (schema, import, retrieval, payload, prompts)
+```
+
+## Status against the roadmap
+
+**M1 — foundation and first usable workflow: implemented and verified on an Android 14 emulator** (onboarding → encrypted workspace → TXT import → keyword search → open → restart persistence, including airplane mode). Physical-device release validation is still outstanding.
+
+**M2–M6 — implemented in code, pending physical-device validation:**
+- M2 Models: catalog, SHA-256 verified download, cancel, remove, default selection, model details, local generation.
+- M3 Library: TXT/Markdown/PDF import, collections, dedupe, keyword indexing, reindex, delete/review, share-sheet import.
+- M4 Grounded chat: scoped sources, hybrid keyword+vector retrieval, citations, preview + deep link, abstention.
+- M5 Providers/privacy: OpenAI-compatible adapter, masked secure keys, exact-payload approval, endpoint test, provider edit/remove, Sealed default.
+- M6 Data/settings: themes, text size, storage overview, export (document text + chats), delete-all (DB, keys, models), temporary chats.
+
+**Later feature milestones (started):**
+- Chat organization: pin, archive, search and Active/Archived filtering.
+- Library: bookmarks and text-range highlights with jump-to and remove; PDFs can switch between extracted text and an original-layout renderer (decrypted to a private temp file on demand and deleted when leaving the view).
+- Study: saved notes, saved prompts (reusable in chat), flashcards and quiz items with review modes.
+- Security: PIN app lock (re-arms on background; SecureStore-backed hash).
+- Data: passphrase-encrypted backup/restore (scrypt + XChaCha20-Poly1305) covering documents, chats, bookmarks, highlights and study items; installed models and provider settings are kept.
+- Sources: revision tracking — re-importing a changed file with the same name stores the prior revision, increments the document revision and keeps citations tied to the revision they used. Migration v8 adds a document-search UPDATE trigger (and rebuilds the index), so library keyword search sees the newest revision text.
+
+## Must-have coverage (PRODUCT FR-01–FR-18)
+
+Implemented: account-free onboarding, persistent sessions with rename/delete/ordering/scope, general + document + mixed chat, stream/stop/edit/regenerate, model switching with recorded destination/model, validated picker + share import, collection CRUD and unlink-vs-delete, indexing progress/cancel/retry/reindex, keyword + semantic retrieval with scope filters and keyword-only labeling, resolvable citations and abstention, source preview/original viewer, model catalog/verification/lifecycle, provider adapter with consent, central privacy enforcement including collection-level local-only, temporary chats with retention disclosure, encrypted data/keys/export/delete-all, both themes with scalable text, cancellation and recovery states.
+
+Known gaps / next steps:
+- Physical Android device validation and performance metrics (RAM, tokens/sec, indexing latency, thermal).
+- Richer conflicting-source detection and stale-citation messaging beyond the stored revision.
+- Remaining deferred milestones: OCR (ML Kit) and offline voice (whisper.cpp), encrypted device sync, iOS release. OCR/voice require native modules, permissions and physical-device validation.
+
+## Run and test
+
+```bash
+npm ci
+npm run typecheck      # strict TypeScript
+npm test               # 63 host tests (schema, import, retrieval, payload, prompts, backup crypto, revisions, search sync)
+```
+
+Native development (Expo dev client):
+
+```bash
+npx expo start --dev-client
+npx expo run:android
+```
+
+Release-like offline build (this machine has a broken NDK 27.1 partial install; override to an installed NDK):
+
+```bash
+cd android
+./gradlew :app:assembleRelease -PndkVersion=27.0.12077973
+```
+
+Output: `android/app/build/outputs/apk/release/app-release.apk`.
+
+## Privacy and security notes
+
+- Sealed mode makes no app-initiated network calls; downloads and remote AI require explicit user action/approval.
+- Local-only documents and private collections are excluded from every remote payload; approval is invalidated when the payload or destination changes.
+- Workspace key and provider key live in SecureStore; the database and stored originals are encrypted; delete-all removes the database, keys and downloaded models.
+- Original-layout PDF viewing writes a decrypted copy to the app's private cache only while the view is open and deletes it on exit.
+- Shared-file plaintext copies are deleted after import.
+
+## Repository conventions
+
+- Treat `stitch_knoveliq_ui_ux_design_system/` as read-only visual reference.
+- Use the root npm scripts and lockfile; install Expo-managed packages with `npx expo install`.
+- Keep screens short and delegate business logic to typed use cases; no comments unless a constraint is non-obvious.
+- Commit only when explicitly requested.
