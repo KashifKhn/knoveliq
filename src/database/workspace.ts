@@ -1,8 +1,8 @@
 import { wipeWorkspace, WorkspaceError } from './open';
-import { bookmarks, chunks, chats, collections, documents, embeddings, flashcards, highlights, messages, models, notes, prompts, providers, quizItems, settings, stats } from './repositories';
+import { audit, bookmarks, chunks, chats, collections, documents, embeddings, flashcards, highlights, memories, messages, models, notes, personas, prompts, providers, quizItems, settings, stats } from './repositories';
 
 export { WorkspaceError, wipeWorkspace };
-export type { BookmarkRow, ChatRow, CollectionRow, DocumentRow, DocumentStatus, FlashcardRow, HighlightRow, MessageRow, NoteRow, PromptRow, ProviderConfig, QuizItemRow, StoredModel } from './repositories';
+export type { BookmarkRow, ChatRow, CollectionRow, DocumentRow, DocumentStatus, FlashcardRow, HighlightRow, MemoryRow, MessageRow, NoteRow, OutboundOutcome, OutboundRow, PersonaRow, PromptRow, ProviderConfig, QuizItemRow, StoredModel } from './repositories';
 
 export const workspace = {
   ...settings,
@@ -18,6 +18,9 @@ export const workspace = {
   messages,
   models,
   providers,
+  personas,
+  memories,
+  audit,
   chunks,
   embeddings,
   stats,

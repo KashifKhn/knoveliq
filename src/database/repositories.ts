@@ -1,12 +1,16 @@
 import { database } from './open';
 import {
+  chatBranchSourceQuery,
   chatListQuery,
   collectionListQuery,
   collectionScopeQuery,
   documentScopeQuery,
   documentStatusQuery,
   embeddingsQuery,
+  memoryListQuery,
   messageListQuery,
+  outboundLogQuery,
+  personaListQuery,
   restrictedDocumentsQuery,
   searchChunksQuery,
   searchDocuments,
@@ -32,11 +36,25 @@ export type ChatRow = {
   title: string;
   mode: string;
   modelId: string | null;
+  personaId: number | null;
   updatedAt: number;
   messageCount: number;
   pinned: boolean;
   archived: boolean;
 };
+export type OutboundOutcome = 'sent' | 'denied' | 'failed' | 'sealed';
+export type OutboundRow = {
+  id: number;
+  destination: string;
+  providerLabel: string | null;
+  model: string | null;
+  digest: string | null;
+  outcome: OutboundOutcome;
+  status: number | null;
+  createdAt: number;
+};
+export type PersonaRow = { id: number; name: string; body: string; createdAt: number };
+export type MemoryRow = { id: number; body: string; createdAt: number };
 export type BookmarkRow = { id: number; documentId: number; locator: number; excerpt: string; createdAt: number };
 export type HighlightRow = { id: number; documentId: number; start: number; finish: number; excerpt: string; createdAt: number };
 export type PromptRow = { id: number; title: string; body: string; createdAt: number };
@@ -168,6 +186,12 @@ export const documents = {
       `SELECT id, name FROM documents WHERE id IN (${ids.map(() => '?').join(', ')})`, ...ids);
     return new Map(rows.map((row) => [row.id, row.name]));
   },
+  async currentRevisions(ids: readonly number[]) {
+    if (ids.length === 0) return new Map<number, number>();
+    const rows = await (await database()).getAllAsync<{ id: number; revision: number }>(
+      `SELECT id, revision FROM documents WHERE id IN (${ids.map(() => '?').join(', ')})`, ...ids);
+    return new Map(rows.map((row) => [row.id, row.revision]));
+  },
 };
 
 export const collections = {
@@ -223,8 +247,8 @@ export const chats = {
     return rows.map((row) => ({ ...row, pinned: row.pinned === 1, archived: row.archived === 1 }));
   },
   async get(id: number) {
-    return (await database()).getFirstAsync<{ id: number; title: string; mode: 'general' | 'documents' | 'mixed'; modelId: string | null }>(
-      'SELECT id, title, mode, model_id AS modelId FROM chats WHERE id = ?', id);
+    return (await database()).getFirstAsync<{ id: number; title: string; mode: 'general' | 'documents' | 'mixed'; modelId: string | null; personaId: number | null }>(
+      'SELECT id, title, mode, model_id AS modelId, persona_id AS personaId FROM chats WHERE id = ?', id);
   },
   async touch(id: number, title?: string) {
     if (title) await (await database()).runAsync('UPDATE chats SET updated_at = ?, title = ? WHERE id = ?', now(), title, id);
@@ -232,6 +256,31 @@ export const chats = {
   },
   async setModel(id: number, modelId: string) {
     await (await database()).runAsync('UPDATE chats SET model_id = ? WHERE id = ?', modelId, id);
+  },
+  async setPersona(id: number, personaId: number | null) {
+    await (await database()).runAsync('UPDATE chats SET persona_id = ? WHERE id = ?', personaId, id);
+  },
+  async branch(chatId: number, upToMessageId: number | null, title: string): Promise<number | null> {
+    const db = await database();
+    const source = await db.getFirstAsync<{ title: string; mode: string; modelId: string | null; personaId: number | null }>(chatBranchSourceQuery, chatId);
+    if (!source) return null;
+    const upperBound = upToMessageId ?? Number.MAX_SAFE_INTEGER;
+    let newId = 0;
+    await db.withTransactionAsync(async () => {
+      const result = await db.runAsync(
+        'INSERT INTO chats (title, mode, model_id, persona_id, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)',
+        title, source.mode, source.modelId, source.personaId, now(), now());
+      newId = Number(result.lastInsertRowId);
+      await db.runAsync(
+        'INSERT INTO chat_scopes (chat_id, document_id, collection_id) SELECT ?, document_id, collection_id FROM chat_scopes WHERE chat_id = ?',
+        newId, chatId);
+      await db.runAsync(
+        `INSERT INTO messages (chat_id, role, content, state, model, destination, restricted, evidence, created_at)
+         SELECT ?, role, content, state, model, destination, restricted, evidence, created_at
+         FROM messages WHERE chat_id = ? AND id <= ? ORDER BY id`,
+        newId, chatId, upperBound);
+    });
+    return newId;
   },
   async setPinned(id: number, pinned: boolean) {
     await (await database()).runAsync('UPDATE chats SET pinned = ? WHERE id = ?', pinned ? 1 : 0, id);
@@ -483,6 +532,60 @@ export const embeddings = {
       const vector = new Float32Array(bytes.buffer, 0, Math.floor(bytes.byteLength / 4));
       return { chunkId: row.chunkId, documentId: row.documentId, vector };
     });
+  },
+};
+
+export const audit = {
+  async add(input: { destination: string; providerLabel?: string | null; model?: string | null; digest?: string | null; outcome: OutboundOutcome; status?: number | null }) {
+    const db = await database();
+    await db.runAsync(
+      'INSERT INTO outbound_log (destination, provider_label, model, digest, outcome, status, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
+      input.destination, input.providerLabel ?? null, input.model ?? null, input.digest ?? null, input.outcome, input.status ?? null, now());
+    await db.runAsync('DELETE FROM outbound_log WHERE id NOT IN (SELECT id FROM outbound_log ORDER BY id DESC LIMIT 500)');
+  },
+  async list(limit = 100): Promise<OutboundRow[]> {
+    return (await database()).getAllAsync<OutboundRow>(outboundLogQuery, limit);
+  },
+  async clear() {
+    await (await database()).runAsync('DELETE FROM outbound_log');
+  },
+};
+
+export const personas = {
+  async create(name: string, body: string) {
+    const result = await (await database()).runAsync(
+      'INSERT INTO personas (name, body, created_at) VALUES (?, ?, ?)', name, body, now());
+    return Number(result.lastInsertRowId);
+  },
+  async list(): Promise<PersonaRow[]> {
+    return (await database()).getAllAsync<PersonaRow>(personaListQuery);
+  },
+  async get(id: number) {
+    return (await database()).getFirstAsync<PersonaRow>(
+      'SELECT id, name, body, created_at AS createdAt FROM personas WHERE id = ?', id);
+  },
+  async update(id: number, name: string, body: string) {
+    await (await database()).runAsync('UPDATE personas SET name = ?, body = ? WHERE id = ?', name, body, id);
+  },
+  async remove(id: number) {
+    await (await database()).runAsync('DELETE FROM personas WHERE id = ?', id);
+  },
+};
+
+export const memories = {
+  async create(body: string) {
+    const result = await (await database()).runAsync(
+      'INSERT INTO memories (body, created_at) VALUES (?, ?)', body, now());
+    return Number(result.lastInsertRowId);
+  },
+  async list(): Promise<MemoryRow[]> {
+    return (await database()).getAllAsync<MemoryRow>(memoryListQuery);
+  },
+  async update(id: number, body: string) {
+    await (await database()).runAsync('UPDATE memories SET body = ? WHERE id = ?', body, id);
+  },
+  async remove(id: number) {
+    await (await database()).runAsync('DELETE FROM memories WHERE id = ?', id);
   },
 };
 

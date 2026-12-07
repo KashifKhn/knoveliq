@@ -206,7 +206,61 @@ export const documentSearchSyncSchema = `
   COMMIT;
 `;
 
-export const migrations: readonly string[] = [workspaceSchema, collectionsSchema, documentFormatSchema, chatOrganizationSchema, bookmarksSchema, studySchema, revisionsSchema, documentSearchSyncSchema];
+export const auditSchema = `
+  BEGIN IMMEDIATE;
+  CREATE TABLE outbound_log (
+    id INTEGER PRIMARY KEY,
+    destination TEXT NOT NULL,
+    provider_label TEXT,
+    model TEXT,
+    digest TEXT,
+    outcome TEXT NOT NULL,
+    status INTEGER,
+    created_at INTEGER NOT NULL
+  );
+  CREATE INDEX outbound_log_created ON outbound_log(created_at DESC);
+  PRAGMA user_version = 9;
+  COMMIT;
+`;
+
+export const personasSchema = `
+  BEGIN IMMEDIATE;
+  CREATE TABLE personas (
+    id INTEGER PRIMARY KEY,
+    name TEXT NOT NULL,
+    body TEXT NOT NULL,
+    created_at INTEGER NOT NULL
+  );
+  ALTER TABLE chats ADD COLUMN persona_id INTEGER REFERENCES personas(id) ON DELETE SET NULL;
+  PRAGMA user_version = 10;
+  COMMIT;
+`;
+
+export const memorySchema = `
+  BEGIN IMMEDIATE;
+  CREATE TABLE memories (
+    id INTEGER PRIMARY KEY,
+    body TEXT NOT NULL,
+    created_at INTEGER NOT NULL
+  );
+  PRAGMA user_version = 11;
+  COMMIT;
+`;
+
+export const migrations: readonly string[] = [workspaceSchema, collectionsSchema, documentFormatSchema, chatOrganizationSchema, bookmarksSchema, studySchema, revisionsSchema, documentSearchSyncSchema, auditSchema, personasSchema, memorySchema];
+
+export const memoryListQuery = `
+  SELECT id, body, created_at AS createdAt FROM memories ORDER BY created_at DESC`;
+
+export const outboundLogQuery = `
+  SELECT id, destination, provider_label AS providerLabel, model, digest, outcome, status, created_at AS createdAt
+  FROM outbound_log ORDER BY id DESC LIMIT ?`;
+
+export const personaListQuery = `
+  SELECT id, name, body, created_at AS createdAt FROM personas ORDER BY created_at DESC`;
+
+export const chatBranchSourceQuery = `
+  SELECT title, mode, model_id AS modelId, persona_id AS personaId FROM chats WHERE id = ?`;
 
 export const searchDocuments = `
   SELECT rowid AS id, name, snippet(document_search, -1, '', '', '…', 20) AS excerpt
@@ -252,7 +306,7 @@ export const collectionListQuery = `
   GROUP BY c.id ORDER BY c.id DESC`;
 
 export const chatListQuery = `
-  SELECT c.id, c.title, c.mode, c.model_id AS modelId, c.updated_at AS updatedAt,
+  SELECT c.id, c.title, c.mode, c.model_id AS modelId, c.persona_id AS personaId, c.updated_at AS updatedAt,
     c.pinned AS pinned, c.archived AS archived,
     (SELECT COUNT(*) FROM messages m WHERE m.chat_id = c.id) AS messageCount
   FROM chats c ORDER BY c.pinned DESC, c.updated_at DESC LIMIT 100`;
