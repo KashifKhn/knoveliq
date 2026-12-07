@@ -1,7 +1,7 @@
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { Button, Card, Chip, Copy, Dialog, Field, Heading, Notice, Page } from '@/components/atelier';
+import { Button, Card, Chip, Copy, Dialog, Field, Notice, Page, ScreenHeader, Segmented } from '@/components/atelier';
 import { workspace, type FlashcardRow, type NoteRow, type PromptRow, type QuizItemRow } from '@/database/workspace';
 
 type Tab = 'notes' | 'prompts' | 'cards' | 'quiz';
@@ -37,6 +37,8 @@ export default function Study() {
   const [reviewing, setReviewing] = useState(false);
   const [reviewIndex, setReviewIndex] = useState(0);
   const [revealed, setRevealed] = useState(false);
+  const [reviewDone, setReviewDone] = useState(false);
+  const [score, setScore] = useState({ got: 0, missed: 0 });
 
   const refresh = useCallback(async () => {
     try {
@@ -101,12 +103,19 @@ export default function Study() {
   function startReview() {
     setReviewIndex(0);
     setRevealed(false);
+    setReviewDone(false);
+    setScore({ got: 0, missed: 0 });
     setReviewing(true);
   }
 
-  function nextReview(total: number) {
-    setRevealed(false);
-    setReviewIndex((index) => (total === 0 ? 0 : (index + 1) % total));
+  function grade(correct: boolean, total: number) {
+    setScore((current) => ({ got: current.got + (correct ? 1 : 0), missed: current.missed + (correct ? 0 : 1) }));
+    if (reviewIndex + 1 >= total) {
+      setReviewDone(true);
+    } else {
+      setReviewIndex((index) => index + 1);
+      setRevealed(false);
+    }
   }
 
   async function usePrompt(prompt: PromptRow) {
@@ -117,15 +126,12 @@ export default function Study() {
   const deckItems = tab === 'cards' ? cards : quiz;
 
   return <Page>
-    <Button quiet label="← Back" onPress={() => router.canGoBack() ? router.back() : router.replace('/')} />
-    <Heading title="Study" caption="Saved prompts, notes, flashcards and quiz items stay local on this device." />
-    <View style={styles.row}>
-      {TABS.map(({ value, label }) => <Button key={value} quiet={tab !== value} label={label} onPress={() => {
-        setTab(value);
-        setReviewing(false);
-        setRevealed(false);
-      }} />)}
-    </View>
+    <ScreenHeader title="Study" subtitle="Saved prompts, notes, flashcards and quiz items stay local on this device." onBack={() => router.canGoBack() ? router.back() : router.replace('/')} />
+    <Segmented options={TABS.map(({ value, label }) => ({ value, label }))} value={tab} onChange={(value) => {
+      setTab(value as Tab);
+      setReviewing(false);
+      setRevealed(false);
+    }} />
     {error && <Notice error message="Could not read your study items." />}
 
     {tab === 'notes' && <>
@@ -160,15 +166,25 @@ export default function Study() {
         <Button label="New card" onPress={() => setCardOpen(true)} />
         <Button quiet label={reviewing ? 'Stop review' : 'Review cards'} disabled={cards.length === 0} onPress={() => reviewing ? setReviewing(false) : startReview()} />
       </View>
-      {reviewing && cards[reviewIndex] && <Card>
+      {reviewing && reviewDone && <Card>
+        <Copy variant="title">Review complete</Copy>
+        <Copy muted>Reviewed {cards.length} cards · {score.got} got it · {score.missed} to revisit.</Copy>
+        <View style={styles.row}>
+          <Button label="Review again" onPress={startReview} />
+          <Button quiet label="Stop" onPress={() => setReviewing(false)} />
+        </View>
+      </Card>}
+      {reviewing && !reviewDone && cards[reviewIndex] && <Card>
         <Chip label={cards[reviewIndex]!.deck} muted />
         <Copy variant="title">{cards[reviewIndex]!.front}</Copy>
         {revealed && <Copy muted>{cards[reviewIndex]!.back}</Copy>}
-        <Copy variant="mono" muted>{reviewIndex + 1} / {cards.length}</Copy>
-        <View style={styles.row}>
-          <Button quiet label={revealed ? 'Hide answer' : 'Show answer'} onPress={() => setRevealed((value) => !value)} />
-          <Button label="Next card" onPress={() => nextReview(cards.length)} />
-        </View>
+        <Copy variant="mono" muted>{reviewIndex + 1} / {cards.length} · {score.got} got it · {score.missed} missed</Copy>
+        {revealed
+          ? <View style={styles.row}>
+            <Button label="Got it" onPress={() => grade(true, cards.length)} />
+            <Button quiet label="Missed" onPress={() => grade(false, cards.length)} />
+          </View>
+          : <Button label="Show answer" onPress={() => setRevealed(true)} />}
       </Card>}
       {cards.length === 0 && <Card><Copy muted>No flashcards yet. Add a front and back to start reviewing.</Copy></Card>}
       {cards.map((card) => <Card key={card.id}>
@@ -184,15 +200,25 @@ export default function Study() {
         <Button label="New question" onPress={() => setQuizOpen(true)} />
         <Button quiet label={reviewing ? 'Stop review' : 'Practice'} disabled={quiz.length === 0} onPress={() => reviewing ? setReviewing(false) : startReview()} />
       </View>
-      {reviewing && quiz[reviewIndex] && <Card>
+      {reviewing && reviewDone && <Card>
+        <Copy variant="title">Practice complete</Copy>
+        <Copy muted>Answered {quiz.length} questions · {score.got} correct · {score.missed} to revisit.</Copy>
+        <View style={styles.row}>
+          <Button label="Practice again" onPress={startReview} />
+          <Button quiet label="Stop" onPress={() => setReviewing(false)} />
+        </View>
+      </Card>}
+      {reviewing && !reviewDone && quiz[reviewIndex] && <Card>
         <Chip label={quiz[reviewIndex]!.deck} muted />
         <Copy variant="title">{quiz[reviewIndex]!.question}</Copy>
         {revealed && <Copy muted>{quiz[reviewIndex]!.answer}</Copy>}
-        <Copy variant="mono" muted>{reviewIndex + 1} / {quiz.length}</Copy>
-        <View style={styles.row}>
-          <Button quiet label={revealed ? 'Hide answer' : 'Show answer'} onPress={() => setRevealed((value) => !value)} />
-          <Button label="Next question" onPress={() => nextReview(quiz.length)} />
-        </View>
+        <Copy variant="mono" muted>{reviewIndex + 1} / {quiz.length} · {score.got} correct · {score.missed} missed</Copy>
+        {revealed
+          ? <View style={styles.row}>
+            <Button label="I was right" onPress={() => grade(true, quiz.length)} />
+            <Button quiet label="I missed it" onPress={() => grade(false, quiz.length)} />
+          </View>
+          : <Button label="Show answer" onPress={() => setRevealed(true)} />}
       </Card>}
       {quiz.length === 0 && <Card><Copy muted>No quiz questions yet. Add a question and its answer.</Copy></Card>}
       {deckItems.length > 0 && !reviewing && <Copy variant="mono" muted>{deckItems.length} items saved.</Copy>}
