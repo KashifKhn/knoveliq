@@ -1,11 +1,14 @@
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { Alert } from 'react-native';
-import { Button, Card, Copy, Dialog, EmptyState, Field, MenuRow, Notice, Page, ScreenHeader } from '@/components/atelier';
+import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Button, Dialog, Field, Notice, Page } from '@/components/atelier';
+import { Icon } from '@/components/shell';
 import { workspace, type PersonaRow } from '@/database/workspace';
+import { useTheme } from '@/theme';
 
 export default function Personas() {
   const router = useRouter();
+  const { colors, dark } = useTheme();
   const [personas, setPersonas] = useState<PersonaRow[]>([]);
   const [error, setError] = useState(false);
   const [editorOpen, setEditorOpen] = useState(false);
@@ -50,24 +53,70 @@ export default function Personas() {
     ]);
   }
 
-  return <Page>
-    <ScreenHeader title="Personas" subtitle="Saved instructions you can attach to any chat." onBack={() => router.canGoBack() ? router.back() : router.replace('/settings')} />
+  return <Page contentStyle={styles.page}
+    overlay={<View style={[styles.footer, { borderTopColor: colors.outline, backgroundColor: colors.background }]}>
+      <Button label="Create persona" onPress={() => openEditor()} />
+    </View>}>
+    <View style={[styles.header, { borderBottomColor: colors.outline }]}>
+      <Pressable accessibilityRole="button" accessibilityLabel="Back" hitSlop={8} onPress={() => (router.canGoBack() ? router.back() : router.replace('/settings'))} style={styles.headerIcon}>
+        <Icon name="arrow-left" size={22} color={colors.textVariant} />
+      </Pressable>
+      <View style={styles.headerMain}>
+        <Text accessibilityRole="header" style={[styles.title, { color: dark ? colors.text : colors.brandDepth }]}>AI Personas</Text>
+        <Text style={[styles.mono, { color: colors.textVariant }]}>{personas.length} {personas.length === 1 ? 'persona' : 'personas'} · Saved locally</Text>
+      </View>
+    </View>
+
     {error && <Notice error message="Could not read your personas." />}
-    <Button label="New persona" onPress={() => openEditor()} />
-    {personas.length === 0 && <EmptyState title="No personas yet" body="Create a persona such as 'Socratic tutor' or 'Concise editor'. It is added to the assistant instructions and never leaves this device unless you approve a remote request." />}
-    {personas.map((persona) => <Card key={persona.id}>
-      <Copy variant="title" numberOfLines={1}>{persona.name}</Copy>
-      <Copy muted numberOfLines={4}>{persona.body}</Copy>
-      <MenuRow label="Edit persona" onPress={() => openEditor(persona)} />
-      <MenuRow label="Delete persona" danger onPress={() => void remove(persona)} />
-    </Card>)}
+
+    {personas.length === 0 && <View style={[styles.card, { borderColor: colors.outline, backgroundColor: colors.containerLow }]}>
+      <Icon name="account-voice" size={24} color={colors.accent} />
+      <Text style={[styles.cardTitle, { color: colors.text }]}>No personas yet</Text>
+      <Text style={[styles.body, { color: colors.textVariant }]}>Create a persona such as “Socratic tutor” or “Concise editor”. It is added to the assistant instructions and never leaves this device unless you approve a remote request.</Text>
+    </View>}
+
+    {personas.map((persona) => <View key={persona.id} style={[styles.card, { borderColor: colors.outline, backgroundColor: colors.containerLow }]}>
+      <View style={styles.cardTop}>
+        <View style={styles.cardName}>
+          <Icon name="account-voice" size={22} color={colors.accent} />
+          <Text numberOfLines={1} style={[styles.cardTitle, { color: colors.text }]}>{persona.name}</Text>
+        </View>
+        <Pressable accessibilityRole="button" accessibilityLabel={`Edit ${persona.name}`} onPress={() => openEditor(persona)} hitSlop={8} style={styles.iconButton}>
+          <Icon name="pencil-outline" size={18} color={colors.textVariant} />
+        </Pressable>
+      </View>
+      <Text style={[styles.body, { color: colors.textVariant }]}>{persona.body}</Text>
+      <View style={[styles.cardFooter, { borderTopColor: colors.outline }]}>
+        <Text style={[styles.mono, { color: colors.textVariant }]}>Saved locally</Text>
+        <Pressable accessibilityRole="button" accessibilityLabel={`Delete ${persona.name}`} onPress={() => remove(persona)} hitSlop={8} style={styles.iconButton}>
+          <Icon name="delete-outline" size={18} color={colors.textVariant} />
+        </Pressable>
+      </View>
+    </View>)}
 
     <Dialog visible={editorOpen} title={editing ? 'Edit persona' : 'New persona'} onClose={() => setEditorOpen(false)}>
       <Field label="Name" value={name} onChangeText={setName} placeholder="e.g. Socratic tutor" autoCapitalize="sentences" />
       <Field label="Instructions" value={body} onChangeText={setBody} multiline autoCapitalize="sentences" placeholder="Describe how the assistant should respond" />
-      <Copy muted>Personas cannot weaken grounding: document chats still require citations and abstain when evidence is missing.</Copy>
+      <Text style={[styles.body, { color: colors.textVariant }]}>Personas cannot weaken grounding: document chats still require citations and abstain when evidence is missing.</Text>
       <Button label={editing ? 'Save changes' : 'Create persona'} disabled={!name.trim() || !body.trim()} onPress={() => void save()} />
       <Button quiet label="Cancel" onPress={() => setEditorOpen(false)} />
     </Dialog>
   </Page>;
 }
+
+const styles = StyleSheet.create({
+  page: { paddingTop: 8, paddingBottom: 120, gap: 16 },
+  header: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingBottom: 8, borderBottomWidth: StyleSheet.hairlineWidth },
+  headerIcon: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
+  headerMain: { flex: 1, minWidth: 0, gap: 2 },
+  title: { fontFamily: 'Fraunces_500Medium', fontSize: 22, lineHeight: 28, letterSpacing: -0.2 },
+  mono: { fontFamily: 'JetBrainsMono_500Medium', fontSize: 12, lineHeight: 16 },
+  card: { borderWidth: 1, borderRadius: 20, padding: 16, gap: 12 },
+  cardTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
+  cardName: { flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1, minWidth: 0 },
+  cardTitle: { fontFamily: 'Fraunces_500Medium', fontSize: 18, lineHeight: 24, flexShrink: 1 },
+  body: { fontFamily: 'Manrope_400Regular', fontSize: 14, lineHeight: 20 },
+  cardFooter: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, borderTopWidth: StyleSheet.hairlineWidth, paddingTop: 8 },
+  iconButton: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
+  footer: { position: 'absolute', left: 0, right: 0, bottom: 0, borderTopWidth: StyleSheet.hairlineWidth, paddingHorizontal: 20, paddingVertical: 12 },
+});

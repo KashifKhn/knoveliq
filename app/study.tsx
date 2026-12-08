@@ -1,22 +1,25 @@
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
-import { Button, Card, Chip, Copy, Dialog, Field, Notice, Page, ScreenHeader, Segmented } from '@/components/atelier';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Button, Card, Chip, Copy, Dialog, Field, Notice, Page, Progress } from '@/components/atelier';
+import { Icon, PreviewRow, SectionRow, Tag, type IconName } from '@/components/shell';
 import { workspace, type FlashcardRow, type NoteRow, type PromptRow, type QuizItemRow } from '@/database/workspace';
+import { useTheme } from '@/theme';
 
 type Tab = 'notes' | 'prompts' | 'cards' | 'quiz';
 type Editor = { kind: 'note' | 'prompt'; id?: number };
 
-const TABS: { value: Tab; label: string }[] = [
-  { value: 'notes', label: 'Notes' },
-  { value: 'prompts', label: 'Prompts' },
-  { value: 'cards', label: 'Cards' },
-  { value: 'quiz', label: 'Quiz' },
+const MODES: readonly { value: Tab; label: string; icon: IconName }[] = [
+  { value: 'cards', label: 'Flashcards', icon: 'cards-outline' },
+  { value: 'prompts', label: 'Prompts', icon: 'text-box-outline' },
+  { value: 'quiz', label: 'Practice quiz', icon: 'help-circle-outline' },
+  { value: 'notes', label: 'Saved notes', icon: 'note-edit-outline' },
 ];
 
 export default function Study() {
   const router = useRouter();
-  const [tab, setTab] = useState<Tab>('notes');
+  const { colors, dark } = useTheme();
+  const [tab, setTab] = useState<Tab>('cards');
   const [prompts, setPrompts] = useState<PromptRow[]>([]);
   const [notes, setNotes] = useState<NoteRow[]>([]);
   const [cards, setCards] = useState<FlashcardRow[]>([]);
@@ -123,112 +126,148 @@ export default function Study() {
     if (chatId) router.push(`/chat/${chatId}?mode=general&draft=${encodeURIComponent(prompt.body)}`);
   }
 
-  const deckItems = tab === 'cards' ? cards : quiz;
+  function selectMode(next: Tab) {
+    setTab(next);
+    setReviewing(false);
+    setRevealed(false);
+  }
 
-  return <Page>
-    <ScreenHeader title="Study" subtitle="Saved prompts, notes, flashcards and quiz items stay local on this device." onBack={() => router.canGoBack() ? router.back() : router.replace('/')} />
-    <Segmented options={TABS.map(({ value, label }) => ({ value, label }))} value={tab} onChange={(value) => {
-      setTab(value as Tab);
-      setReviewing(false);
-      setRevealed(false);
-    }} />
+  const activeDeck = cards[0]?.deck ?? 'General';
+  const reviewed = score.got + score.missed;
+  const mastery = reviewed > 0 ? Math.round((score.got / reviewed) * 100) : 0;
+  const reviewingCards = tab === 'cards' && reviewing;
+  const reviewingQuiz = tab === 'quiz' && reviewing;
+  const activeItems = tab === 'cards' ? cards : tab === 'quiz' ? quiz : [];
+
+  return <Page contentStyle={styles.page}>
+    <View style={[styles.header, { borderBottomColor: colors.outline }]}>
+      <Pressable accessibilityRole="button" accessibilityLabel="Back" hitSlop={8} onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))} style={styles.headerIcon}>
+        <Icon name="arrow-left" size={22} color={colors.textVariant} />
+      </Pressable>
+      <View style={styles.headerMain}>
+        <Text accessibilityRole="header" style={[styles.title, { color: dark ? colors.text : colors.brandDepth }]}>Study Atelier</Text>
+        <Text style={[styles.mono, { color: colors.sealed }]}>Sealed · On-device</Text>
+      </View>
+      <View style={[styles.contextChip, { borderColor: colors.outline, backgroundColor: colors.containerLow }]}>
+        <Icon name="school-outline" size={16} color={colors.accent} />
+        <Text style={[styles.chipLabel, { color: colors.text }]}>Local</Text>
+      </View>
+    </View>
+
     {error && <Notice error message="Could not read your study items." />}
 
-    {tab === 'notes' && <>
-      <Button label="New note" onPress={() => openEditor('note')} />
-      {notes.length === 0 && <Card><Copy muted>No notes yet. Write one while reading or after a chat.</Copy></Card>}
-      {notes.map((note) => <Card key={note.id}>
-        <Copy variant="title">{note.title}</Copy>
-        <Copy muted numberOfLines={4}>{note.body}</Copy>
-        <View style={styles.row}>
-          <Button quiet label="Edit" onPress={() => openEditor('note', note)} />
-          <Button quiet danger label="Delete" onPress={() => { void workspace.notes.remove(note.id).then(refresh); }} />
+    <View style={[styles.focusCard, { borderColor: colors.outline, backgroundColor: colors.containerLow }]}>
+      <View style={styles.focusTop}>
+        <Text style={[styles.mono, { color: colors.accent }]}>Active deck · {cards.length} {cards.length === 1 ? 'card' : 'cards'}</Text>
+        <Text style={[styles.mono, { color: colors.textVariant }]}>{reviewed > 0 ? `${mastery}% mastery` : 'Not started'}</Text>
+      </View>
+      <Text style={[styles.focusTitle, { color: colors.text }]}>{activeDeck}</Text>
+      <Progress value={mastery} total={100} />
+      <Button label={reviewingCards ? 'Stop review' : cards.length === 0 ? 'Add a flashcard' : 'Resume flashcards'}
+        onPress={() => {
+          if (reviewingCards) { setReviewing(false); return; }
+          if (cards.length === 0) { setCardOpen(true); return; }
+          setTab('cards');
+          startReview();
+        }} />
+    </View>
+
+    <View style={styles.section}>
+      <Text style={[styles.sectionHeading, { color: colors.text }]}>Study modes</Text>
+      <View style={styles.modeGrid}>
+        {MODES.map((mode) => {
+          const selected = tab === mode.value;
+          const meta = mode.value === 'cards' ? `${cards.length} ${cards.length === 1 ? 'card' : 'cards'}`
+            : mode.value === 'prompts' ? `${prompts.length} saved`
+              : mode.value === 'quiz' ? `${quiz.length} ${quiz.length === 1 ? 'question' : 'questions'}`
+                : `${notes.length} ${notes.length === 1 ? 'note' : 'notes'}`;
+          return <Pressable key={mode.value} accessibilityRole="button" accessibilityState={{ selected }} onPress={() => selectMode(mode.value)}
+            style={({ pressed }) => [styles.modeCard, { borderColor: selected ? colors.gold : colors.outline, backgroundColor: colors.containerLow, opacity: pressed ? 0.75 : 1 }]}>
+            <Icon name={mode.icon} size={22} color={colors.accent} />
+            <View style={styles.modeText}>
+              <Text style={[styles.modeTitle, { color: colors.text }]}>{mode.label}</Text>
+              <Text style={[styles.mono, { color: colors.textVariant }]}>{meta}</Text>
+            </View>
+          </Pressable>;
+        })}
+      </View>
+    </View>
+
+    {reviewingCards && reviewDone && <View style={[styles.reviewCard, { borderColor: colors.gold, backgroundColor: colors.containerLow }]}>
+      <Text style={[styles.focusTitle, { color: colors.text }]}>Review complete</Text>
+      <Text style={[styles.body, { color: colors.textVariant }]}>Reviewed {cards.length} cards · {score.got} got it · {score.missed} to revisit.</Text>
+      <View style={styles.row}>
+        <Button label="Review again" onPress={startReview} />
+        <Button quiet label="Stop" onPress={() => setReviewing(false)} />
+      </View>
+    </View>}
+    {reviewingCards && !reviewDone && cards[reviewIndex] && <View style={[styles.reviewCard, { borderColor: colors.gold, backgroundColor: colors.containerLow }]}>
+      <Tag label={cards[reviewIndex]!.deck} />
+      <Text style={[styles.reviewTitle, { color: colors.text }]}>{cards[reviewIndex]!.front}</Text>
+      {revealed && <Text style={[styles.body, { color: colors.textVariant }]}>{cards[reviewIndex]!.back}</Text>}
+      <Text style={[styles.mono, { color: colors.textVariant }]}>{reviewIndex + 1} / {cards.length} · {score.got} got it · {score.missed} missed</Text>
+      {revealed
+        ? <View style={styles.row}>
+          <Button label="Got it" onPress={() => grade(true, cards.length)} />
+          <Button quiet label="Missed" onPress={() => grade(false, cards.length)} />
         </View>
-      </Card>)}
+        : <Button label="Show answer" onPress={() => setRevealed(true)} />}
+    </View>}
+
+    {reviewingQuiz && reviewDone && <View style={[styles.reviewCard, { borderColor: colors.gold, backgroundColor: colors.containerLow }]}>
+      <Text style={[styles.focusTitle, { color: colors.text }]}>Practice complete</Text>
+      <Text style={[styles.body, { color: colors.textVariant }]}>Answered {quiz.length} questions · {score.got} correct · {score.missed} to revisit.</Text>
+      <View style={styles.row}>
+        <Button label="Practice again" onPress={startReview} />
+        <Button quiet label="Stop" onPress={() => setReviewing(false)} />
+      </View>
+    </View>}
+    {reviewingQuiz && !reviewDone && quiz[reviewIndex] && <View style={[styles.reviewCard, { borderColor: colors.gold, backgroundColor: colors.containerLow }]}>
+      <Tag label={quiz[reviewIndex]!.deck} />
+      <Text style={[styles.reviewTitle, { color: colors.text }]}>{quiz[reviewIndex]!.question}</Text>
+      {revealed && <Text style={[styles.body, { color: colors.textVariant }]}>{quiz[reviewIndex]!.answer}</Text>}
+      <Text style={[styles.mono, { color: colors.textVariant }]}>{reviewIndex + 1} / {quiz.length} · {score.got} correct · {score.missed} missed</Text>
+      {revealed
+        ? <View style={styles.row}>
+          <Button label="I was right" onPress={() => grade(true, quiz.length)} />
+          <Button quiet label="I missed it" onPress={() => grade(false, quiz.length)} />
+        </View>
+        : <Button label="Show answer" onPress={() => setRevealed(true)} />}
+    </View>}
+
+    {tab === 'cards' && !reviewingCards && <>
+      <SectionRow title="Flashcards" actionLabel="New card" onAction={() => setCardOpen(true)} />
+      {cards.length === 0 && <EmptyRow text="No flashcards yet. Add a front and back to start reviewing." />}
+      {cards.map((card) => <PreviewRow key={card.id} icon="cards-outline" title={card.front} subtitle={card.back}
+        trailingNode={<RemoveButton label={`Delete flashcard ${card.front}`} onPress={() => { void workspace.flashcards.remove(card.id).then(refresh); }} />} />)}
+    </>}
+
+    {tab === 'quiz' && !reviewingQuiz && <>
+      <SectionRow title="Practice quiz" actionLabel="New question" onAction={() => setQuizOpen(true)} />
+      {quiz.length === 0 && <EmptyRow text="No quiz questions yet. Add a question and its answer." />}
+      {quiz.length > 0 && <Button label="Practice" onPress={startReview} />}
+      {quiz.map((item) => <PreviewRow key={item.id} icon="help-circle-outline" title={item.question} subtitle={item.answer}
+        trailingNode={<RemoveButton label={`Delete question ${item.question}`} onPress={() => { void workspace.quizItems.remove(item.id).then(refresh); }} />} />)}
     </>}
 
     {tab === 'prompts' && <>
-      <Button label="New prompt" onPress={() => openEditor('prompt')} />
-      {prompts.length === 0 && <Card><Copy muted>No saved prompts yet. Reuse a question you ask often.</Copy></Card>}
-      {prompts.map((prompt) => <Card key={prompt.id}>
-        <Copy variant="title">{prompt.title}</Copy>
-        <Copy muted numberOfLines={4}>{prompt.body}</Copy>
-        <View style={styles.row}>
-          <Button quiet label="Use in chat" onPress={() => void usePrompt(prompt)} />
-          <Button quiet label="Edit" onPress={() => openEditor('prompt', prompt)} />
-          <Button quiet danger label="Delete" onPress={() => { void workspace.prompts.remove(prompt.id).then(refresh); }} />
-        </View>
-      </Card>)}
+      <SectionRow title="Saved prompts" actionLabel="New prompt" onAction={() => openEditor('prompt')} />
+      {prompts.length === 0 && <EmptyRow text="No saved prompts yet. Reuse a question you ask often." />}
+      {prompts.map((prompt) => <PreviewRow key={prompt.id} icon="text-box-outline" title={prompt.title}
+        subtitle={prompt.body}
+        onPress={() => void usePrompt(prompt)}
+        trailingNode={<RemoveButton label={`Delete prompt ${prompt.title}`} onPress={() => { void workspace.prompts.remove(prompt.id).then(refresh); }} />} />)}
     </>}
 
-    {tab === 'cards' && <>
-      <View style={styles.row}>
-        <Button label="New card" onPress={() => setCardOpen(true)} />
-        <Button quiet label={reviewing ? 'Stop review' : 'Review cards'} disabled={cards.length === 0} onPress={() => reviewing ? setReviewing(false) : startReview()} />
-      </View>
-      {reviewing && reviewDone && <Card>
-        <Copy variant="title">Review complete</Copy>
-        <Copy muted>Reviewed {cards.length} cards · {score.got} got it · {score.missed} to revisit.</Copy>
-        <View style={styles.row}>
-          <Button label="Review again" onPress={startReview} />
-          <Button quiet label="Stop" onPress={() => setReviewing(false)} />
-        </View>
-      </Card>}
-      {reviewing && !reviewDone && cards[reviewIndex] && <Card>
-        <Chip label={cards[reviewIndex]!.deck} muted />
-        <Copy variant="title">{cards[reviewIndex]!.front}</Copy>
-        {revealed && <Copy muted>{cards[reviewIndex]!.back}</Copy>}
-        <Copy variant="mono" muted>{reviewIndex + 1} / {cards.length} · {score.got} got it · {score.missed} missed</Copy>
-        {revealed
-          ? <View style={styles.row}>
-            <Button label="Got it" onPress={() => grade(true, cards.length)} />
-            <Button quiet label="Missed" onPress={() => grade(false, cards.length)} />
-          </View>
-          : <Button label="Show answer" onPress={() => setRevealed(true)} />}
-      </Card>}
-      {cards.length === 0 && <Card><Copy muted>No flashcards yet. Add a front and back to start reviewing.</Copy></Card>}
-      {cards.map((card) => <Card key={card.id}>
-        <Chip label={card.deck} muted />
-        <Copy variant="title">{card.front}</Copy>
-        <Copy muted>{card.back}</Copy>
-        <Button quiet danger label="Delete" onPress={() => { void workspace.flashcards.remove(card.id).then(refresh); }} />
-      </Card>)}
+    {tab === 'notes' && <>
+      <SectionRow title="Saved notes" actionLabel="New note" onAction={() => openEditor('note')} />
+      {notes.length === 0 && <EmptyRow text="No notes yet. Write one while reading or after a chat." />}
+      {notes.map((note) => <PreviewRow key={note.id} icon="note-edit-outline" title={note.title} subtitle={note.body}
+        onPress={() => openEditor('note', note)}
+        trailingNode={<RemoveButton label={`Delete note ${note.title}`} onPress={() => { void workspace.notes.remove(note.id).then(refresh); }} />} />)}
     </>}
 
-    {tab === 'quiz' && <>
-      <View style={styles.row}>
-        <Button label="New question" onPress={() => setQuizOpen(true)} />
-        <Button quiet label={reviewing ? 'Stop review' : 'Practice'} disabled={quiz.length === 0} onPress={() => reviewing ? setReviewing(false) : startReview()} />
-      </View>
-      {reviewing && reviewDone && <Card>
-        <Copy variant="title">Practice complete</Copy>
-        <Copy muted>Answered {quiz.length} questions · {score.got} correct · {score.missed} to revisit.</Copy>
-        <View style={styles.row}>
-          <Button label="Practice again" onPress={startReview} />
-          <Button quiet label="Stop" onPress={() => setReviewing(false)} />
-        </View>
-      </Card>}
-      {reviewing && !reviewDone && quiz[reviewIndex] && <Card>
-        <Chip label={quiz[reviewIndex]!.deck} muted />
-        <Copy variant="title">{quiz[reviewIndex]!.question}</Copy>
-        {revealed && <Copy muted>{quiz[reviewIndex]!.answer}</Copy>}
-        <Copy variant="mono" muted>{reviewIndex + 1} / {quiz.length} · {score.got} correct · {score.missed} missed</Copy>
-        {revealed
-          ? <View style={styles.row}>
-            <Button label="I was right" onPress={() => grade(true, quiz.length)} />
-            <Button quiet label="I missed it" onPress={() => grade(false, quiz.length)} />
-          </View>
-          : <Button label="Show answer" onPress={() => setRevealed(true)} />}
-      </Card>}
-      {quiz.length === 0 && <Card><Copy muted>No quiz questions yet. Add a question and its answer.</Copy></Card>}
-      {deckItems.length > 0 && !reviewing && <Copy variant="mono" muted>{deckItems.length} items saved.</Copy>}
-      {quiz.map((item) => <Card key={item.id}>
-        <Chip label={item.deck} muted />
-        <Copy variant="title">{item.question}</Copy>
-        <Copy muted>{item.answer}</Copy>
-        <Button quiet danger label="Delete" onPress={() => { void workspace.quizItems.remove(item.id).then(refresh); }} />
-      </Card>)}
-    </>}
+    {activeItems.length > 0 && !reviewing && tab === 'cards' && <Text style={[styles.mono, { color: colors.textMuted }]}>{activeItems.length} {activeItems.length === 1 ? 'card' : 'cards'} saved on this device.</Text>}
 
     <Dialog visible={editor !== null} title={editor?.kind === 'note' ? 'Note' : 'Prompt'} onClose={() => setEditor(null)}>
       <Field label="Title" value={titleDraft} onChangeText={setTitleDraft} autoCapitalize="sentences" placeholder="Title" />
@@ -255,6 +294,42 @@ export default function Study() {
   </Page>;
 }
 
+function RemoveButton({ label, onPress }: { label: string; onPress: () => void }) {
+  const { colors } = useTheme();
+  return <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} hitSlop={8} style={styles.removeButton}>
+    <Icon name="close" size={18} color={colors.textVariant} />
+  </Pressable>;
+}
+
+function EmptyRow({ text }: { text: string }) {
+  const { colors } = useTheme();
+  return <View style={[styles.empty, { borderColor: colors.outline, backgroundColor: colors.containerLow }]}>
+    <Text style={[styles.body, { color: colors.textVariant }]}>{text}</Text>
+  </View>;
+}
+
 const styles = StyleSheet.create({
+  page: { paddingTop: 8, paddingBottom: 40, gap: 20 },
+  header: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingBottom: 8, borderBottomWidth: StyleSheet.hairlineWidth },
+  headerIcon: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
+  headerMain: { flex: 1, minWidth: 0, gap: 2 },
+  title: { fontFamily: 'Fraunces_500Medium', fontSize: 22, lineHeight: 28, letterSpacing: -0.2 },
+  mono: { fontFamily: 'JetBrainsMono_500Medium', fontSize: 12, lineHeight: 16 },
+  contextChip: { flexDirection: 'row', alignItems: 'center', gap: 4, borderWidth: 1, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 6 },
+  chipLabel: { fontFamily: 'Manrope_500Medium', fontSize: 13, lineHeight: 18, letterSpacing: 0.1 },
+  focusCard: { borderWidth: 1, borderRadius: 20, padding: 16, gap: 12 },
+  focusTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
+  focusTitle: { fontFamily: 'Fraunces_500Medium', fontSize: 22, lineHeight: 28, letterSpacing: -0.2 },
+  section: { gap: 12 },
+  sectionHeading: { fontFamily: 'Fraunces_500Medium', fontSize: 18, lineHeight: 24 },
+  modeGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
+  modeCard: { flexGrow: 1, flexBasis: '45%', minHeight: 124, borderWidth: 1, borderRadius: 20, padding: 16, justifyContent: 'space-between', gap: 12 },
+  modeText: { gap: 2 },
+  modeTitle: { fontFamily: 'Fraunces_500Medium', fontSize: 18, lineHeight: 24 },
+  reviewCard: { borderWidth: 1, borderRadius: 20, padding: 16, gap: 12 },
+  reviewTitle: { fontFamily: 'Fraunces_500Medium', fontSize: 22, lineHeight: 28 },
+  body: { fontFamily: 'Manrope_400Regular', fontSize: 14, lineHeight: 20 },
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+  empty: { borderWidth: 1, borderRadius: 20, padding: 16 },
+  removeButton: { width: 32, height: 32, alignItems: 'center', justifyContent: 'center' },
 });
