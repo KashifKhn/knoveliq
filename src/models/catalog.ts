@@ -1,4 +1,4 @@
-export type ModelPurpose = 'generation' | 'embedding';
+export type ModelPurpose = 'generation' | 'embedding' | 'speech';
 export type PromptTemplate = 'chatml' | 'llama3';
 
 export type CatalogEntry = {
@@ -45,6 +45,20 @@ export const modelCatalog: readonly CatalogEntry[] = [
     context: 4096,
     minRamGB: 6,
     description: 'Stronger answers, slower and larger. Needs a device with more memory.',
+  },
+  {
+    id: 'whisper-tiny-en',
+    name: 'Whisper Tiny English',
+    purpose: 'speech',
+    url: 'https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-tiny.en.bin',
+    size: 77704715,
+    sha256: '921e4cf8686fdd993dcd081a5da5b6c365bfde1162e72b08d75ac75289920b1f',
+    license: 'MIT',
+    quantization: 'F16',
+    template: 'chatml',
+    context: 0,
+    minRamGB: 2,
+    description: 'Offline English speech recognition with whisper.cpp. Transcribes WAV audio on this device.',
   },
   {
     id: 'bge-small-en-v15-q8',

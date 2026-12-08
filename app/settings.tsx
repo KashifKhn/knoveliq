@@ -402,6 +402,7 @@ export default function Settings() {
     <MenuRow label="Generation settings" description="Temperature, top-p and maximum answer length for on-device replies." onPress={() => router.push('/generation')} />
     <MenuRow label="Knowledge map" description="See how documents connect to collections." onPress={() => router.push('/graph')} />
     <MenuRow label="Compare models" description="Run the same prompt on two installed on-device models." onPress={() => router.push('/compare')} />
+    <MenuRow label="Voice transcription" description="Transcribe WAV audio on-device with whisper.cpp." onPress={() => router.push('/voice')} />
 
     <Copy variant="title" accessibilityRole="header">Study</Copy>
     <MenuRow label="Saved prompts, notes, flashcards and quiz" description="Personal study material stored only on this device." onPress={() => router.push('/study')} />
