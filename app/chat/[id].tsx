@@ -215,6 +215,8 @@ function MessageRow({ message, health, onMenu, onPreview }: {
 }) {
   const { colors } = useTheme();
   const isUser = message.role === 'user';
+  const cited = message.evidence;
+  const sources = cited.length > 0 ? cited : message.retrieved;
   return <View style={isUser ? styles.userRow : undefined}>
     <Pressable accessibilityRole="button" onLongPress={() => onMenu(message)} delayLongPress={400}>
       <Card style={isUser ? styles.userBubble : undefined}>
@@ -225,12 +227,13 @@ function MessageRow({ message, health, onMenu, onPreview }: {
         {message.restricted && <Copy variant="mono" muted>Contains private source content — never sent anywhere.</Copy>}
         {health.stale && <Copy variant="monoSm" style={{ color: colors.warning }}>Source updated: {health.staleNames.join(', ')} changed since this answer. Open a citation to re-check.</Copy>}
         {health.conflicting && <Copy variant="monoSm" style={{ color: colors.warning }}>This answer drew on more than one revision of {health.conflictNames.join(', ')}.</Copy>}
-        {message.model && <Copy variant="mono" muted>{message.destination === 'local' ? `Local · ${message.model}` : `Sent to ${message.destination}`}</Copy>}
-        {!isUser && message.evidence.length > 0 && <View style={styles.row}>
-          {message.evidence.map((entry) => <Chip key={entry.id} label={`${entry.id} · ${entry.documentName}`}
+        {!isUser && cited.length === 0 && message.retrieved.length > 0 && <Copy variant="monoSm" muted>Retrieved sources — the model may not have cited each one.</Copy>}
+        {!isUser && sources.length > 0 && <View style={styles.row}>
+          {sources.map((entry) => <Chip key={entry.id} label={`${entry.id} · ${entry.documentName}`}
             onPress={() => onPreview(entry)}
             accessibilityLabel={`Preview source ${entry.documentName}`} />)}
         </View>}
+        {message.model && <Copy variant="mono" muted>{message.destination === 'local' ? `Local · ${message.model}` : `Sent to ${message.destination}`}</Copy>}
       </Card>
     </Pressable>
   </View>;

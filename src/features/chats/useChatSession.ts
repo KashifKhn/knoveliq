@@ -37,6 +37,7 @@ const blankMessage = (key: string, role: 'user' | 'assistant'): UiMessage => ({
   destination: null,
   restricted: false,
   evidence: [],
+  retrieved: [],
 });
 
 const fromRow = (row: MessageRow): UiMessage => ({ ...row, key: `m${row.id}`, dbId: row.id });
@@ -188,6 +189,7 @@ export function useChatSession() {
       destination: message.destination,
       restricted: message.restricted,
       evidence: message.evidence,
+      retrieved: message.retrieved,
       createdAt: Date.now(),
     }).catch(() => null);
     if (id) {
@@ -204,6 +206,7 @@ export function useChatSession() {
     destination: string | null;
     restricted: boolean;
     evidence: Evidence[];
+    retrieved: Evidence[];
   }) => {
     if (temporary || !chat || chat.id === 0) return;
     await workspace.messages.add(chat.id, { ...values, createdAt: Date.now() }).catch(() => undefined);
@@ -261,15 +264,16 @@ export function useChatSession() {
         destination: 'local',
         restricted: cited.restricted,
         evidence: cited.used,
+        retrieved: input.plan.evidence,
         unverified: cited.unverified,
       });
-      void persistFinal({ role: 'assistant', content: cited.content, state, model: entry.id, destination: 'local', restricted: cited.restricted, evidence: cited.used });
+      void persistFinal({ role: 'assistant', content: cited.content, state, model: entry.id, destination: 'local', restricted: cited.restricted, evidence: cited.used, retrieved: input.plan.evidence });
     } catch (error) {
       patchMessage(input.assistantKey, {
         state: 'failed',
         content: error instanceof Error && error.message ? error.message : 'Generation failed.',
       });
-      void persistFinal({ role: 'assistant', content: error instanceof Error ? error.message : 'Generation failed.', state: 'failed', model: entry.id, destination: 'local', restricted: false, evidence: [] });
+      void persistFinal({ role: 'assistant', content: error instanceof Error ? error.message : 'Generation failed.', state: 'failed', model: entry.id, destination: 'local', restricted: false, evidence: [], retrieved: [] });
     } finally {
       endStream();
       abortRef.current = null;
@@ -296,7 +300,7 @@ export function useChatSession() {
       const plan = await prepareGeneration({ mode: modeRef.current, question: trimmed, documentIds });
       if (plan.abstain) {
         patchMessage(assistantKey, { content: abstainMessage, state: 'complete', destination: 'local' });
-        void persistFinal({ role: 'assistant', content: abstainMessage, state: 'complete', model: null, destination: 'local', restricted: false, evidence: [] });
+        void persistFinal({ role: 'assistant', content: abstainMessage, state: 'complete', model: null, destination: 'local', restricted: false, evidence: [], retrieved: [] });
         return;
       }
       const wantsProvider = destination === 'provider' && providerLabel !== null && !isSealed();
@@ -317,7 +321,7 @@ export function useChatSession() {
         });
         if (!request.ok) {
           patchMessage(assistantKey, { content: request.reason, state: 'failed' });
-          void persistFinal({ role: 'assistant', content: request.reason, state: 'failed', model: provider.model, destination: provider.baseUrl, restricted: false, evidence: [] });
+          void persistFinal({ role: 'assistant', content: request.reason, state: 'failed', model: provider.model, destination: provider.baseUrl, restricted: false, evidence: [], retrieved: [] });
           return;
         }
         patchMessage(assistantKey, { content: 'Waiting for your approval before anything is sent.', state: 'stopped', destination: request.endpoint, model: provider.model });
@@ -369,7 +373,7 @@ export function useChatSession() {
         if (!(error instanceof Error && error.name === 'AbortError')) {
           const message = error instanceof ProviderError ? error.message : 'The provider request failed.';
           patchMessage(assistantKey, { state: 'failed', content: message });
-          void persistFinal({ role: 'assistant', content: message, state: 'failed', model: pending.providerModel, destination: pending.endpoint, restricted: false, evidence: [] });
+          void persistFinal({ role: 'assistant', content: message, state: 'failed', model: pending.providerModel, destination: pending.endpoint, restricted: false, evidence: [], retrieved: [] });
           return;
         }
       }
@@ -386,13 +390,14 @@ export function useChatSession() {
         destination: pending.endpoint,
         restricted: cited.restricted,
         evidence: cited.used,
+        retrieved: sentEvidence,
         unverified: cited.unverified,
       });
-      void persistFinal({ role: 'assistant', content: cited.content, state, model: pending.providerModel, destination: pending.endpoint, restricted: cited.restricted, evidence: cited.used });
+      void persistFinal({ role: 'assistant', content: cited.content, state, model: pending.providerModel, destination: pending.endpoint, restricted: cited.restricted, evidence: cited.used, retrieved: sentEvidence });
     } catch (error) {
       const message = error instanceof Error ? error.message : 'The provider request failed.';
       patchMessage(assistantKey, { content: message, state: 'failed' });
-      void persistFinal({ role: 'assistant', content: message, state: 'failed', model: null, destination: null, restricted: false, evidence: [] });
+      void persistFinal({ role: 'assistant', content: message, state: 'failed', model: null, destination: null, restricted: false, evidence: [], retrieved: [] });
     } finally {
       endStream();
       streamingRef.current = false;
@@ -410,7 +415,7 @@ export function useChatSession() {
       state: 'stopped',
       destination: 'local',
     });
-    void persistFinal({ role: 'assistant', content: message.content, state: 'stopped', model: null, destination: 'local', restricted: false, evidence: [] });
+    void persistFinal({ role: 'assistant', content: message.content, state: 'stopped', model: null, destination: 'local', restricted: false, evidence: [], retrieved: [] });
   }, [appendMessage, persistFinal]);
 
   const stop = useCallback(() => {

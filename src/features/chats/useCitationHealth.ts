@@ -6,7 +6,7 @@ import type { UiMessage } from './useChatSession';
 export function useCitationHealth(messages: readonly UiMessage[]) {
   const [revisions, setRevisions] = useState<Map<number, number>>(new Map());
   const ids = useMemo(
-    () => [...new Set(messages.flatMap((message) => message.evidence.map((entry) => entry.documentId)))],
+    () => [...new Set(messages.flatMap((message) => [...message.evidence, ...message.retrieved].map((entry) => entry.documentId)))],
     [messages],
   );
   const key = ids.join(',');
@@ -23,5 +23,5 @@ export function useCitationHealth(messages: readonly UiMessage[]) {
     return () => { active = false; };
   }, [key]);
 
-  return useCallback((message: UiMessage): CitationHealth => analyzeCitations(message.evidence, revisions), [revisions]);
+  return useCallback((message: UiMessage): CitationHealth => analyzeCitations([...message.evidence, ...message.retrieved], revisions), [revisions]);
 }
