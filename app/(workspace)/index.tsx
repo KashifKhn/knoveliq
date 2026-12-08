@@ -1,23 +1,55 @@
 import { useRouter, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { Pressable, StyleSheet, TextInput, View } from 'react-native';
-import { Button, Card, Copy, Dialog, Gem, Heading, MenuRow, ModeSeal, Notice, Page } from '@/components/atelier';
+import { StyleSheet, Text, View } from 'react-native';
+import { Copy, Dialog, Gem, MenuRow, Page } from '@/components/atelier';
+import { AskBar, Carousel, CollectionTile, IconButton, ModePill, PreviewRow, QuickCard, SectionRow, StatusStrip, type IconName } from '@/components/shell';
 import { useWorkspace } from '@/features/workspace/state';
 import { workspace } from '@/database/workspace';
 import type { ChatRow, CollectionRow } from '@/database/workspace';
-import { useTheme } from '@/theme';
+import { catalogEntry } from '@/models/catalog';
+import { modelsDiskBytes } from '@/models/downloader';
+import { modeColor, useTheme, type ExecutionTone } from '@/theme';
 import { formatCount } from '@/format';
+
+const MODE_TONE: Record<string, ExecutionTone> = { documents: 'sealed', mixed: 'open', general: 'home' };
+const COLLECTION_ICONS: readonly IconName[] = ['school-outline', 'briefcase-outline', 'bookmark-outline', 'file-document-outline'];
+
+function greeting(): string {
+  const hour = new Date().getHours();
+  if (hour < 12) return 'Good morning';
+  if (hour < 18) return 'Good afternoon';
+  return 'Good evening';
+}
+
+function relativeTime(updatedAt: number): string {
+  const minutes = Math.max(0, Math.round((Date.now() - updatedAt) / 60000));
+  if (minutes < 60) return `${minutes}m`;
+  const hours = Math.round(minutes / 60);
+  if (hours < 24) return `${hours}h`;
+  const days = Math.round(hours / 24);
+  if (days < 7) return `${days}d`;
+  return new Date(updatedAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+}
+
+function snippetFor(chat: ChatRow): string {
+  const line = chat.lastMessage?.split('\n')[0]?.trim();
+  if (line) return line;
+  if (chat.mode === 'documents') return 'Grounded in your documents';
+  if (chat.mode === 'mixed') return 'General and document turns';
+  return 'General conversation';
+}
 
 export default function Home() {
   const router = useRouter();
   const { state, changeMode } = useWorkspace();
-  const { colors, fontScale } = useTheme();
+  const { colors, dark } = useTheme();
   const [modeOpen, setModeOpen] = useState(false);
   const [ask, setAsk] = useState('');
   const [recent, setRecent] = useState<ChatRow[]>([]);
   const [collections, setCollections] = useState<CollectionRow[]>([]);
-  const [summary, setSummary] = useState<{ documents: number; chats: number; models: number } | null>(null);
-  const [error, setError] = useState(false);
+  const [summary, setSummary] = useState<{ documents: number; chats: number } | null>(null);
+  const [modelBytes, setModelBytes] = useState(0);
+  const [busy, setBusy] = useState(false);
 
   useFocusEffect(useCallback(() => {
     let active = true;
@@ -25,32 +57,21 @@ export default function Home() {
       workspace.chats.list(),
       workspace.collections.list(),
       workspace.stats.storage(),
-      workspace.models.list(),
-    ]).then(([rows, cols, counts, models]) => {
+      modelsDiskBytes().catch(() => 0),
+    ]).then(([rows, cols, counts, bytes]) => {
       if (!active) return;
       setRecent(rows.filter((chat) => !chat.archived).slice(0, 3));
       setCollections(cols);
-      setSummary({ documents: counts?.documents ?? 0, chats: counts?.chats ?? 0, models: models.length });
-      setError(false);
-    }).catch(() => {
-      if (active) setError(true);
-    });
+      setSummary({ documents: counts?.documents ?? 0, chats: counts?.chats ?? 0 });
+      setModelBytes(bytes);
+    }).catch(() => undefined);
     return () => { active = false; };
   }, []));
 
-  const mode = state.status === 'ready' ? state.mode : 'sealed';
+  const tone: ExecutionTone = state.status === 'ready' ? (state.mode === 'cloud' ? 'open' : state.mode === 'home' ? 'home' : 'sealed') : 'sealed';
   const reduceMotion = state.status === 'ready' ? state.reduceMotion : false;
-  const [busy, setBusy] = useState(false);
-  async function newChat() {
-    if (busy) return;
-    setBusy(true);
-    try {
-      const id = await workspace.chats.create({ title: 'New chat', mode: 'general' });
-      router.push(`/chat/${id}?mode=general`);
-    } finally {
-      setBusy(false);
-    }
-  }
+  const activeModel = state.status === 'ready' && state.generationModel ? catalogEntry(state.generationModel) : undefined;
+
   async function askNow() {
     const text = ask.trim();
     if (!text || busy) return;
@@ -63,79 +84,73 @@ export default function Home() {
       setBusy(false);
     }
   }
-  return <Page tabs>
-    <View style={styles.hero}>
-      <Gem pulse={busy && !reduceMotion} />
-      <ModeSeal mode={mode === 'cloud' ? 'open' : mode === 'home' ? 'home' : 'sealed'} onPress={() => setModeOpen(true)} />
+
+  const usedGB = modelBytes > 0 ? `${(modelBytes / (1024 * 1024 * 1024)).toFixed(1)} GB` : null;
+
+  return <Page tabs hero contentStyle={styles.content}>
+    <View style={styles.header}>
+      <View style={styles.headerMain}>
+        <View style={styles.sealRow}>
+          <Gem size={26} pulse={busy && !reduceMotion} />
+          <ModePill mode={tone} onPress={() => setModeOpen(true)} />
+        </View>
+        <Text accessibilityRole="header" style={[styles.greeting, { color: dark ? colors.text : colors.brandDepth }]}>{greeting()}</Text>
+      </View>
+      <IconButton name="cog-outline" label="Settings" onPress={() => router.push('/settings')} />
     </View>
-    <Heading title="Your private workspace" caption="Your knowledge. Your device. Your choice." />
-    <View style={styles.askRow}>
-      <TextInput value={ask} onChangeText={setAsk} placeholder="Ask anything" accessibilityLabel="Ask anything"
-        placeholderTextColor={colors.muted} returnKeyType="send" onSubmitEditing={() => void askNow()} multiline
-        style={[styles.ask, { color: colors.text, borderColor: colors.border, backgroundColor: colors.card, fontSize: Math.round(15 * fontScale), lineHeight: Math.round(22 * fontScale) }]} />
-      <Button label="Ask" disabled={!ask.trim() || busy} onPress={() => void askNow()} />
+
+    <AskBar value={ask} onChangeText={setAsk} onSubmit={() => void askNow()}
+      onAttach={() => router.navigate('/library')} onMic={() => router.push('/voice')} />
+
+    <View style={styles.grid}>
+      <QuickCard icon="book-open-page-variant-outline" label="Chat with a document" onPress={() => router.navigate('/chats')} />
+      <QuickCard icon="magnify" label="Search my library" onPress={() => router.navigate('/library')} />
+      <QuickCard icon="file-document-outline" label="Summarize" onPress={() => router.navigate('/library')} />
+      <QuickCard icon="cards-outline" label="Study mode" onPress={() => router.push('/study')} />
     </View>
-    <View style={styles.row}>
-      <Button label="New chat" disabled={busy} onPress={() => void newChat()} />
-      <Button quiet label="Temporary chat" onPress={() => void router.push('/chat/temp?mode=general')} />
+
+    <View style={styles.section}>
+      <SectionRow title="Recent chats" actionLabel="All chats" onAction={() => router.navigate('/chats')} />
+      {recent.length === 0
+        ? <PreviewRow icon="message-text-outline" title="No conversations yet" subtitle="Start one from the Chats tab." onPress={() => router.navigate('/chats')} />
+        : recent.map((chat) => <PreviewRow key={chat.id} dot={modeColor(colors, MODE_TONE[chat.mode] ?? 'sealed')}
+          title={chat.title} subtitle={snippetFor(chat)} trailing={relativeTime(chat.updatedAt)}
+          onPress={() => router.push(`/chat/${chat.id}?mode=${chat.mode}`)} />)}
     </View>
-    <Card>
-      <Copy variant="title">Your Library</Copy>
-      <Copy muted>Import a PDF, TXT or Markdown file and search it offline. No AI model needed.</Copy>
-      <Button quiet label="Open Library" onPress={() => router.navigate('/library')} />
-      <Button quiet label="Knowledge map" onPress={() => router.push('/graph')} />
-    </Card>
-    <Card>
-      <Copy variant="title">Chat with documents</Copy>
-      <Copy muted>Ask questions about your files with citations back to the source.</Copy>
-      <Button quiet label="Start document chat" onPress={() => void router.push('/chats')} />
-    </Card>
-    <Card>
-      <Copy variant="title">Study</Copy>
-      <Copy muted>Saved prompts, notes, flashcards and quiz questions stay on this device.</Copy>
-      <Button quiet label="Open Study" onPress={() => void router.push('/study')} />
-    </Card>
-    {summary && <Card>
-      <Copy variant="title">Workspace status</Copy>
-      <Copy muted>{formatCount(summary.documents, 'document')} · {formatCount(summary.chats, 'chat')} · {formatCount(summary.models, 'model')} installed</Copy>
-      <Copy muted>{summary.models === 0
-        ? 'Keyword search works now. Install a model in Models for AI chat, or use a provider you approve.'
-        : 'Models are installed. In Sealed mode everything stays on this device.'}</Copy>
-    </Card>}
-    {collections.length > 0 && <View style={styles.group}>
-      <Copy variant="heading">Collections</Copy>
-      {collections.slice(0, 3).map((collection) => <Pressable key={collection.id} accessibilityRole="button"
-        onPress={() => router.push(`/collection/${collection.id}`)}>
-        <Card>
-          <Copy numberOfLines={1}>{collection.name}</Copy>
-          <Copy muted>{formatCount(collection.documents, 'document')}</Copy>
-        </Card>
-      </Pressable>)}
-    </View>}
-    {recent.length > 0 && <View style={styles.group}>
-      <Copy variant="heading">Recent chats</Copy>
-      {recent.map((chat) => <Pressable key={chat.id} accessibilityRole="button" onPress={() => router.push(`/chat/${chat.id}?mode=${chat.mode}`)}>
-        <Card><Copy numberOfLines={1}>{chat.title}</Copy></Card>
-      </Pressable>)}
-    </View>}
-    {error && <Notice message="Recent chats could not be loaded." />}
-    <Button quiet label="Settings" onPress={() => router.push('/settings')} />
+
+    <View style={styles.section}>
+      <SectionRow title="Your collections" actionLabel="Library" onAction={() => router.navigate('/library')} />
+      {collections.length === 0
+        ? <CollectionTile icon="folder-outline" name="No collections yet" meta="Create one in Library" width={220} onPress={() => router.navigate('/library')} />
+        : <Carousel>
+          {collections.map((collection, index) => <CollectionTile key={collection.id}
+            icon={COLLECTION_ICONS[index % COLLECTION_ICONS.length] ?? 'folder-outline'}
+            name={collection.name} meta={formatCount(collection.documents, 'doc')} localOnly={collection.localOnly}
+            width={148} onPress={() => router.push({ pathname: '/collection/[id]', params: { id: String(collection.id) } })} />)}
+        </Carousel>}
+    </View>
+
+    <StatusStrip
+      icon={activeModel ? 'check-circle-outline' : 'magnify'}
+      label={activeModel ? `${activeModel.name} · Ready` : 'Keyword search · No model needed'}
+      value={usedGB ?? `${summary?.documents ?? 0} docs`} />
 
     <Dialog visible={modeOpen} title="Privacy mode" onClose={() => setModeOpen(false)}>
       <Copy muted>Choose where approved answers run. Retrieval and keyword search always stay on this device.</Copy>
       <MenuRow label="Sealed · Offline" description="No app-initiated network requests. Local generation and search only." onPress={() => { void changeMode('sealed'); setModeOpen(false); }} />
       <MenuRow label="Open · Cloud AI" description="Only the exact request you approve is sent to a provider you configure." onPress={() => { void changeMode('cloud'); setModeOpen(false); }} />
       <MenuRow label="Home network · Private server" description="Approved requests go to your own OpenAI-compatible server." onPress={() => { void changeMode('home'); setModeOpen(false); }} />
-      <Button quiet label="Manage providers" onPress={() => { setModeOpen(false); router.push('/settings'); }} />
-      <Button quiet label="Close" onPress={() => setModeOpen(false)} />
+      <MenuRow label="Manage providers" onPress={() => { setModeOpen(false); router.push('/settings'); }} />
     </Dialog>
   </Page>;
 }
 
 const styles = StyleSheet.create({
-  hero: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
-  row: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
-  group: { gap: 8 },
-  askRow: { gap: 10 },
-  ask: { minHeight: 48, maxHeight: 120, borderWidth: 1, borderRadius: 18, paddingHorizontal: 16, paddingTop: 12, fontFamily: 'Manrope_400Regular' },
+  content: { paddingTop: 24, paddingBottom: 120, gap: 24 },
+  header: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12 },
+  headerMain: { flex: 1, gap: 8 },
+  sealRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  greeting: { fontFamily: 'Fraunces_500Medium', fontSize: 32, lineHeight: 40, letterSpacing: -0.5 },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
+  section: { gap: 12 },
 });

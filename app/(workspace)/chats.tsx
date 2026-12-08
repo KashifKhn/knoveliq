@@ -1,11 +1,11 @@
 import { useRouter } from 'expo-router';
 import { useMemo, useRef, useState } from 'react';
-import { Animated, PanResponder, Pressable, StyleSheet, TextInput, View } from 'react-native';
-import { Button, Card, Chip, Copy, Dialog, EmptyState, Field, MenuRow, Notice, Page, ScreenHeader } from '@/components/atelier';
+import { Animated, PanResponder, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Button, Copy, Dialog, EmptyState, Field, MenuRow, Notice, Page } from '@/components/atelier';
+import { FloatingAction, Icon, PreviewRow, SearchField, WorkspaceHeader } from '@/components/shell';
 import { useChats } from '@/features/chats/useChats';
 import { type ChatRow } from '@/database/workspace';
-import { modeColor, radii, spacing, useTheme } from '@/theme';
-import type { ExecutionTone } from '@/theme';
+import { modeColor, radii, spacing, useTheme, type ExecutionTone } from '@/theme';
 
 type Filter = 'all' | 'pinned' | 'documents' | 'general' | 'archived';
 
@@ -18,6 +18,8 @@ const FILTERS: readonly { value: Filter; label: string }[] = [
 ];
 
 const MODE_TONE: Record<string, ExecutionTone> = { documents: 'sealed', mixed: 'open', general: 'home' };
+const ACTION_WIDTH = 48;
+const SWIPE_DISTANCE = ACTION_WIDTH * 3;
 
 function relativeTime(updatedAt: number): string {
   const minutes = Math.max(0, Math.round((Date.now() - updatedAt) / 60000));
@@ -34,7 +36,7 @@ function closeSwipe(offset: Animated.Value) {
 }
 
 export default function Chats() {
-  const { colors, fontScale } = useTheme();
+  const { colors } = useTheme();
   const router = useRouter();
   const { chats, error, busy, start, remove, rename, pin, archive } = useChats();
   const [query, setQuery] = useState('');
@@ -56,44 +58,27 @@ export default function Chats() {
     return chat.title.toLowerCase().includes(term) || (chat.lastMessage ?? '').toLowerCase().includes(term);
   }), [chats, filter, query]);
 
-  return <Page tabs>
-    <ScreenHeader
-      title="Chats"
-      right={<Copy variant="mono" muted>{(chats ?? []).length} threads</Copy>} />
-    <View style={[styles.searchBox, { backgroundColor: colors.card, borderColor: colors.border }]}>
-      <Copy variant="body" muted>⌕</Copy>
-      <TextInput
-        value={query}
-        onChangeText={setQuery}
-        placeholder="Search conversations"
-        accessibilityLabel="Search conversations"
-        placeholderTextColor={colors.muted}
-        autoCorrect={false}
-        returnKeyType="search"
-        style={[styles.search, { color: colors.text, fontSize: Math.round(15 * fontScale), lineHeight: Math.round(22 * fontScale) }]} />
-    </View>
-    <View style={styles.chips}>
-      {FILTERS.map((item) => <Chip key={item.value} label={item.label} selected={filter === item.value}
-        onPress={() => setFilter(item.value)} accessibilityLabel={`Filter chats by ${item.label}`} />)}
-    </View>
+  return <Page tabs contentStyle={styles.content}
+    overlay={<FloatingAction label="New chat" icon="square-edit-outline" onPress={() => setSheetOpen(true)} disabled={busy} />}>
+    <WorkspaceHeader title="Chats" right={<Text style={[styles.threads, { color: colors.textVariant }]}>{(chats ?? []).length} threads</Text>} />
+
+    <SearchField value={query} onChangeText={setQuery} placeholder="Search conversations" />
+
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
+      {FILTERS.map((item) => <FilterChip key={item.value} label={item.label} selected={filter === item.value}
+        onPress={() => setFilter(item.value)} />)}
+    </ScrollView>
+
     {error && <Notice error message="Could not read your chats." />}
     {!error && visible.length === 0 && <EmptyState
       title={query.trim() ? 'No matching chats' : filter === 'archived' ? 'No archived chats' : filter === 'pinned' ? 'No pinned chats' : 'No chats yet'}
-      body={query.trim() ? 'Try different words.' : filter === 'archived' ? 'Archived chats stay private on this device until you delete them.' : 'Start a general, document, mixed or temporary chat from the new chat button.'} />}
-    {visible.map((chat) => {
-      const tone = MODE_TONE[chat.mode] ?? 'sealed';
-      const snippet = chat.lastMessage?.split('\n')[0] || 'No messages yet';
-      return <SwipeChatRow key={chat.id} chat={chat} tone={tone} snippet={snippet}
-        onOpen={() => router.push(`/chat/${chat.id}?mode=${chat.mode}`)}
-        onPin={() => void pin(chat.id, !chat.pinned)}
-        onArchive={() => void archive(chat.id, !chat.archived)}
-        onDelete={() => void remove(chat.id)}
-        onManage={() => setMenuFor(chat)} />;
-    })}
-
-    <View style={styles.fab}>
-      <Button label={busy ? 'Starting…' : 'New chat'} disabled={busy} onPress={() => setSheetOpen(true)} />
-    </View>
+      body={query.trim() ? 'Try different words.' : filter === 'archived' ? 'Archived chats stay private on this device until you delete them.' : 'Start a general, document, mixed or temporary chat.'} />}
+    {visible.map((chat) => <SwipeChatRow key={chat.id} chat={chat} tone={MODE_TONE[chat.mode] ?? 'sealed'}
+      onOpen={() => router.push(`/chat/${chat.id}?mode=${chat.mode}`)}
+      onPin={() => void pin(chat.id, !chat.pinned)}
+      onArchive={() => void archive(chat.id, !chat.archived)}
+      onDelete={() => void remove(chat.id)}
+      onManage={() => setMenuFor(chat)} />)}
 
     <Dialog visible={sheetOpen} title="New chat" onClose={() => setSheetOpen(false)}>
       <MenuRow label="General chat" description="Plain conversation, no document grounding."
@@ -104,7 +89,6 @@ export default function Chats() {
         onPress={() => { setSheetOpen(false); void start('mixed', false).then((path) => path && router.push(path)); }} />
       <MenuRow label="Temporary chat" description="Never stored; cleared when it ends."
         onPress={() => { setSheetOpen(false); void start('general', true).then((path) => path && router.push(path)); }} />
-      <Button quiet label="Close" onPress={() => setSheetOpen(false)} />
     </Dialog>
 
     <Dialog visible={menuFor !== null} title={menuFor?.title ?? 'Chat'} onClose={() => setMenuFor(null)}>
@@ -141,93 +125,81 @@ export default function Chats() {
   </Page>;
 }
 
-function SwipeChatRow({ chat, tone, snippet, onOpen, onPin, onArchive, onDelete, onManage }: {
+function FilterChip({ label, selected, onPress }: { label: string; selected: boolean; onPress: () => void }) {
+  const { colors } = useTheme();
+  return <Pressable accessibilityRole="button" accessibilityState={{ selected }} accessibilityLabel={`Filter chats by ${label}`} onPress={onPress}
+    hitSlop={{ top: 10, bottom: 10, left: 4, right: 4 }}
+    style={[styles.chip, {
+      borderColor: selected ? colors.gold : colors.outline,
+      backgroundColor: selected ? colors.primaryContainer : colors.containerLow,
+    }]}>
+    <Text style={[styles.chipLabel, { color: selected ? colors.sealed : colors.textVariant }]}>{label}</Text>
+  </Pressable>;
+}
+
+function SwipeChatRow({ chat, tone, onOpen, onPin, onArchive, onDelete, onManage }: {
   chat: ChatRow;
   tone: ExecutionTone;
-  snippet: string;
   onOpen: () => void;
   onPin: () => void;
   onArchive: () => void;
   onDelete: () => void;
   onManage: () => void;
 }) {
-  const { colors, fontScale } = useTheme();
+  const { colors } = useTheme();
   const offset = useRef(new Animated.Value(0)).current;
   const isOpen = useRef(false);
-  const latest = useRef({ chat, tone, snippet });
-  latest.current = { chat, tone, snippet };
   const pan = useRef(PanResponder.create({
     onMoveShouldSetPanResponderCapture: (_event, gesture) => Math.abs(gesture.dx) > 12 && Math.abs(gesture.dx) > Math.abs(gesture.dy),
     onMoveShouldSetPanResponder: (_event, gesture) => Math.abs(gesture.dx) > 12 && Math.abs(gesture.dx) > Math.abs(gesture.dy),
     onPanResponderMove: (_event, gesture) => {
-      const base = isOpen.current ? -150 : 0;
-      offset.setValue(Math.max(-150, Math.min(0, base + gesture.dx)));
+      const base = isOpen.current ? -SWIPE_DISTANCE : 0;
+      offset.setValue(Math.max(-SWIPE_DISTANCE, Math.min(0, base + gesture.dx)));
     },
     onPanResponderRelease: (_event, gesture) => {
       const shouldOpen = gesture.dx < -40 || (isOpen.current && gesture.dx < 40);
       isOpen.current = shouldOpen;
-      Animated.spring(offset, { toValue: shouldOpen ? -150 : 0, useNativeDriver: true, bounciness: 0 }).start();
+      Animated.spring(offset, { toValue: shouldOpen ? -SWIPE_DISTANCE : 0, useNativeDriver: true, bounciness: 0 }).start();
     },
   })).current;
 
-  const runClose = (action: (() => void) | null) => {
-    if (action) action();
+  const runClose = (action: () => void) => {
+    action();
     isOpen.current = false;
     closeSwipe(offset);
   };
 
-  return <View style={[styles.swipeWrap, { backgroundColor: colors.surfaceHigh, borderColor: colors.outline }]}>
+  const snippet = chat.lastMessage?.split('\n')[0]?.trim() || 'No messages yet';
+
+  return <View style={[styles.swipeWrap, { backgroundColor: colors.containerLow }]}>
     <View style={styles.swipeActions}>
       <Pressable accessibilityRole="button" accessibilityLabel={`${chat.pinned ? 'Unpin' : 'Pin'} ${chat.title}`}
         onPress={() => runClose(onPin)} style={[styles.swipeButton, { backgroundColor: colors.primaryContainer, borderLeftColor: colors.outline }]}>
-        <Copy variant="label" style={{ color: colors.onPrimaryContainer }}>{chat.pinned ? 'Unpin' : 'Pin'}</Copy>
+        <Icon name="pin-outline" size={18} color={colors.sealed} />
       </Pressable>
       <Pressable accessibilityRole="button" accessibilityLabel={`${chat.archived ? 'Unarchive' : 'Archive'} ${chat.title}`}
-        onPress={() => runClose(onArchive)} style={[styles.swipeButton, { backgroundColor: colors.surfaceRaised, borderLeftColor: colors.outline }]}>
-        <Copy variant="label" muted>{chat.archived ? 'Unarchive' : 'Archive'}</Copy>
+        onPress={() => runClose(onArchive)} style={[styles.swipeButton, { backgroundColor: colors.container, borderLeftColor: colors.outline }]}>
+        <Icon name="archive-outline" size={18} color={colors.textVariant} />
       </Pressable>
       <Pressable accessibilityRole="button" accessibilityLabel={`Delete ${chat.title}`}
-        onPress={() => runClose(onDelete)} style={[styles.swipeButton, { backgroundColor: colors.surfaceRaised, borderLeftColor: colors.outline }]}>
-        <Copy variant="label" style={{ color: colors.error }}>Delete</Copy>
+        onPress={() => runClose(onDelete)} style={[styles.swipeButton, { backgroundColor: colors.containerLow, borderLeftColor: colors.outline }]}>
+        <Icon name="delete-outline" size={18} color={colors.error} />
       </Pressable>
     </View>
-    <Animated.View style={[styles.swipeContent, { transform: [{ translateX: offset }] }]}>
-      <Animated.View {...pan.panHandlers}>
-        <Pressable accessibilityRole="button" accessibilityLabel={`Open ${chat.title}`}
-          onLongPress={onManage} delayLongPress={400} onPress={onOpen}>
-          <Card style={styles.rowCard}>
-            <View style={[styles.dot, { backgroundColor: modeColor(colors, tone) }]} accessibilityLabel={tone} />
-            <View style={styles.rowMain}>
-              <Copy variant="label" numberOfLines={1} style={{ fontSize: Math.round(15 * fontScale) }}>{chat.title}</Copy>
-              <Copy variant="body" muted numberOfLines={1}>{snippet}</Copy>
-            </View>
-            <Copy variant="mono" muted numberOfLines={1} style={styles.when}>{relativeTime(chat.updatedAt)}</Copy>
-          </Card>
-        </Pressable>
-      </Animated.View>
+    <Animated.View {...pan.panHandlers} style={{ transform: [{ translateX: offset }] }}>
+      <PreviewRow dot={modeColor(colors, tone)} title={chat.title} subtitle={snippet}
+        trailing={relativeTime(chat.updatedAt)} onPress={onOpen} onLongPress={onManage} />
     </Animated.View>
   </View>;
 }
 
 const styles = StyleSheet.create({
-  searchBox: {
-    minHeight: 56,
-    borderWidth: 1,
-    borderRadius: radii.input,
-    paddingHorizontal: spacing.lg,
-    gap: spacing.sm,
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  search: { flex: 1, minWidth: 0, fontFamily: 'Manrope_400Regular', paddingVertical: 14 },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  swipeWrap: { borderWidth: 1, borderRadius: radii.card, overflow: 'hidden' },
+  content: { paddingTop: 24, paddingBottom: 152, gap: 16 },
+  threads: { fontFamily: 'JetBrainsMono_500Medium', fontSize: 12, lineHeight: 16 },
+  chips: { gap: 8, paddingBottom: 4 },
+  chip: { borderRadius: radii.chip, borderWidth: 1, paddingHorizontal: 12, paddingVertical: 4 },
+  chipLabel: { fontFamily: 'Manrope_500Medium', fontSize: 13, lineHeight: 18, letterSpacing: 0.1 },
+  swipeWrap: { borderRadius: radii.card, overflow: 'hidden' },
   swipeActions: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, flexDirection: 'row', justifyContent: 'flex-end' },
-  swipeButton: { width: 62, alignItems: 'center', justifyContent: 'center', borderLeftWidth: 1, height: '100%' },
-  swipeContent: { backgroundColor: 'transparent' },
-  rowCard: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
-  dot: { width: 8, height: 8, borderRadius: 4 },
-  rowMain: { flex: 1, minWidth: 0, gap: 2 },
-  when: { flexShrink: 1, textAlign: 'right' },
-  fab: { marginTop: spacing.md, alignItems: 'flex-end' },
+  swipeButton: { width: ACTION_WIDTH, alignItems: 'center', justifyContent: 'center', borderLeftWidth: StyleSheet.hairlineWidth, height: '100%' },
 });

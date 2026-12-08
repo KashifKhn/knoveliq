@@ -1,14 +1,26 @@
 import { useRouter } from 'expo-router';
-import { useState } from 'react';
-import { Button, Card, Chip, Copy, Dialog, MenuRow, Notice, Page, Progress, ScreenHeader } from '@/components/atelier';
+import { useEffect, useState } from 'react';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
+import { Paths } from 'expo-file-system';
+import { Button, Copy, Dialog, Notice, Page, Progress } from '@/components/atelier';
+import { Icon, SectionRow, TabsPill, Tag, WorkspaceHeader } from '@/components/shell';
 import { useModels } from '@/features/models/useModels';
 import type { CatalogEntry } from '@/models/catalog';
 import { useTheme } from '@/theme';
 
+const GB = 1024 * 1024 * 1024;
 const MB = 1024 * 1024;
+
+const TABS = [
+  { value: 'installed', label: 'Installed' },
+  { value: 'available', label: 'Available' },
+  { value: 'providers', label: 'Providers' },
+] as const;
+
 const PURPOSE_LABEL: Record<CatalogEntry['purpose'], string> = {
-  generation: 'Generation',
-  embedding: 'Embedding',
+  generation: 'Chat',
+  embedding: 'Search',
   speech: 'Speech',
 };
 
@@ -16,50 +28,126 @@ export default function Models() {
   const router = useRouter();
   const { colors } = useTheme();
   const { models, error, download, cancel, remove, chooseDefault, activeGeneration } = useModels();
+  const [tab, setTab] = useState<string>('installed');
   const [details, setDetails] = useState<CatalogEntry | null>(null);
-  return <Page tabs>
-    <ScreenHeader title="Models" subtitle="Generation, embedding and speech models run on this device." />
+  const [disk, setDisk] = useState<{ used: number; total: number } | null>(null);
+
+  useEffect(() => {
+    try {
+      const total = Paths.totalDiskSpace;
+      setDisk({ used: Math.max(0, total - Paths.availableDiskSpace), total });
+    } catch {
+      setDisk(null);
+    }
+  }, []);
+
+  const installedModels = models.filter((view) => view.installed);
+  const shown = tab === 'available' ? models.filter((view) => !view.installed)
+    : tab === 'installed' ? [...models].sort((a, b) => Number(b.installed) - Number(a.installed))
+      : [];
+  const modelBytes = installedModels.reduce((sum, view) => sum + view.entry.size, 0);
+  const modelGB = (modelBytes / GB).toFixed(1);
+  const totalGB = disk ? Math.round(disk.total / GB) : 0;
+  const ratio = disk && disk.total > 0 ? Math.min(1, modelBytes / disk.total) : 0;
+
+  return <Page tabs contentStyle={styles.content}>
+    <WorkspaceHeader title="Models" />
+
+    <View style={[styles.summary, { borderColor: colors.outline, backgroundColor: colors.container }]}>
+      <View style={styles.summaryRow}>
+        <Text style={[styles.summaryLabel, { color: colors.text }]}>On-device model storage</Text>
+        <Text style={[styles.mono, { color: colors.textVariant }]}>{modelGB} / {totalGB || 12} GB</Text>
+      </View>
+      <View style={[styles.track, { backgroundColor: colors.containerLow }]}>
+        <View style={[styles.fill, { backgroundColor: colors.gold, width: `${Math.max(4, Math.round(ratio * 100))}%` }]} />
+      </View>
+    </View>
+
+    <TabsPill options={TABS} value={tab} onChange={setTab} />
     {error && <Notice error message={error} />}
-    {models.map(({ entry, installed, phase }) => <Card key={entry.id}>
-      <Copy variant="heading">{entry.name}</Copy>
-      <Copy muted>{entry.description}</Copy>
-      <Copy variant="mono" muted>
-        {PURPOSE_LABEL[entry.purpose]} · {entry.quantization} · {Math.round(entry.size / MB)} MB · {entry.license}
-      </Copy>
-      {phase.status === 'downloading' && <>
-        <Progress value={phase.received} total={phase.total} />
-        <Copy variant="mono" muted>
-          Downloading… {Math.round(phase.received / MB)} / {Math.round((phase.total > 0 ? phase.total : entry.size) / MB)} MB
-        </Copy>
-        <Button quiet label="Cancel download" onPress={() => cancel(entry)} />
-      </>}
-      {phase.status === 'verifying' && <Copy variant="mono" muted>Verifying checksum…</Copy>}
-      {installed && <Chip label={activeGeneration === entry.id ? 'Default for chat' : entry.purpose === 'embedding' ? 'Ready for indexing' : entry.purpose === 'speech' ? 'Ready for transcription' : 'Installed'} />}
-      {!installed && phase.status !== 'downloading' && phase.status !== 'verifying' &&
-        <Button label={`Download · ${Math.round(entry.size / MB)} MB`} onPress={() => void download(entry)} />}
-      {installed && entry.purpose === 'generation' && <>
-        {activeGeneration !== entry.id && <Button quiet label="Use for chat" onPress={() => void chooseDefault(entry)} />}
-        <Button quiet danger label="Remove model" onPress={() => void remove(entry)} />
-      </>}
-      {installed && entry.purpose !== 'generation' && <Button quiet danger label="Remove model" onPress={() => void remove(entry)} />}
-      <Button quiet label="Details" onPress={() => setDetails(entry)} />
-      <Copy variant="mono" muted>{entry.minRamGB} GB+ device memory recommended</Copy>
-      <Copy variant="mono" style={{ color: colors.muted }}>Source: huggingface.co · verified by SHA-256 before install</Copy>
-    </Card>)}
-    <Card>
-      <Copy variant="heading">What models do</Copy>
-      <Copy muted>Generation models power chat answers. The embedding model enables semantic search and grounded answers with citations. The speech model transcribes WAV audio offline. Keyword search always works without any model.</Copy>
-      <MenuRow label="Answer settings" description="Temperature, top-p and maximum reply length for on-device answers." onPress={() => router.push('/generation')} />
-      <MenuRow label="Compare two models" description="Run the same prompt on two installed models side by side." onPress={() => router.push('/compare')} />
-      <Button quiet label="Back to Home" onPress={() => router.back()} />
-    </Card>
+
+    {tab === 'providers' ? <View style={styles.section}>
+      <SectionRow title="Remote providers" />
+      <View style={[styles.card, { borderColor: colors.outline, backgroundColor: colors.containerLow }]}>
+        <Text style={[styles.cardTitle, { color: colors.text }]}>Cloud and home servers</Text>
+        <Text style={[styles.cardMeta, { color: colors.textVariant }]}>Configure an OpenAI-compatible provider to use in Open or Home network mode. Sealed mode never contacts one.</Text>
+        <Pressable accessibilityRole="button" onPress={() => router.push('/settings')} style={[styles.outlineButton, { borderColor: colors.outline }]}>
+          <Text style={[styles.outlineLabel, { color: colors.text }]}>Manage providers</Text>
+        </Pressable>
+      </View>
+      <Pressable accessibilityRole="button" onPress={() => router.push('/generation')} style={[styles.card, styles.linkCard, { borderColor: colors.outline, backgroundColor: colors.containerLow }]}>
+        <Text style={[styles.cardTitle, { color: colors.text }]}>Answer settings</Text>
+        <Icon name="chevron-right" size={20} color={colors.textVariant} />
+      </Pressable>
+      <Pressable accessibilityRole="button" onPress={() => router.push('/compare')} style={[styles.card, styles.linkCard, { borderColor: colors.outline, backgroundColor: colors.containerLow }]}>
+        <Text style={[styles.cardTitle, { color: colors.text }]}>Compare two models</Text>
+        <Icon name="chevron-right" size={20} color={colors.textVariant} />
+      </Pressable>
+      <Pressable accessibilityRole="button" onPress={() => router.push('/benchmark')} style={[styles.card, styles.linkCard, { borderColor: colors.outline, backgroundColor: colors.containerLow }]}>
+        <Text style={[styles.cardTitle, { color: colors.text }]}>Device benchmark</Text>
+        <Icon name="chevron-right" size={20} color={colors.textVariant} />
+      </Pressable>
+    </View> : <View style={styles.section}>
+      {shown.length === 0 && <View style={[styles.card, { borderColor: colors.outline, backgroundColor: colors.containerLow }]}>
+        <Text style={[styles.cardTitle, { color: colors.text }]}>No installed models</Text>
+        <Text style={[styles.cardMeta, { color: colors.textVariant }]}>Keyword search works without a model. Add one from Available to enable on-device answers.</Text>
+        <Pressable accessibilityRole="button" onPress={() => setTab('available')} style={[styles.outlineButton, { borderColor: colors.outline }]}>
+          <Text style={[styles.outlineLabel, { color: colors.text }]}>Browse available</Text>
+        </Pressable>
+      </View>}
+      {shown.map(({ entry, installed, phase }) => {
+        const isDefault = installed && activeGeneration === entry.id;
+        const downloading = phase.status === 'downloading' || phase.status === 'verifying';
+        const tag = isDefault ? 'Default' : installed ? 'Installed' : entry.minRamGB >= 8 ? 'Too large' : entry.minRamGB >= 6 ? 'May be slow' : 'Available';
+        const tone = isDefault || installed ? 'sealed' : entry.minRamGB >= 8 ? 'error' : entry.minRamGB >= 6 ? 'warning' : 'sealed';
+        return <View key={entry.id} style={[styles.card, { borderColor: isDefault ? colors.gold : colors.outline, backgroundColor: colors.containerLow }]}>
+          <View style={styles.cardTop}>
+            <View style={styles.cardInfo}>
+              <View style={styles.nameRow}>
+                <Text style={[styles.cardTitle, { color: colors.text }]}>{entry.name}</Text>
+                {installed && <Icon name="check-decagram-outline" size={16} color={colors.sealed} />}
+              </View>
+              <Text style={[styles.mono, { color: colors.textVariant }]}>
+                {(entry.size / GB).toFixed(1)} GB · {entry.minRamGB} GB RAM · {PURPOSE_LABEL[entry.purpose]}
+              </Text>
+            </View>
+            <Tag label={tag} tone={tone} />
+          </View>
+
+          {phase.status === 'downloading' && <>
+            <Progress value={phase.received} total={phase.total > 0 ? phase.total : entry.size} />
+            <Text style={[styles.mono, { color: colors.textVariant }]}>
+              Downloading… {Math.round(phase.received / MB)} / {Math.round((phase.total > 0 ? phase.total : entry.size) / MB)} MB
+            </Text>
+          </>}
+          {phase.status === 'verifying' && <Text style={[styles.mono, { color: colors.textVariant }]}>Verifying checksum…</Text>}
+
+          <View style={[styles.cardFooter, { borderTopColor: colors.outline }]}>
+            <Text style={[styles.statusText, { color: installed ? colors.sealed : colors.textVariant }]}>
+              {isDefault ? 'Great for your phone' : installed ? 'Ready on device' : downloading ? 'Working…' : 'Download to use on this device'}
+            </Text>
+            <View style={styles.actions}>
+              {!installed && !downloading && <GoldButton label="Download" onPress={() => void download(entry)} />}
+              {phase.status === 'downloading' && <OutlineButton label="Cancel" onPress={() => cancel(entry)} />}
+              {installed && entry.purpose === 'generation' && !isDefault && <GoldButton label="Use for chat" onPress={() => void chooseDefault(entry)} />}
+              {installed && <OutlineButton label="Delete" tone="error" onPress={() => void remove(entry)} />}
+              <Pressable accessibilityRole="button" accessibilityLabel={`Details for ${entry.name}`} onPress={() => setDetails(entry)} hitSlop={8} style={styles.detailsButton}>
+                <Icon name="information-outline" size={18} color={colors.textVariant} />
+              </Pressable>
+            </View>
+          </View>
+        </View>;
+      })}
+    </View>}
 
     <Dialog visible={details !== null} title={details?.name ?? 'Model'} onClose={() => setDetails(null)}>
       {details && <>
         <Copy muted>{details.description}</Copy>
-        <Copy variant="mono" muted>{PURPOSE_LABEL[details.purpose]} · {details.quantization} · {details.license}</Copy>
         <Copy variant="mono" muted>
-          {details.purpose === 'speech' ? 'Audio model' : `Context ${details.context} tokens`} · {Math.round(details.size / MB)} MB download · {details.minRamGB} GB+ device memory
+          {PURPOSE_LABEL[details.purpose]} · {details.quantization} · {details.license} · {Math.round(details.size / MB)} MB download
+        </Copy>
+        <Copy variant="mono" muted>
+          {details.purpose === 'speech' ? 'Audio model' : `Context ${details.context} tokens`} · {details.minRamGB} GB+ device memory
         </Copy>
         <Copy variant="mono" selectable>SHA-256 {details.sha256}</Copy>
         <Copy variant="mono" selectable>{details.url}</Copy>
@@ -69,3 +157,51 @@ export default function Models() {
     </Dialog>
   </Page>;
 }
+
+function GoldButton({ label, onPress }: { label: string; onPress: () => void }) {
+  return <Pressable accessibilityRole="button" onPress={onPress} style={styles.goldButton}>
+    <Svg width="100%" height="100%" style={StyleSheet.absoluteFill}>
+      <Defs>
+        <LinearGradient id="modelGold" x1="0%" y1="0%" x2="100%" y2="100%">
+          <Stop offset="0" stopColor="#E8C987" />
+          <Stop offset="1" stopColor="#C79A3B" />
+        </LinearGradient>
+      </Defs>
+      <Rect width="100%" height="100%" rx={16} fill="url(#modelGold)" />
+    </Svg>
+    <Text style={styles.goldLabel}>{label}</Text>
+  </Pressable>;
+}
+
+function OutlineButton({ label, onPress, tone }: { label: string; onPress: () => void; tone?: 'error' }) {
+  const { colors } = useTheme();
+  return <Pressable accessibilityRole="button" onPress={onPress} style={[styles.outlineButton, { borderColor: colors.outline }]}>
+    <Text style={[styles.outlineLabel, { color: tone === 'error' ? colors.error : colors.text }]}>{label}</Text>
+  </Pressable>;
+}
+
+const styles = StyleSheet.create({
+  content: { paddingTop: 24, paddingBottom: 120, gap: 16 },
+  summary: { borderWidth: 1, borderRadius: 20, padding: 12, gap: 8 },
+  summaryRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
+  summaryLabel: { fontFamily: 'Manrope_500Medium', fontSize: 13, lineHeight: 18 },
+  mono: { fontFamily: 'JetBrainsMono_500Medium', fontSize: 12, lineHeight: 16 },
+  track: { height: 6, borderRadius: 3, overflow: 'hidden' },
+  fill: { height: 6, borderRadius: 3 },
+  section: { gap: 12 },
+  card: { borderWidth: 1, borderRadius: 20, padding: 16, gap: 12 },
+  cardTop: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: 8 },
+  cardInfo: { flex: 1, gap: 4 },
+  nameRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  cardTitle: { fontFamily: 'Fraunces_500Medium', fontSize: 18, lineHeight: 24 },
+  cardMeta: { fontFamily: 'Manrope_400Regular', fontSize: 13, lineHeight: 18 },
+  cardFooter: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, borderTopWidth: StyleSheet.hairlineWidth, paddingTop: 8 },
+  statusText: { fontFamily: 'Manrope_500Medium', fontSize: 11, lineHeight: 14, flexShrink: 1 },
+  actions: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  detailsButton: { width: 32, height: 32, alignItems: 'center', justifyContent: 'center' },
+  goldButton: { minHeight: 40, paddingHorizontal: 16, borderRadius: 16, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
+  goldLabel: { fontFamily: 'Manrope_500Medium', fontSize: 13, lineHeight: 18, color: '#1A1206' },
+  outlineButton: { minHeight: 40, paddingHorizontal: 12, borderRadius: 16, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  outlineLabel: { fontFamily: 'Manrope_500Medium', fontSize: 13, lineHeight: 18 },
+  linkCard: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+});
