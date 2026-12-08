@@ -156,6 +156,7 @@ For a whole-app pass, walk the tab bar (Home, Chats, Library, Models), then Sett
 - **File-picker filters matter.** Unsupported files appear greyed out; tile positions depend on the filter and file count. Always dump before tapping.
 - **Toasts disappear.** Use screenshots only for transient confirms; verify durable state in the UI or database-backed screen.
 - **Do not wipe `my_emulator` or create new AVDs.** The AVD carries the installed app, fixtures, and test data.
+- **The AVD is launched with `-no-audio`.** Microphone-dependent features cannot be validated here; use file-based audio for whisper tests and a physical device for live capture.
 
 ## 8. Host checks first
 
@@ -167,3 +168,39 @@ npm test
 ```
 
 After a device pass, report what changed, what was verified with evidence, and what remains blocked or unverified.
+
+## 9. Physical-device release pass
+
+The emulator is useful for workflow and regression checks, but release claims need physical hardware. Record the following before calling a release validated.
+
+**Record first**
+
+| Item | Note |
+| --- | --- |
+| Device / chipset / GPU | Model, SoC, GPU, physical RAM, free storage |
+| OS / SDK | Android version, SDK level, security patch |
+| App build | Version, APK hash, release-like build, R8 enabled |
+| Model | Catalog ID, quantization, SHA-256, context, threads/acceleration |
+| Corpus | Document count/types/pages, languages, synthetic content only |
+
+**Measure with the in-app Device benchmark**
+
+The app's Device benchmark measures workspace search/list latency and, when a generation model is installed, load time, time to first token, tokens and tokens per second on a fixed prompt. Record five runs (cold/warm) and report median and range. Also measure indexing documents per minute, retrieval latency, peak/resident memory, battery and thermal trend with the platform profiler; the app does not expose those itself.
+
+**Release checklist**
+
+- [ ] Airplane-mode fresh launch after setup: import, keyword search, document chat, citations and persistence.
+- [ ] With no generation or embedding model installed: import, keyword search and scoped search work and are labelled keyword-only.
+- [ ] Citation chip opens the exact source/revision/locator; re-importing changes the revision and shows the stale warning.
+- [ ] Original-layout PDF viewing leaves no persistent plaintext after normal use, cancellation or process death.
+- [ ] Share-sheet import, camera OCR and file-based WAV transcription on real sensors/microphone.
+- [ ] App lock: set, background, wrong PIN fails, correct PIN unlocks, disable works.
+- [ ] Encrypted backup and restore round-trip preserves documents, chats, study items and provenance.
+- [ ] Both themes, largest text, reduce motion, 48dp targets and screen-reader traversal.
+- [ ] Network capture: zero app-initiated traffic in Sealed; approved provider request matches the previewed payload.
+- [ ] Delete-all removes database, keys, originals and downloaded models; restart shows a clean welcome.
+- [ ] Two-device sync per [DEVICE_SYNC_DESIGN.md](DEVICE_SYNC_DESIGN.md) (when implemented).
+- [ ] No unresolved crash, data-loss, privacy or citation-integrity defect.
+
+Set numeric thresholds from measured baselines for each supported tier; do not publish unmeasured speed or capability claims.
+

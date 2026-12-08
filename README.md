@@ -14,9 +14,9 @@ Knoveliq is a local-first, encrypted AI knowledge workspace for Android. Import 
 
 ## Features
 
-- **Library** — PDF/TXT/Markdown import, share-sheet import, on-device image OCR (ML Kit) with review before import, collections (including private collections), duplicate detection, revision history, bookmarks and text highlights, keyword + semantic indexing, and an original-layout PDF viewer alongside extracted text.
+- **Library** — PDF/TXT/Markdown import, share-sheet import, on-device OCR (ML Kit) from a photo or picked image with review before import, collections (including private collections), duplicate detection, revision history, bookmarks and text highlights, keyword + semantic indexing, and an original-layout PDF viewer alongside extracted text.
 - **Chat** — general, document-grounded and mixed chats; streaming with stop/regenerate; citations, retrieved-source chips with revision locators, source preview and stale-source warnings; abstention when evidence is weak; temporary chats; rename, pin, archive, search, branch, save-answer-as-note, JSON export and per-chat scope.
-- **Assistant** — reusable personas, inspectable opt-in memory, generation controls (temperature, top-p, max answer length), two-model comparison, a device benchmark and an on-device knowledge map of documents and collections.
+- **Assistant** — reusable personas, inspectable opt-in memory, generation controls (temperature, top-p, max answer length), two-model comparison, a device benchmark (workspace latency plus load/time-to-first-token/tokens-per-second) and an on-device knowledge map of documents and collections.
 - **Voice** — on-device WAV speech-to-text with whisper.cpp (Whisper Tiny English); review the transcript before asking in chat or saving it as a note. Audio is not uploaded.
 - **Models** — GGUF catalog, SHA-256 verified downloads, cancel/remove, default selection, and local generation through `llama.rn`.
 - **Providers** — OpenAI-compatible cloud or home server endpoints, masked secure keys, endpoint test, edit/remove, exact-payload approval and a local outbound audit log.
@@ -102,13 +102,14 @@ Output: `android/app/build/outputs/apk/release/app-release.apk`. If your environ
 - **M2–M6:** implemented in code, pending physical-device validation — models, library, grounded chat, providers/privacy, and data/settings.
 - **Later features:** chat organization and branching, personas, memory, generation controls, model comparison, device benchmark, knowledge map, bookmarks/highlights, original PDF layout, study tools with self-graded review, PIN lock, encrypted backup/restore, privacy audit log, and revision-aware stale-citation messaging.
 - **On-device generation:** verified with SmolLM2 360M and Qwen2.5 1.5B — local answers, grounded document retrieval, revision re-import, retrieved-source citations, stale-source warnings, in-session model switching and two-model comparison. A Stop crash from an unguarded native promise was found and fixed.
-- **On-device OCR:** image text recognition via ML Kit, reviewed before import, verified online and in airplane mode. Release builds include R8 keep rules supplied by `plugins/withReleaseProguard.js`; a Library layout bug that hid new import actions was also fixed by making the page scroll.
+- **On-device OCR:** image and camera capture via ML Kit, reviewed before import, verified online and in airplane mode. Release builds include R8 keep rules supplied by `plugins/withReleaseProguard.js`; a Library layout bug that hid new import actions was also fixed by making the page scroll.
+- **Benchmarks:** the Device benchmark now reports workspace search/list latency and, with a generation model installed, load time, time to first token, tokens and tokens per second. On the emulator, SmolLM2 360M measured ~1.5 s load, ~3.7 s to first token and ~8 tok/s.
 - **On-device voice:** Whisper Tiny English transcribed a WAV fixture locally, online and in airplane mode; the transcript was saved as a study note and handed off to a chat. Release builds need the whisper keep rule (also in `plugins/withReleaseProguard.js`) and `metro.config.js` supplies the `buffer` polyfill it requires. Live microphone capture is not included yet.
 
 Known gaps / next steps:
 
 - Physical Android device validation and performance metrics (RAM, tokens/sec, indexing latency, thermal).
-- Camera-capture OCR, live microphone voice capture, encrypted device sync, and iOS release.
+- Live microphone voice capture (the emulator is launched with `-no-audio`, and Expo Audio records AAC rather than the PCM whisper needs), encrypted device sync, and iOS release. A sync design is documented in [DEVICE_SYNC_DESIGN.md](docs/DEVICE_SYNC_DESIGN.md) but not implemented.
 - Small models often omit or rewrite the exact `[Sx]` label; answers therefore show a clearly labelled retrieved-source footer so citations and stale-source warnings remain resolvable. Generation quality itself still needs a physical-device evaluation corpus.
 
 See [PRORJECT_OVERVIEW.md](PRORJECT_OVERVIEW.md) for the current status summary.
@@ -125,7 +126,8 @@ See [PRORJECT_OVERVIEW.md](PRORJECT_OVERVIEW.md) for the current status summary.
 ## Documentation
 
 - [Developer docs](docs/Knoveliq_Developer_Docs/README.md) — product scope, architecture, design, roadmap and engineering rules. This is the authoritative source.
-- [Android emulator testing](docs/TESTING_ANDROID.md) — build, install, and evidence-based UI testing procedure for agents and humans.
+- [Android emulator testing](docs/TESTING_ANDROID.md) — build, install, evidence-based UI testing, and the physical-device release pass.
+- [Encrypted device sync design](docs/DEVICE_SYNC_DESIGN.md) — pairing, encryption, consent and conflict plan (design only).
 - [Project overview](PRORJECT_OVERVIEW.md) — concise status and coverage summary.
 - [UI/UX design reference](docs/knoveliq_ui_ux_design_system/) — read-only visual reference; PNGs lead visual decisions.
 
