@@ -1,11 +1,15 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { FlatList, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { FlatList, Pressable, ScrollView, Share, StyleSheet, Text, TextInput, View } from 'react-native';
 import { File, Paths } from 'expo-file-system';
 import { shareAsync } from 'expo-sharing';
-import { Button, Card, Chip, Copy, Dialog, Field, Heading, MenuRow, Notice, Page } from '@/components/atelier';
+import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
+import { Button, Copy, Dialog, Field, Gem, MenuRow, Notice, Page } from '@/components/atelier';
+import { Icon, type IconName } from '@/components/shell';
 import { useChatSession, type UiMessage } from '@/features/chats/useChatSession';
 import { useCitationHealth } from '@/features/chats/useCitationHealth';
+import { useWorkspace } from '@/features/workspace/state';
+import { catalogEntry } from '@/models/catalog';
 import { workspace, type CollectionRow, type DocumentStatus } from '@/database/workspace';
 import type { Evidence } from '@/rag/citations';
 import type { CitationHealth } from '@/rag/staleness';
@@ -13,12 +17,14 @@ import { useTheme } from '@/theme';
 
 export default function ChatScreen() {
   const router = useRouter();
-  const { colors, fontScale } = useTheme();
+  const { colors, dark, fontScale } = useTheme();
   const session = useChatSession();
+  const { state } = useWorkspace();
   const citationHealth = useCitationHealth(session.messages);
   const draftParam = useLocalSearchParams<{ draft?: string }>().draft;
   const [draft, setDraft] = useState(typeof draftParam === 'string' ? draftParam : '');
   const [editing, setEditing] = useState<UiMessage | null>(null);
+  const [optionsOpen, setOptionsOpen] = useState(false);
   const [renameOpen, setRenameOpen] = useState(false);
   const [titleDraft, setTitleDraft] = useState('');
   const [preview, setPreview] = useState<Evidence | null>(null);
@@ -77,62 +83,127 @@ export default function ChatScreen() {
   }, [draft, editing, session]);
 
   if (session.chat === undefined) return <Page><Notice message="Opening chat…" /></Page>;
-  if (session.chat === null) return <Page><Heading title="Chat not found" /><Button label="Back to Chats" onPress={() => router.replace('/chats')} /></Page>;
+  if (session.chat === null) return <Page><Notice message="This chat is no longer available." /><Button label="Back to Chats" onPress={() => router.replace('/chats')} /></Page>;
 
   const modeLabel = session.mode === 'documents' ? 'Documents only' : session.mode === 'mixed' ? 'Mixed grounding' : 'General chat';
+  const activeModelName = session.generationOptions.find((option) => option.id === session.activeGeneration)?.name ?? 'No model';
+  const answeringLabel = session.destination === 'provider' && session.providerLabel ? session.providerLabel : activeModelName;
+  const reduceMotion = state.status === 'ready' && state.reduceMotion;
+  const sourceLabel = `${session.scopeCount} ${session.scopeCount === 1 ? 'source' : 'sources'}`;
 
-  return <Page scroll={false}>
-    <View style={styles.header}>
-      <Button quiet label="← Back" onPress={() => router.canGoBack() ? router.back() : router.replace('/chats')} />
-      <View style={styles.headerMain}>
-        <Copy variant="heading" numberOfLines={1}>{session.chat.title}</Copy>
-        <View style={styles.row}>
-          {session.providerLabel && !session.sealed
-            ? <Chip muted={session.destination !== 'provider'}
-                label={session.destination === 'provider' ? `Open · ${session.providerLabel}` : 'Send via provider?'}
-                onPress={() => session.setDestination(session.destination === 'provider' ? 'local' : 'provider')}
-                accessibilityLabel="Switch between on-device and provider generation" />
-            : <Chip label={session.sealed ? 'Sealed · Offline' : 'On device'} muted />}
-          <Chip label={modeLabel} muted />
-          {session.generationOptions.length > 0 && <Chip
-            label={session.generationOptions.find((option) => option.id === session.activeGeneration)?.name ?? 'No model'}
-            onPress={() => setModelOpen(true)} accessibilityLabel="Choose local model" />}
-          {session.mode !== 'general' && <Chip label={session.scopeCount > 0 ? `Sources: ${session.scopeCount}` : 'No sources'} onPress={() => setScopeOpen(true)} />}
-          <Chip label={session.persona ? `Persona · ${session.persona.name}` : 'Persona'} onPress={() => setPersonaOpen(true)} accessibilityLabel="Choose a persona" />
-          {session.memoryCount > 0 && <Chip label={`Memory: ${session.memoryCount}`} onPress={() => router.push('/memory')} accessibilityLabel="Manage saved memory" />}
+  return <Page scroll={false} contentStyle={styles.root}>
+    <View style={[styles.header, { borderBottomColor: colors.outline }]}>
+      <View style={styles.headerRow}>
+        <Pressable accessibilityRole="button" accessibilityLabel="Back" hitSlop={8} onPress={() => (router.canGoBack() ? router.back() : router.replace('/chats'))} style={styles.headerIcon}>
+          <Icon name="arrow-left" size={22} color={colors.textVariant} />
+        </Pressable>
+        <View style={styles.headerMain}>
+          <Text accessibilityRole="header" numberOfLines={1} style={[styles.title, { color: dark ? colors.text : colors.brandDepth }]}>{session.chat.title}</Text>
+          <View style={styles.statusRow}>
+            <Icon name={session.sealed ? 'shield-check-outline' : 'cloud-outline'} size={13} color={session.sealed ? colors.sealed : colors.open} />
+            <Text style={[styles.statusSmall, { color: session.sealed ? colors.sealed : colors.open }]}>{session.sealed ? 'Sealed' : 'Open'}</Text>
+            <Text style={[styles.statusSmall, { color: colors.textVariant }]}>·</Text>
+            <Pressable accessibilityRole="button" accessibilityLabel="Choose model" onPress={() => setModelOpen(true)} style={styles.modelButton}>
+              <Text numberOfLines={1} style={[styles.statusSmall, { color: colors.textVariant }]}>{answeringLabel}</Text>
+              <Icon name="chevron-down" size={14} color={colors.textVariant} />
+            </Pressable>
+          </View>
+        </View>
+        <Pressable accessibilityRole="button" accessibilityLabel="Chat options" onPress={() => setOptionsOpen(true)} style={styles.headerIcon}>
+          <Icon name="dots-vertical" size={20} color={colors.textVariant} />
+        </Pressable>
+      </View>
+      <View style={styles.contextRow}>
+        <Pressable accessibilityRole="button" onPress={() => (session.mode === 'general' ? undefined : setScopeOpen(true))}
+          style={[styles.contextChip, { borderColor: colors.outline, backgroundColor: colors.container }]}>
+          <Icon name="folder-open-outline" size={14} color={colors.accent} />
+          <Text style={[styles.contextLabel, { color: colors.text }]}>{session.mode === 'general' ? 'No sources' : session.scopeCount > 0 ? sourceLabel : 'Choose sources'}</Text>
+        </Pressable>
+        <View style={[styles.contextChip, { borderColor: colors.outline, backgroundColor: colors.primaryContainer }]}>
+          <Icon name="book-open-page-variant-outline" size={14} color={colors.sealed} />
+          <Text style={[styles.contextLabel, { color: colors.sealed }]}>{modeLabel}</Text>
         </View>
       </View>
-      {!session.temporary && <View style={styles.headerActions}>
-        <Button quiet label="Rename" onPress={() => { setTitleDraft(session.chat!.title); setRenameOpen(true); }} />
-        <Button quiet label="Export" onPress={() => void exportChat()} />
-        <Button quiet danger label="Delete" onPress={() => void session.deleteChat()} />
-      </View>}
     </View>
 
     {session.temporary && <Notice message="Temporary chat: messages stay off this device's history. A provider may still retain any request you approve." />}
     {noteSaved && <Notice message="Answer saved to Study → Notes." />}
     {exportError && <Notice error message="Could not export this chat." />}
 
-    <FlatList ref={listRef} data={session.messages} keyExtractor={(message) => message.key}
-      contentContainerStyle={styles.list} keyboardShouldPersistTaps="handled" onContentSizeChange={scrollToBottom}
-      ListEmptyComponent={<Card><Copy variant="title">{session.mode === 'general' ? 'Ask anything.' : 'Ask your documents.'}</Copy>
-        <Copy muted>{session.mode === 'general' ? 'In Sealed mode every answer is generated on this device.' : 'Choose the sources this chat may use, then ask.'}</Copy></Card>}
-      renderItem={({ item }) => <MessageRow message={item} health={citationHealth(item)} onMenu={setMenuFor} onPreview={setPreview} />}
+    <FlatList ref={listRef} style={styles.listFlex} data={session.messages} keyExtractor={(message) => message.key}
+      contentContainerStyle={styles.thread} keyboardShouldPersistTaps="handled" onContentSizeChange={scrollToBottom}
+      ListEmptyComponent={<View style={styles.empty}>
+        <Gem size={36} />
+        <Text style={[styles.emptyTitle, { color: colors.text }]}>{session.mode === 'general' ? 'Ask anything.' : 'Ask your documents.'}</Text>
+        <Text style={[styles.emptyBody, { color: colors.textVariant }]}>{session.mode === 'general' ? 'In Sealed mode every answer is generated on this device.' : 'Choose the sources this chat may use, then ask.'}</Text>
+      </View>}
+      ListFooterComponent={session.streaming ? <View style={styles.streamingRow}>
+        <Gem size={20} pulse={!reduceMotion} />
+        <Text style={[styles.body, { color: colors.textVariant, flex: 1 }]}>Reading your sources…</Text>
+        <Pressable accessibilityRole="button" onPress={session.stop} style={[styles.stopButton, { borderColor: colors.outline, backgroundColor: colors.containerLow }]}>
+          <Icon name="stop-circle-outline" size={16} color={colors.text} />
+          <Text style={[styles.stopLabel, { color: colors.text }]}>Stop</Text>
+        </Pressable>
+      </View> : undefined}
+      renderItem={({ item }) => <MessageRow message={item} health={citationHealth(item)} answeringLabel={answeringLabel}
+        onMenu={setMenuFor} onPreview={setPreview}
+        onRegenerate={() => void session.regenerate()}
+        onSave={() => void session.saveAnswerAsNote(item).then((saved) => setNoteSaved(saved))}
+        onShare={() => void Share.share({ message: item.content })} />}
     />
 
     {session.consent && <ConsentCard consent={session.consent} expanded={payloadOpen} onToggle={() => setPayloadOpen((value) => !value)}
       onApprove={() => void session.approveSend()} onKeepOffline={session.keepOffline} />}
 
-    <View style={styles.composer}>
+    <View style={[styles.composerWrap, { borderTopColor: colors.outline, backgroundColor: colors.background }]}>
       {editing && <Notice message="Editing your message. Sending replaces it and everything after it." />}
-      <TextInput value={draft} onChangeText={setDraft} multiline placeholder={editing ? 'Edit your message' : 'Type a message'}
-        accessibilityLabel="Message" placeholderTextColor={colors.muted}
-        style={[styles.input, { color: colors.text, borderColor: colors.border, backgroundColor: colors.card, fontSize: Math.round(15 * fontScale), lineHeight: Math.round(22 * fontScale) }]} />
-      {session.streaming
-        ? <Button label="Stop" onPress={session.stop} />
-        : <Button label={editing ? 'Update' : 'Send'} disabled={!draft.trim()} onPress={submit} />}
+      <View style={[styles.composer, { borderColor: colors.outline, backgroundColor: colors.containerLow }]}>
+        <TextInput value={draft} onChangeText={setDraft} placeholder={editing ? 'Edit your message' : 'Ask a follow-up…'}
+          accessibilityLabel="Message" placeholderTextColor={colors.textMuted} multiline
+          style={[styles.input, { color: colors.text, fontSize: Math.round(14 * fontScale) }]} />
+        <Pressable accessibilityRole="button" accessibilityLabel="Attach document" onPress={() => router.navigate('/library')} style={styles.composerAction}>
+          <Icon name="paperclip" size={20} color={colors.textVariant} />
+        </Pressable>
+        <Pressable accessibilityRole="button" accessibilityLabel="Voice input" onPress={() => router.push('/voice')} style={styles.composerAction}>
+          <Icon name="microphone-outline" size={20} color={colors.textVariant} />
+        </Pressable>
+        <Pressable accessibilityRole="button" accessibilityLabel={session.streaming ? 'Stop generating' : editing ? 'Update message' : 'Send message'}
+          disabled={!session.streaming && !draft.trim()} onPress={session.streaming ? session.stop : submit}
+          style={[styles.send, { opacity: !session.streaming && !draft.trim() ? 0.5 : 1 }]}>
+          <Svg width="100%" height="100%" style={StyleSheet.absoluteFill}>
+            <Defs>
+              <LinearGradient id="sendGold" x1="0%" y1="0%" x2="100%" y2="100%">
+                <Stop offset="0" stopColor="#E8C987" />
+                <Stop offset="1" stopColor="#C79A3B" />
+              </LinearGradient>
+            </Defs>
+            <Rect width="100%" height="100%" rx={16} fill="url(#sendGold)" />
+          </Svg>
+          <Icon name={session.streaming ? 'stop' : 'arrow-up'} size={20} color="#1A1206" />
+        </Pressable>
+      </View>
+      {editing && <Pressable accessibilityRole="button" onPress={() => { setEditing(null); setDraft(''); }} hitSlop={8}>
+        <Text style={[styles.cancelEdit, { color: colors.accent }]}>Cancel edit</Text>
+      </Pressable>}
     </View>
-    {editing && <Button quiet label="Cancel edit" onPress={() => { setEditing(null); setDraft(''); }} />}
+
+    <Dialog visible={optionsOpen} title="Chat options" onClose={() => setOptionsOpen(false)}>
+      {!session.temporary && <MenuRow label="Rename chat" onPress={() => {
+        setOptionsOpen(false);
+        setTitleDraft(session.chat?.title ?? '');
+        setRenameOpen(true);
+      }} />}
+      {session.mode !== 'general' && <MenuRow label="Choose sources" description="Control which documents and collections this chat may use."
+        onPress={() => { setOptionsOpen(false); setScopeOpen(true); }} />}
+      {session.providerLabel && <MenuRow
+        label={session.destination === 'provider' ? 'Answer on this device' : 'Send to provider'}
+        description={session.destination === 'provider' ? 'Switch back to local generation.' : `Use ${session.providerLabel} for the next approved request.`}
+        onPress={() => { session.setDestination(session.destination === 'provider' ? 'local' : 'provider'); setOptionsOpen(false); }} />}
+      <MenuRow label={session.persona ? `Persona · ${session.persona.name}` : 'Choose persona'} onPress={() => { setOptionsOpen(false); setPersonaOpen(true); }} />
+      {session.memoryCount > 0 && <MenuRow label={`Saved memory · ${session.memoryCount}`} onPress={() => { setOptionsOpen(false); router.push('/memory'); }} />}
+      <MenuRow label="Export chat" onPress={() => { setOptionsOpen(false); void exportChat(); }} />
+      {!session.temporary && <MenuRow label="Delete chat" danger onPress={() => { setOptionsOpen(false); void session.deleteChat(); }} />}
+    </Dialog>
 
     <Dialog visible={menuFor !== null} title="Message" onClose={() => setMenuFor(null)}>
       {menuFor?.role === 'user'
@@ -169,7 +240,7 @@ export default function ChatScreen() {
 
     <Dialog visible={preview !== null} title={preview?.documentName ?? 'Source'} onClose={() => setPreview(null)}>
       {preview && <>
-        <Chip label={`${preview.id} · Revision ${preview.revision ?? 1} · Locator ${preview.locator}`} muted />
+        <Text style={[styles.sourceMeta, { color: colors.textVariant }]}>{preview.id} · Revision {preview.revision ?? 1} · Passage {preview.locator}</Text>
         <Copy selectable>{preview.excerpt}</Copy>
         <Button label="Open document" onPress={() => {
           const target = preview;
@@ -207,36 +278,75 @@ export default function ChatScreen() {
   </Page>;
 }
 
-function MessageRow({ message, health, onMenu, onPreview }: {
+function MessageRow({ message, health, answeringLabel, onMenu, onPreview, onRegenerate, onSave, onShare }: {
   message: UiMessage;
   health: CitationHealth;
+  answeringLabel: string;
   onMenu: (message: UiMessage) => void;
   onPreview: (entry: Evidence) => void;
+  onRegenerate: () => void;
+  onSave: () => void;
+  onShare: () => void;
 }) {
   const { colors } = useTheme();
   const isUser = message.role === 'user';
   const cited = message.evidence;
   const sources = cited.length > 0 ? cited : message.retrieved;
-  return <View style={isUser ? styles.userRow : undefined}>
-    <Pressable accessibilityRole="button" onLongPress={() => onMenu(message)} delayLongPress={400}>
-      <Card style={isUser ? styles.userBubble : undefined}>
-        <Copy selectable>{message.content || '…'}</Copy>
-        {message.state === 'stopped' && <Copy variant="mono" muted>Stopped</Copy>}
-        {message.state === 'failed' && <Copy variant="mono" style={{ color: colors.error }}>Failed</Copy>}
-        {message.unverified && <Copy variant="mono" muted>Some cited labels were not in the sources and were removed.</Copy>}
-        {message.restricted && <Copy variant="mono" muted>Contains private source content — never sent anywhere.</Copy>}
-        {health.stale && <Copy variant="monoSm" style={{ color: colors.warning }}>Source updated: {health.staleNames.join(', ')} changed since this answer. Open a citation to re-check.</Copy>}
-        {health.conflicting && <Copy variant="monoSm" style={{ color: colors.warning }}>This answer drew on more than one revision of {health.conflictNames.join(', ')}.</Copy>}
-        {!isUser && cited.length === 0 && message.retrieved.length > 0 && <Copy variant="monoSm" muted>Retrieved sources — the model may not have cited each one.</Copy>}
-        {!isUser && sources.length > 0 && <View style={styles.row}>
-          {sources.map((entry) => <Chip key={entry.id} label={`${entry.id} · ${entry.documentName}`}
-            onPress={() => onPreview(entry)}
-            accessibilityLabel={`Preview source ${entry.documentName}`} />)}
-        </View>}
-        {message.model && <Copy variant="mono" muted>{message.destination === 'local' ? `Local · ${message.model}` : `Sent to ${message.destination}`}</Copy>}
-      </Card>
-    </Pressable>
-  </View>;
+  const modelName = message.model ? catalogEntry(message.model)?.name ?? message.model : answeringLabel;
+
+  if (isUser) {
+    return <View style={styles.userRow}>
+      <Pressable accessibilityRole="button" onLongPress={() => onMenu(message)} delayLongPress={400}
+        style={[styles.userBubble, { borderColor: colors.outline, backgroundColor: colors.container }]}>
+        <Text selectable style={[styles.userText, { color: colors.text }]}>{message.content || '…'}</Text>
+      </Pressable>
+    </View>;
+  }
+
+  return <Pressable accessibilityRole="button" onLongPress={() => onMenu(message)} delayLongPress={400} style={styles.aiBlock}>
+    <View style={styles.aiHeader}>
+      <Gem size={22} />
+      <Text style={[styles.aiName, { color: colors.textVariant }]}>Knoveliq</Text>
+    </View>
+    <Text selectable style={[styles.aiBody, { color: colors.text }]}>{message.content || '…'}</Text>
+
+    {message.state === 'stopped' && <Text style={[styles.metaNote, { color: colors.textVariant }]}>Stopped</Text>}
+    {message.state === 'failed' && <Text style={[styles.metaNote, { color: colors.error }]}>This answer could not be generated.</Text>}
+    {message.unverified && <Text style={[styles.metaNote, { color: colors.textVariant }]}>Some cited labels were not in the sources and were removed.</Text>}
+    {message.restricted && <Text style={[styles.metaNote, { color: colors.textVariant }]}>Contains private source content — never sent anywhere.</Text>}
+    {health.stale && <Text style={[styles.metaNote, { color: colors.warning }]}>Source updated: {health.staleNames.join(', ')} changed since this answer.</Text>}
+    {health.conflicting && <Text style={[styles.metaNote, { color: colors.warning }]}>This answer drew on more than one revision of {health.conflictNames.join(', ')}.</Text>}
+    {cited.length === 0 && message.retrieved.length > 0 && <Text style={[styles.metaNote, { color: colors.textVariant }]}>Retrieved sources — the model may not have cited each one.</Text>}
+
+    {sources.length > 0 && <View style={[styles.sources, { borderTopColor: colors.outline }]}>
+      <Text style={[styles.sourcesLabel, { color: colors.textVariant }]}>Sources</Text>
+      <View style={styles.sourceWrap}>
+        {sources.map((entry) => <Pressable key={entry.id} accessibilityRole="button" accessibilityLabel={`Preview source ${entry.documentName}`}
+          onPress={() => onPreview(entry)}
+          style={[styles.sourceChip, { borderColor: colors.outline, backgroundColor: colors.containerLow }]}>
+          <Icon name="file-document-outline" size={14} color={colors.accent} />
+          <Text style={[styles.sourceText, { color: colors.text }]} numberOfLines={1}>{entry.documentName}{entry.locator ? `, p. ${entry.locator}` : ''}</Text>
+        </Pressable>)}
+      </View>
+    </View>}
+
+    <View style={styles.aiFooter}>
+      <Text numberOfLines={1} style={[styles.mono, { color: colors.textVariant, flex: 1 }]}>
+        {message.destination === 'provider' ? 'Sent to provider' : `Answered by ${modelName}`}
+      </Text>
+      <View style={styles.aiActions}>
+        <Pressable accessibilityRole="button" accessibilityLabel="Share answer" onPress={onShare} hitSlop={6} style={styles.aiAction}>
+          <Icon name="content-copy" size={18} color={colors.textVariant} />
+        </Pressable>
+        <Pressable accessibilityRole="button" accessibilityLabel="Regenerate answer" onPress={onRegenerate} hitSlop={6} style={styles.aiAction}>
+          <Icon name="refresh" size={18} color={colors.textVariant} />
+        </Pressable>
+        <Pressable accessibilityRole="button" accessibilityLabel="Save answer as note" onPress={onSave} hitSlop={6} style={styles.aiAction}>
+          <Icon name="bookmark-plus-outline" size={18} color={colors.textVariant} />
+        </Pressable>
+      </View>
+    </View>
+  </Pressable>;
 }
 
 function ConsentCard({ consent, expanded, onToggle, onApprove, onKeepOffline }: {
@@ -246,7 +356,7 @@ function ConsentCard({ consent, expanded, onToggle, onApprove, onKeepOffline }: 
   onApprove: () => void;
   onKeepOffline: () => void;
 }) {
-  return <Card>
+  return <View style={styles.consent}>
     <Copy variant="heading">Send this request?</Copy>
     <Copy muted>Provider: {consent.providerLabel} · Model: {consent.providerModel}</Copy>
     <Copy variant="mono" selectable>{consent.endpoint}</Copy>
@@ -255,7 +365,7 @@ function ConsentCard({ consent, expanded, onToggle, onApprove, onKeepOffline }: 
     {expanded && <Copy variant="mono" selectable>{consent.body}</Copy>}
     <Button label="Send this request" onPress={onApprove} />
     <Button quiet label="Keep offline" onPress={onKeepOffline} />
-  </Card>;
+  </View>;
 }
 
 function ScopeSheet({ open, chatId, onClose, onSave }: {
@@ -292,7 +402,8 @@ function ScopeSheet({ open, chatId, onClose, onSave }: {
       setMemberships(map);
       const colIds = cols.filter((col) => (map.get(col.id) ?? []).some((id) => scope.includes(id))).map((col) => col.id);
       setSelectedCols(colIds);
-      setSelectedDocs(scope.filter((id) => !colIds.some((colId) => (map.get(colId) ?? []).includes(id))));    })();
+      setSelectedDocs(scope.filter((id) => !colIds.some((colId) => (map.get(colId) ?? []).includes(id))));
+    })();
     return () => { active = false; };
   }, [open, chatId]);
 
@@ -325,14 +436,51 @@ function ScopeSheet({ open, chatId, onClose, onSave }: {
 }
 
 const styles = StyleSheet.create({
-  header: { gap: 12 },
-  headerMain: { gap: 6 },
-  headerActions: { gap: 8 },
-  row: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  list: { gap: 12, paddingVertical: 8 },
+  root: { flex: 1, padding: 0, gap: 0 },
+  header: { paddingHorizontal: 8, paddingTop: 8, paddingBottom: 12, gap: 8, borderBottomWidth: StyleSheet.hairlineWidth },
+  headerRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  headerIcon: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
+  headerMain: { flex: 1, minWidth: 0, gap: 2 },
+  title: { fontFamily: 'Fraunces_500Medium', fontSize: 18, lineHeight: 24 },
+  statusRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  statusSmall: { fontFamily: 'Manrope_500Medium', fontSize: 11, lineHeight: 14, letterSpacing: 0.2 },
+  modelButton: { flexDirection: 'row', alignItems: 'center', gap: 2, flexShrink: 1 },
+  contextRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, paddingHorizontal: 12 },
+  contextChip: { flexDirection: 'row', alignItems: 'center', gap: 4, borderRadius: 12, borderWidth: 1, paddingHorizontal: 12, paddingVertical: 4 },
+  contextLabel: { fontFamily: 'Manrope_500Medium', fontSize: 11, lineHeight: 14, letterSpacing: 0.2 },
+  listFlex: { flex: 1 },
+  thread: { paddingHorizontal: 20, paddingVertical: 24, gap: 24 },
+  empty: { alignItems: 'center', gap: 12, paddingVertical: 40 },
+  emptyTitle: { fontFamily: 'Fraunces_500Medium', fontSize: 22, lineHeight: 28 },
+  emptyBody: { fontFamily: 'Manrope_400Regular', fontSize: 16, lineHeight: 25, textAlign: 'center' },
   userRow: { alignItems: 'flex-end' },
-  userBubble: { maxWidth: '85%', alignSelf: 'flex-end' },
-  composer: { gap: 10 },
-  input: { minHeight: 48, maxHeight: 120, borderWidth: 1, borderRadius: 18, paddingHorizontal: 16, paddingTop: 12, fontFamily: 'Manrope_400Regular', fontSize: 15 },
+  userBubble: { maxWidth: '82%', borderWidth: 1, borderRadius: 20, paddingHorizontal: 16, paddingVertical: 12 },
+  userText: { fontFamily: 'Manrope_400Regular', fontSize: 14, lineHeight: 20 },
+  aiBlock: { gap: 12 },
+  aiHeader: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  aiName: { fontFamily: 'Manrope_500Medium', fontSize: 13, lineHeight: 18, letterSpacing: 0.1 },
+  aiBody: { fontFamily: 'Manrope_400Regular', fontSize: 16, lineHeight: 25 },
+  body: { fontFamily: 'Manrope_400Regular', fontSize: 14, lineHeight: 20 },
+  metaNote: { fontFamily: 'Manrope_500Medium', fontSize: 12, lineHeight: 16 },
+  mono: { fontFamily: 'JetBrainsMono_500Medium', fontSize: 12, lineHeight: 16 },
+  sourceMeta: { fontFamily: 'JetBrainsMono_500Medium', fontSize: 12, lineHeight: 16 },
+  sources: { borderTopWidth: StyleSheet.hairlineWidth, paddingTop: 8, gap: 8 },
+  sourcesLabel: { fontFamily: 'Manrope_500Medium', fontSize: 11, lineHeight: 14, letterSpacing: 0.2 },
+  sourceWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  sourceChip: { flexDirection: 'row', alignItems: 'center', gap: 4, borderWidth: 1, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 4, maxWidth: '100%' },
+  sourceText: { fontFamily: 'JetBrainsMono_500Medium', fontSize: 12, lineHeight: 16, flexShrink: 1 },
+  aiFooter: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  aiActions: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  aiAction: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
+  streamingRow: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 8 },
+  stopButton: { flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 36, paddingHorizontal: 12, borderRadius: 9999, borderWidth: 1 },
+  stopLabel: { fontFamily: 'Manrope_500Medium', fontSize: 13, lineHeight: 18, letterSpacing: 0.1 },
+  consent: { marginHorizontal: 20, marginBottom: 8, gap: 8 },
+  composerWrap: { borderTopWidth: StyleSheet.hairlineWidth, paddingHorizontal: 20, paddingVertical: 12, gap: 8 },
+  composer: { flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 56, borderWidth: 1, borderRadius: 18, paddingLeft: 16, paddingRight: 6 },
+  input: { flex: 1, minWidth: 0, maxHeight: 120, fontFamily: 'Manrope_400Regular', paddingVertical: 14 },
+  composerAction: { width: 40, height: 48, alignItems: 'center', justifyContent: 'center' },
+  send: { width: 44, height: 44, borderRadius: 16, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
+  cancelEdit: { fontFamily: 'Manrope_600SemiBold', fontSize: 13, lineHeight: 18, paddingVertical: 4 },
   scopeList: { maxHeight: 320 },
 });
