@@ -247,7 +247,14 @@ export const memorySchema = `
   COMMIT;
 `;
 
-export const migrations: readonly string[] = [workspaceSchema, collectionsSchema, documentFormatSchema, chatOrganizationSchema, bookmarksSchema, studySchema, revisionsSchema, documentSearchSyncSchema, auditSchema, personasSchema, memorySchema];
+export const retrievedSourcesSchema = `
+  BEGIN IMMEDIATE;
+  ALTER TABLE messages ADD COLUMN retrieved TEXT NOT NULL DEFAULT '[]';
+  PRAGMA user_version = 12;
+  COMMIT;
+`;
+
+export const migrations: readonly string[] = [workspaceSchema, collectionsSchema, documentFormatSchema, chatOrganizationSchema, bookmarksSchema, studySchema, revisionsSchema, documentSearchSyncSchema, auditSchema, personasSchema, memorySchema, retrievedSourcesSchema];
 
 export const memoryListQuery = `
   SELECT id, body, created_at AS createdAt FROM memories ORDER BY created_at DESC`;
@@ -312,7 +319,7 @@ export const chatListQuery = `
   FROM chats c ORDER BY c.pinned DESC, c.updated_at DESC LIMIT 100`;
 
 export const messageListQuery = `
-  SELECT id, role, content, state, model, destination, restricted, evidence, created_at AS createdAt
+  SELECT id, role, content, state, model, destination, restricted, evidence, retrieved, created_at AS createdAt
   FROM messages WHERE chat_id = ? ORDER BY id`;
 
 export const documentScopeQuery = `

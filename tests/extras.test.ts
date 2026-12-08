@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
-import { memoryListQuery, migrations, outboundLogQuery, personaListQuery } from '../src/database/schema.ts';
+import { memoryListQuery, messageListQuery, migrations, outboundLogQuery, personaListQuery } from '../src/database/schema.ts';
 
 function open(): DatabaseSync {
   const db = new DatabaseSync(':memory:');
@@ -18,6 +18,20 @@ test('latest migrations add the audit log, personas and per-chat persona link', 
   assert.ok(tables.includes('memories'));
   const columns = (db.prepare('PRAGMA table_info(chats)').all() as { name: string }[]).map((row) => row.name);
   assert.ok(columns.includes('persona_id'));
+  const messageColumns = (db.prepare('PRAGMA table_info(messages)').all() as { name: string }[]).map((row) => row.name);
+  assert.ok(messageColumns.includes('retrieved'));
+  db.close();
+});
+
+test('messages persist retrieved evidence separately from cited evidence', () => {
+  const db = open();
+  db.prepare('INSERT INTO chats (title, mode, created_at, updated_at) VALUES (?, ?, ?, ?)').run('Chat', 'documents', 1, 1);
+  const retrieved = JSON.stringify([{ id: 'S1', documentId: 7, documentName: 'notes.txt', locator: 0, excerpt: 'Quasar', revision: 2 }]);
+  db.prepare('INSERT INTO messages (chat_id, role, content, state, restricted, evidence, retrieved, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
+    .run(1, 'assistant', 'Answer', 'complete', 0, '[]', retrieved, 1);
+  const rows = db.prepare(messageListQuery).all(1) as { evidence: string; retrieved: string }[];
+  assert.equal(rows[0]?.evidence, '[]');
+  assert.equal(rows[0]?.retrieved, retrieved);
   db.close();
 });
 

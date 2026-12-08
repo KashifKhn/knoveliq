@@ -70,36 +70,42 @@ export type MessageRow = {
   destination: string | null;
   restricted: boolean;
   evidence: Evidence[];
+  retrieved: Evidence[];
   createdAt: number;
 };
-export type StoredModel = { id: string; purpose: 'generation' | 'embedding'; path: string; sha256: string; size: number; installedAt: number };
+export type StoredModel = { id: string; purpose: 'generation' | 'embedding' | 'speech'; path: string; sha256: string; size: number; installedAt: number };
 export type ProviderConfig = { kind: 'cloud' | 'home'; label: string; baseUrl: string; model: string; apiKeyRef: string };
 export type ImportData = { name: string; text: string; bytes: Uint8Array; hash: string; mime: string; localOnly?: boolean };
 
-type RawMessage = Omit<MessageRow, 'evidence' | 'restricted' | 'role' | 'state'> & {
+type RawMessage = Omit<MessageRow, 'evidence' | 'retrieved' | 'restricted' | 'role' | 'state'> & {
   role: string;
   state: string;
   restricted: number;
   evidence: string;
+  retrieved: string;
 };
 
 const now = () => Date.now();
 
-function toMessage(row: RawMessage): MessageRow {
-  let evidence: Evidence[] = [];
+function parseEvidence(value: string): Evidence[] {
   try {
-    const parsed: unknown = JSON.parse(row.evidence);
-    if (Array.isArray(parsed)) evidence = parsed.filter((entry): entry is Evidence =>
+    const parsed: unknown = JSON.parse(value);
+    if (Array.isArray(parsed)) return parsed.filter((entry): entry is Evidence =>
       typeof entry === 'object' && entry !== null && 'id' in entry && 'documentId' in entry && 'excerpt' in entry);
   } catch {
-    evidence = [];
+    return [];
   }
+  return [];
+}
+
+function toMessage(row: RawMessage): MessageRow {
   return {
     ...row,
     role: row.role === 'assistant' ? 'assistant' : 'user',
     state: row.state === 'complete' || row.state === 'stopped' ? row.state : 'failed',
     restricted: row.restricted === 1,
-    evidence,
+    evidence: parseEvidence(row.evidence),
+    retrieved: parseEvidence(row.retrieved),
   };
 }
 
@@ -422,9 +428,9 @@ export const quizItems = {
 export const messages = {
   async add(chatId: number, input: Omit<MessageRow, 'id'>) {
     const result = await (await database()).runAsync(
-      'INSERT INTO messages (chat_id, role, content, state, model, destination, restricted, evidence, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      'INSERT INTO messages (chat_id, role, content, state, model, destination, restricted, evidence, retrieved, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
       chatId, input.role, input.content, input.state, input.model, input.destination, input.restricted ? 1 : 0,
-      JSON.stringify(input.evidence ?? []), input.createdAt);
+      JSON.stringify(input.evidence ?? []), JSON.stringify(input.retrieved ?? []), input.createdAt);
     return Number(result.lastInsertRowId);
   },
   async updateContent(id: number, content: string, state: MessageRow['state'], extra?: { model?: string; destination?: string; restricted?: boolean; evidence?: Evidence[] }) {
@@ -438,7 +444,7 @@ export const messages = {
     await (await database()).runAsync('DELETE FROM messages WHERE chat_id = ? AND id >= ?', chatId, id);
   },
   async get(id: number) {
-    const row = await (await database()).getFirstAsync<RawMessage>('SELECT id, role, content, state, model, destination, restricted, evidence, created_at AS createdAt FROM messages WHERE id = ?', id);
+    const row = await (await database()).getFirstAsync<RawMessage>('SELECT id, role, content, state, model, destination, restricted, evidence, retrieved, created_at AS createdAt FROM messages WHERE id = ?', id);
     return row ? toMessage(row) : undefined;
   },
 };
