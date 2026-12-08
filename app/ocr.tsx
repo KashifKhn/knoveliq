@@ -4,17 +4,18 @@ import { useOcr } from '@/features/ocr/useOcr';
 
 export default function OcrScreen() {
   const router = useRouter();
-  const { state, pick, updateText, importText, reset } = useOcr();
+  const { state, pick, capture, updateText, importText, reset } = useOcr();
   const busy = state.status === 'picking' || state.status === 'recognizing' || state.status === 'importing';
 
   return <Page>
     <ScreenHeader title="Scan image" subtitle="Read text from a photo on this device with ML Kit." onBack={() => router.canGoBack() ? router.back() : router.replace('/library')} />
     <Card>
       <Copy variant="heading">On-device text recognition</Copy>
-      <Copy muted>Pick an image of a page, receipt or note. Only the recognized text is reviewed and stored; the image itself is not kept and nothing is uploaded.</Copy>
+      <Copy muted>Take a photo or pick an image of a page, receipt or note. Only the recognized text is reviewed and stored; the image itself is not kept and nothing is uploaded.</Copy>
     </Card>
 
-    <Button label={busy ? 'Working…' : 'Choose image'} disabled={busy} onPress={() => void pick()} />
+    <Button label={busy ? 'Working…' : 'Take photo'} disabled={busy} onPress={() => void capture()} />
+    <Button quiet label="Choose image" disabled={busy} onPress={() => void pick()} />
 
     {state.status === 'recognizing' && <Notice message="Recognizing text on this device…" />}
     {state.status === 'error' && <Notice error message={state.message} />}

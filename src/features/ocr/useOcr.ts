@@ -1,5 +1,6 @@
 import { useCallback, useState } from 'react';
 import { getDocumentAsync } from 'expo-document-picker';
+import * as ImagePicker from 'expo-image-picker';
 import { OcrError, recognizeImage } from './recognize';
 import { importOcrText } from './import';
 
@@ -32,6 +33,28 @@ export function useOcr() {
     }
   }, [state.status]);
 
+  const capture = useCallback(async () => {
+    if (state.status === 'picking' || state.status === 'recognizing' || state.status === 'importing') return;
+    setState({ status: 'picking' });
+    try {
+      const permission = await ImagePicker.requestCameraPermissionsAsync();
+      if (!permission.granted) {
+        setState({ status: 'error', message: 'Camera permission is required to take a photo.' });
+        return;
+      }
+      const result = await ImagePicker.launchCameraAsync({ mediaTypes: ['images'], quality: 0.9, allowsEditing: false });
+      if (result.canceled) { setState({ status: 'idle' }); return; }
+      const asset = result.assets[0];
+      if (!asset) { setState({ status: 'error', message: 'No photo was returned by the camera.' }); return; }
+      const fileName = asset.fileName || 'Camera photo';
+      setState({ status: 'recognizing', fileName });
+      const text = await recognizeImage(asset.uri);
+      setState({ status: 'ready', fileName, text });
+    } catch (error) {
+      setState({ status: 'error', message: error instanceof OcrError ? error.message : 'Could not read that photo.' });
+    }
+  }, [state.status]);
+
   const updateText = useCallback((text: string) => {
     setState((current) => current.status === 'ready' || current.status === 'importing' ? { ...current, text } : current);
   }, []);
@@ -49,5 +72,5 @@ export function useOcr() {
 
   const reset = useCallback(() => setState({ status: 'idle' }), []);
 
-  return { state, pick, updateText, importText, reset };
+  return { state, pick, capture, updateText, importText, reset };
 }

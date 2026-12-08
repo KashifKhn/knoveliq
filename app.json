@@ -44,6 +44,13 @@
         }
       ],
       "react-native-blob-util",
+      [
+        "expo-image-picker",
+        {
+          "cameraPermission": "Knoveliq uses the camera to scan pages into text.",
+          "photosPermission": "Knoveliq reads photos you choose to import as documents."
+        }
+      ],
       "./plugins/withReleaseProguard"
     ],
     "extra": {
