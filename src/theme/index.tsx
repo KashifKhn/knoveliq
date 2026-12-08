@@ -24,7 +24,12 @@ type Palette = {
   background: string;
   text: string;
   muted: string;
+  textVariant: string;
+  textMuted: string;
   card: string;
+  containerLow: string;
+  container: string;
+  containerHigh: string;
   border: string;
   gold: string;
   accent: string;
@@ -55,7 +60,12 @@ const light: Palette = {
   background: '#FAF6EF',
   text: '#1B1524',
   muted: '#70677B',
+  textVariant: '#5E5669',
+  textMuted: '#8E8699',
   card: '#FFFFFF',
+  containerLow: '#FFFFFF',
+  container: '#F3EDE2',
+  containerHigh: '#FFFDF9',
   border: '#E6DDCE',
   gold: '#C79A3B',
   accent: '#8A5C0E',
@@ -86,14 +96,19 @@ const dark: Palette = {
   background: '#0D0A12',
   text: '#F4EFE7',
   muted: '#A098AC',
+  textVariant: '#B3ACBF',
+  textMuted: '#7D758C',
   card: '#15111C',
+  containerLow: '#15111C',
+  container: '#1D1826',
+  containerHigh: '#262033',
   border: '#2E2740',
   gold: '#D8B36A',
   accent: '#D8B36A',
   tone: '#2B2315',
   error: '#E2606B',
   onGold: '#1A1206',
-  surfaceLow: '#15111C',
+  surfaceLow: '#1D1826',
   surfaceRaised: '#1D1826',
   surfaceHigh: '#262033',
   outline: '#2E2740',

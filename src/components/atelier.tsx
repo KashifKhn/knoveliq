@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type PropsWithChildren, type ReactNode } from 'react';
-import { Animated, Easing, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type TextProps } from 'react-native';
+import { Animated, Easing, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type StyleProp, type TextProps, type ViewStyle } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Defs, LinearGradient, Path, Polygon, Rect, Stop } from 'react-native-svg';
 import { modeColor, radii, spacing, useTheme, type ExecutionTone } from '@/theme';
@@ -29,12 +29,27 @@ export function Copy({ variant = 'body', muted = false, style, ...props }: TextP
   return <Text {...props} style={[scaledType(variant, fontScale), { color: muted ? colors.muted : colors.text }, style]} />;
 }
 
-export function Page({ children, scroll = true, tabs = false }: PropsWithChildren<{ scroll?: boolean; tabs?: boolean }>) {
+export function Page({ children, scroll = true, tabs = false, hero = false, contentStyle, overlay }: PropsWithChildren<{
+  scroll?: boolean;
+  tabs?: boolean;
+  hero?: boolean;
+  contentStyle?: StyleProp<ViewStyle>;
+  overlay?: ReactNode;
+}>) {
   const { colors } = useTheme();
   return <SafeAreaView edges={tabs ? ['top', 'left', 'right'] : ['top', 'left', 'right', 'bottom']} style={[styles.safe, { backgroundColor: colors.background }]}>
+    {hero && <View pointerEvents="none" style={styles.heroWash}>
+      <Svg width="100%" height="100%"><Defs>
+        <LinearGradient id="heroWash" x1="0%" y1="0%" x2="0%" y2="100%">
+          <Stop offset="0" stopColor={colors.primaryContainer} stopOpacity={0.6} />
+          <Stop offset="1" stopColor={colors.background} stopOpacity={0} />
+        </LinearGradient>
+      </Defs><Rect width="100%" height="100%" fill="url(#heroWash)" /></Svg>
+    </View>}
     {scroll
-      ? <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.page} showsVerticalScrollIndicator={false}>{children}</ScrollView>
-      : <View style={[styles.page, styles.safe]}>{children}</View>}
+      ? <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={[styles.page, contentStyle]} showsVerticalScrollIndicator={false}>{children}</ScrollView>
+      : <View style={[styles.page, styles.safe, contentStyle]}>{children}</View>}
+    {overlay}
   </SafeAreaView>;
 }
 
@@ -280,6 +295,7 @@ export function Segmented({ options, value, onChange }: { options: readonly { va
 const styles = StyleSheet.create({
   safe: { flex: 1 },
   page: { padding: spacing.page, gap: spacing.lg },
+  heroWash: { position: 'absolute', top: 0, left: 0, right: 0, height: 200 },
   group: { gap: spacing.xs },
   screenHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.md },
   screenHeaderMain: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, flex: 1 },
