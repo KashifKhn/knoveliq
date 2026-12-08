@@ -14,9 +14,10 @@ Knoveliq is a local-first, encrypted AI knowledge workspace for Android. Import 
 
 ## Features
 
-- **Library** — PDF/TXT/Markdown import, share-sheet import, collections (including private collections), duplicate detection, revision history, bookmarks and text highlights, keyword + semantic indexing, and an original-layout PDF viewer alongside extracted text.
-- **Chat** — general, document-grounded and mixed chats; streaming with stop/regenerate; citations and source preview with stale-source warnings; abstention when evidence is weak; temporary chats; rename, pin, archive, search, branch, save-answer-as-note, JSON export and per-chat scope.
+- **Library** — PDF/TXT/Markdown import, share-sheet import, on-device image OCR (ML Kit) with review before import, collections (including private collections), duplicate detection, revision history, bookmarks and text highlights, keyword + semantic indexing, and an original-layout PDF viewer alongside extracted text.
+- **Chat** — general, document-grounded and mixed chats; streaming with stop/regenerate; citations, retrieved-source chips with revision locators, source preview and stale-source warnings; abstention when evidence is weak; temporary chats; rename, pin, archive, search, branch, save-answer-as-note, JSON export and per-chat scope.
 - **Assistant** — reusable personas, inspectable opt-in memory, generation controls (temperature, top-p, max answer length), two-model comparison, a device benchmark and an on-device knowledge map of documents and collections.
+- **Voice** — on-device WAV speech-to-text with whisper.cpp (Whisper Tiny English); review the transcript before asking in chat or saving it as a note. Audio is not uploaded.
 - **Models** — GGUF catalog, SHA-256 verified downloads, cancel/remove, default selection, and local generation through `llama.rn`.
 - **Providers** — OpenAI-compatible cloud or home server endpoints, masked secure keys, endpoint test, edit/remove, exact-payload approval and a local outbound audit log.
 - **Study** — saved notes, reusable prompts, flashcards and quiz items with self-graded review results.
@@ -31,6 +32,8 @@ Knoveliq is a local-first, encrypted AI knowledge workspace for Android. Import 
 | Storage | Expo SQLite + SQLCipher + FTS5 |
 | On-device AI | `llama.rn` (`llama.cpp`) for generation and embeddings |
 | Documents | `expo-pdf-text-extract` (Android PDFBox), `react-native-pdf` for original layout |
+| OCR | Google ML Kit text recognition (on-device, image import) |
+| Speech | `whisper.rn` (whisper.cpp), file-based WAV transcription |
 | Sharing | `expo-share-intent` |
 | Crypto | `@noble/ciphers` (XChaCha20-Poly1305), `@noble/hashes` (scrypt) |
 
@@ -73,7 +76,7 @@ Prerequisites: Node `^22.13 || ^24.3 || ^26 || >=27`, npm, JDK 17, and the Andro
 ```bash
 npm ci
 npm run typecheck
-npm test          # 76 host tests
+npm test          # 80 host tests
 ```
 
 Run the Android app:
@@ -98,13 +101,15 @@ Output: `android/app/build/outputs/apk/release/app-release.apk`. If your environ
 - **M1 — foundation and first usable workflow:** implemented and verified on an Android 14 emulator (onboarding → encrypted workspace → TXT import → keyword search → open → restart persistence, including airplane mode).
 - **M2–M6:** implemented in code, pending physical-device validation — models, library, grounded chat, providers/privacy, and data/settings.
 - **Later features:** chat organization and branching, personas, memory, generation controls, model comparison, device benchmark, knowledge map, bookmarks/highlights, original PDF layout, study tools with self-graded review, PIN lock, encrypted backup/restore, privacy audit log, and revision-aware stale-citation messaging.
-- **On-device generation:** verified with SmolLM2 360M and Qwen2.5 1.5B — local answers, grounded document retrieval, revision-2 re-import, in-session model switching and two-model comparison. A Stop crash from an unguarded native promise was found and fixed.
+- **On-device generation:** verified with SmolLM2 360M and Qwen2.5 1.5B — local answers, grounded document retrieval, revision re-import, retrieved-source citations, stale-source warnings, in-session model switching and two-model comparison. A Stop crash from an unguarded native promise was found and fixed.
+- **On-device OCR:** image text recognition via ML Kit, reviewed before import, verified online and in airplane mode. Release builds include R8 keep rules supplied by `plugins/withReleaseProguard.js`; a Library layout bug that hid new import actions was also fixed by making the page scroll.
+- **On-device voice:** Whisper Tiny English transcribed a WAV fixture locally, online and in airplane mode; the transcript was saved as a study note and handed off to a chat. Release builds need the whisper keep rule (also in `plugins/withReleaseProguard.js`) and `metro.config.js` supplies the `buffer` polyfill it requires. Live microphone capture is not included yet.
 
 Known gaps / next steps:
 
 - Physical Android device validation and performance metrics (RAM, tokens/sec, indexing latency, thermal).
-- OCR (ML Kit), offline voice (whisper.cpp), encrypted device sync, and iOS release.
-- Citation-chip and stale-source UI are unit-verified but not yet shown end to end: the small models paraphrase or rewrite the `[Sx]` label instead of emitting it exactly.
+- Camera-capture OCR, live microphone voice capture, encrypted device sync, and iOS release.
+- Small models often omit or rewrite the exact `[Sx]` label; answers therefore show a clearly labelled retrieved-source footer so citations and stale-source warnings remain resolvable. Generation quality itself still needs a physical-device evaluation corpus.
 
 See [PRORJECT_OVERVIEW.md](PRORJECT_OVERVIEW.md) for the current status summary.
 

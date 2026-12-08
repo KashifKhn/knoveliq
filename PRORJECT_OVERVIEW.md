@@ -11,7 +11,7 @@ The authoritative requirements live in [`Knoveliq_Developer_Docs/`](Knoveliq_Dev
 - React Native + Expo development builds + Expo Router, strict TypeScript, Android first.
 - Expo SQLite + SQLCipher + FTS5 for encrypted storage and keyword search.
 - `llama.rn` (llama.cpp) for local generation and embeddings (GGUF).
-- `expo-pdf-text-extract` (Android PDFBox) for text-PDF import.
+- `expo-pdf-text-extract` (Android PDFBox) for text-PDF import; Google ML Kit for on-device image OCR; `whisper.rn` (whisper.cpp) for offline WAV speech transcription.
 - `expo-share-intent` for Android/iOS share-sheet import.
 - Local fonts (Fraunces, Manrope, JetBrains Mono), Private Atelier theme (Aurum Night / Ivory Atelier).
 
@@ -54,23 +54,28 @@ tests/          Node host tests (schema, import, retrieval, payload, prompts)
 
 **Emulator verification (later features):** the following were exercised on the Android 14 emulator with a release-like APK and evidence-based checks: import review + keyword search (airplane mode), persistence across restart, Home mode switch, knowledge map, privacy audit log (receipt of a failed provider attempt and clear), personas create/attach, generation setting persistence, chat branching, Study self-grading, document summary hand-off, save-answer-as-note, JSON chat export, device benchmark, archive/unarchive, both themes, largest text, and reduce motion.
 
-**Generation verification (SmolLM2 360M + Qwen2.5 1.5B installed):** on-device local generation produced answers with recorded local model metadata; document-grounded retrieval supplied the source and the answer stayed grounded in it; installing a changed file with the same name advanced it to revision 2 and replaced its text; in-session model switching updated the chat model; and two-model comparison produced real answers and timings (SmolLM2 ≈6.0 s, Qwen2.5 ≈11.0 s). A crash when pressing Stop (calling `.catch` on a native `stopCompletion()` that returned undefined) was found on-device, fixed with a guarded promise boundary, and re-verified: Stop now ends in a `Stopped` state with no crash. Citation-chip and stale-source UI remain unit-verified only: the small models paraphrase or rewrite `[S1]` instead of emitting the exact label, so no verified citation was produced to drive those states.
+**OCR verification (ML Kit):** a generated high-contrast image was recognized on-device ("Knoveliq OCR test / zephyr quasar 2026 / ofline text recognition"), reviewed, imported as a text document, indexed, and listed in the Library. The same flow succeeded in airplane mode. Two issues were found and fixed: R8 stripped ML Kit's reflection-loaded registrars in release builds (now covered by `plugins/withReleaseProguard.js`, applied through `expo prebuild`), and the Library's non-scrolling page hid the new import actions (now scrolls).
+
+**Voice verification (whisper.rn):** Whisper Tiny English was installed through the verified model catalog, then a synthesized WAV fixture was transcribed on-device (online and in airplane mode) to "Hello this is enough line voice test." The transcript was reviewed, saved to Study → Notes, and handed off to a new chat with the text prefilled. Build issues found and fixed: whisper.rn pulls Node's `buffer` (now polyfilled in `metro.config.js`) and needs an R8 keep rule (added to `plugins/withReleaseProguard.js`). Input is currently file-based WAV; live microphone capture is not included.
+
+**Generation verification (SmolLM2 360M + Qwen2.5 1.5B installed):** on-device local generation produced answers with recorded local model metadata; document-grounded retrieval supplied the source and the answer stayed grounded in it; installing a changed file with the same name advanced it to revision 2 and replaced its text; in-session model switching updated the chat model; and two-model comparison produced real answers and timings (SmolLM2 ≈6.0 s, Qwen2.5 ≈11.0 s). A crash when pressing Stop (calling `.catch` on a native `stopCompletion()` that returned undefined) was found on-device, fixed with a guarded promise boundary, and re-verified: Stop now ends in a `Stopped` state with no crash. Because the small models paraphrase or rewrite `[S1]`, answer cards now persist and show a clearly labelled *retrieved sources* footer with revision locators. That was verified end to end: the chip opened the source preview (`S1 · Revision 2`), and after re-importing a third revision the answer showed "Source updated … changed since this answer" — so citations and stale-source UI now work even when the model omits exact labels.
 
 **Later feature milestones (started):**
 - Chat organization: pin, archive, search, Active/Archived filtering, branch a conversation from any message into a new chat, save an answer as a study note, and export a chat as JSON.
 - Personas: saved instruction sets attachable per chat; they layer on top of the grounding and citation rules.
 - Memory: inspectable, opt-in saved facts that are added to new answers, editable/deletable, and only leave the device inside an approved exact payload.
 - Generation controls: temperature, top-p and maximum answer length, persisted locally and applied to local generation and approved provider payloads.
-- Library: review-before-import (format, size and passage estimate, with a private-import choice); bookmarks and text-range highlights with jump-to and remove; PDFs can switch between extracted text and an original-layout renderer (decrypted to a private temp file on demand and deleted when leaving the view); one-tap grounded summaries via the document chat.
+- Library: review-before-import (format, size and passage estimate, with a private-import choice); on-device image OCR via ML Kit with editable review before import (the image itself is not retained); bookmarks and text-range highlights with jump-to and remove; PDFs can switch between extracted text and an original-layout renderer (decrypted to a private temp file on demand and deleted when leaving the view); one-tap grounded summaries via the document chat.
 - Knowledge map: on-device constellation of documents, collections, shared files and private items.
 - Model comparison: run the same prompt sequentially on two installed generation models and compare answers and elapsed time.
 - Device benchmark: median keyword-search and library-listing latency against the real encrypted workspace.
+- Voice: on-device WAV speech-to-text with whisper.cpp (Whisper Tiny English), editable review, and hand-off to a chat or a study note; audio is not uploaded.
 - Accessibility: an explicit reduce-motion preference (respected by the Gem shimmer) alongside the two themes and three text sizes.
 - Study: saved notes, saved prompts (reusable in chat), flashcards and quiz items with self-graded review results.
 - Security: PIN app lock (re-arms on background; SecureStore-backed hash).
 - Privacy: local outbound audit log recording destination, provider, model, payload digest, outcome and status for every provider attempt or block — never message content.
 - Data: passphrase-encrypted backup/restore (scrypt + XChaCha20-Poly1305) covering documents, chats, bookmarks, highlights and study items; installed models and provider settings are kept.
-- Sources: revision tracking — re-importing a changed file with the same name stores the prior revision, increments the document revision and keeps citations tied to the revision they used. Migration v8 adds a document-search UPDATE trigger (and rebuilds the index), so library keyword search sees the newest revision text. Answers now surface stale citations (a source re-imported after the answer) and revision conflicts.
+- Sources: revision tracking — re-importing a changed file with the same name stores the prior revision, increments the document revision and keeps citations tied to the revision they used. Migration v8 adds a document-search UPDATE trigger (and rebuilds the index), so library keyword search sees the newest revision text. Migration v12 persists the retrieved passages separately from model-chosen citations, so answers show resolvable *retrieved sources* chips even when a model omits the exact label; answers surface stale citations (a source re-imported after the answer) and revision conflicts.
 
 ## Must-have coverage (PRODUCT FR-01–FR-18)
 
@@ -78,15 +83,15 @@ Implemented: account-free onboarding, persistent sessions with rename/delete/ord
 
 Known gaps / next steps:
 - Physical Android device validation and performance metrics (RAM, tokens/sec, indexing latency, thermal). The in-app benchmark measures search/list latency on the emulator; generation metrics need a physical device and installed generation models.
-- Remaining deferred milestones: OCR (ML Kit) and offline voice (whisper.cpp), encrypted device sync, iOS release. OCR/voice require native modules, permissions and physical-device validation.
-- Model comparison and local generation are verified with two installed models. Citation-format adherence from small models is weak; the citation-chip and stale-source UI need a model that emits the exact `[Sx]` label (or a future retrieval-footer design) before they can be shown end to end.
+- Remaining deferred milestones: camera-capture OCR, live microphone voice capture, encrypted device sync, iOS release. Image OCR and file-based WAV transcription are implemented and emulator-verified; camera and microphone capture require additional native permissions and physical-device validation.
+- Model comparison and local generation are verified with two installed models. Small models still show weak citation-format adherence; the retrieved-source footer keeps citations resolvable, but answer entailment and generation quality need a physical-device evaluation corpus.
 
 ## Run and test
 
 ```bash
 npm ci
 npm run typecheck      # strict TypeScript
-npm test               # 76 host tests (schema, import, retrieval, payload, prompts, backup crypto, revisions, search sync, citation health, knowledge map, audit/personas, memory)
+npm test               # 80 host tests (schema, import, retrieval, payload, prompts, backup crypto, revisions, search sync, citation health, knowledge map, audit/personas, memory, retrieved sources, OCR naming, voice text)
 ```
 
 Native development (Expo dev client):
