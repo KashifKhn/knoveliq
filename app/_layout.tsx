@@ -101,6 +101,8 @@ function Navigation() {
         <Stack.Screen name="memory" />
         <Stack.Screen name="compare" />
         <Stack.Screen name="benchmark" />
+        <Stack.Screen name="ocr" />
+        <Stack.Screen name="voice" />
         <Stack.Screen name="generation" />
         <Stack.Screen name="privacy" />
         <Stack.Screen name="graph" />
