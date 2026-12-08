@@ -39,6 +39,7 @@ export type ChatRow = {
   personaId: number | null;
   updatedAt: number;
   messageCount: number;
+  lastMessage: string | null;
   pinned: boolean;
   archived: boolean;
 };

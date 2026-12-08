@@ -315,7 +315,8 @@ export const collectionListQuery = `
 export const chatListQuery = `
   SELECT c.id, c.title, c.mode, c.model_id AS modelId, c.persona_id AS personaId, c.updated_at AS updatedAt,
     c.pinned AS pinned, c.archived AS archived,
-    (SELECT COUNT(*) FROM messages m WHERE m.chat_id = c.id) AS messageCount
+    (SELECT COUNT(*) FROM messages m WHERE m.chat_id = c.id) AS messageCount,
+    (SELECT content FROM messages m WHERE m.chat_id = c.id ORDER BY m.id DESC LIMIT 1) AS lastMessage
   FROM chats c ORDER BY c.pinned DESC, c.updated_at DESC LIMIT 100`;
 
 export const messageListQuery = `
