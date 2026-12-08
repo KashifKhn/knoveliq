@@ -43,7 +43,8 @@
           }
         }
       ],
-      "react-native-blob-util"
+      "react-native-blob-util",
+      "./plugins/withReleaseProguard"
     ],
     "extra": {
       "router": {
