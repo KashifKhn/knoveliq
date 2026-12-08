@@ -18,7 +18,7 @@ export default function Library() {
   const library = useLibrary(query);
   const searching = query.trim().length > 0;
 
-  return <Page scroll={false} tabs>
+  return <Page tabs>
     <ScreenHeader title="Library" subtitle="Import, search and organise your knowledge." />
     <TextInput value={query} onChangeText={setQuery} maxLength={256} placeholder="Search your knowledge" accessibilityLabel="Search Library"
       placeholderTextColor={colors.muted} autoCorrect={false} returnKeyType="search"
@@ -47,6 +47,7 @@ export default function Library() {
         onMenu={setMenuFor} />
       <Button label={library.importState.busy ? 'Opening picker…' : 'Import file'} disabled={library.importState.busy}
         onPress={() => void library.pickForReview()} />
+      <Button quiet label="Scan image (OCR)" disabled={library.importState.busy} onPress={() => router.push('/ocr')} />
       <Copy muted>Private imports never leave this device, even when you send an approved request to a provider.</Copy>
     </>}
 
