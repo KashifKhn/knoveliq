@@ -5,17 +5,19 @@ import { Button, Gem, Notice, Page } from '@/components/atelier';
 import { useWorkspace } from '@/features/workspace/state';
 import { useTheme } from '@/theme';
 
+const STEPS = 9;
+
 export default function Welcome() {
   const router = useRouter();
   const { colors, dark } = useTheme();
   const { finishOnboarding } = useWorkspace();
   const [status, setStatus] = useState<'idle' | 'saving' | 'error'>('idle');
 
-  async function finish(target: 'home' | 'library') {
+  async function skip() {
     setStatus('saving');
     try {
       await finishOnboarding();
-      router.replace(target === 'library' ? '/library' : '/');
+      router.replace('/');
     } catch {
       setStatus('error');
     }
@@ -23,9 +25,9 @@ export default function Welcome() {
 
   return <Page scroll={false} contentStyle={styles.page}>
     <View style={styles.topBar}>
-      <Text style={[styles.mono, { color: colors.textVariant }]}>1 / 1</Text>
-      <Pressable accessibilityRole="button" onPress={() => { void finish('home'); }} disabled={status === 'saving'} hitSlop={8}>
-        <Text style={[styles.skip, { color: colors.textVariant }]}>Skip</Text>
+      <Text style={[styles.mono, { color: colors.textVariant }]}>Step 1 of {STEPS}</Text>
+      <Pressable accessibilityRole="button" accessibilityLabel="Skip setup" onPress={() => { void skip(); }} disabled={status === 'saving'} hitSlop={8}>
+        <Text style={[styles.skip, { color: colors.textVariant }]}>Skip setup</Text>
       </Pressable>
     </View>
 
@@ -44,14 +46,9 @@ export default function Welcome() {
     </View>
 
     <View style={styles.footer}>
-      <View style={styles.dots}>
-        <View style={[styles.dotActive, { backgroundColor: colors.gold }]} />
-        <View style={[styles.dot, { backgroundColor: colors.outline }]} />
-        <View style={[styles.dot, { backgroundColor: colors.outline }]} />
-      </View>
       {status === 'error' && <Notice error message="Could not save setup. Try again." />}
-      <Button label={status === 'saving' ? 'Opening workspace…' : 'Get started'} disabled={status === 'saving'} onPress={() => { void finish('home'); }} />
-      <Button quiet label="Continue and import a document" disabled={status === 'saving'} onPress={() => { void finish('library'); }} />
+      <Button label="Get started" disabled={status === 'saving'} onPress={() => router.push('/onboarding-privacy')} />
+      <Text style={[styles.hint, { color: colors.textMuted }]}>A few short steps · You can change everything later</Text>
     </View>
   </Page>;
 }
@@ -68,8 +65,6 @@ const styles = StyleSheet.create({
   copy: { alignItems: 'center', gap: 12, maxWidth: 320 },
   headline: { fontFamily: 'Fraunces_500Medium', fontSize: 32, lineHeight: 40, letterSpacing: -0.5, textAlign: 'center' },
   body: { fontFamily: 'Manrope_400Regular', fontSize: 16, lineHeight: 25, textAlign: 'center' },
-  footer: { gap: 16 },
-  dots: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
-  dotActive: { width: 24, height: 6, borderRadius: 3 },
-  dot: { width: 6, height: 6, borderRadius: 3 },
+  footer: { gap: 12 },
+  hint: { fontFamily: 'Manrope_400Regular', fontSize: 12, lineHeight: 16, textAlign: 'center' },
 });
