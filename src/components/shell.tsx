@@ -239,15 +239,17 @@ export function StatusStrip({ icon = 'check-circle-outline', label, value }: { i
   </View>;
 }
 
-export function FloatingAction({ label, icon = 'plus', onPress, disabled }: {
+export function FloatingAction({ label, icon = 'plus', onPress, disabled, iconOnly, bottomOffset = 20 }: {
   label: string;
   icon?: IconName;
   onPress: () => void;
   disabled?: boolean;
+  iconOnly?: boolean;
+  bottomOffset?: number;
 }) {
-  return <View pointerEvents="box-none" style={styles.fabWrap}>
+  return <View pointerEvents="box-none" style={[styles.fabWrap, { bottom: bottomOffset }]}>
     <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} disabled={disabled}
-      style={({ pressed }) => [styles.fab, { opacity: disabled ? 0.55 : pressed ? 0.85 : 1 }]}>
+      style={({ pressed }) => [styles.fab, iconOnly && styles.fabIconOnly, { opacity: disabled ? 0.55 : pressed ? 0.85 : 1 }]}>
       <Svg width="100%" height="100%" style={StyleSheet.absoluteFill}>
         <Defs>
           <LinearGradient id="fabGold" x1="0%" y1="0%" x2="100%" y2="100%">
@@ -255,10 +257,10 @@ export function FloatingAction({ label, icon = 'plus', onPress, disabled }: {
             <Stop offset="1" stopColor="#C79A3B" />
           </LinearGradient>
         </Defs>
-        <Rect width="100%" height="100%" rx={26} fill="url(#fabGold)" />
+        <Rect width="100%" height="100%" rx={iconOnly ? 28 : 26} fill="url(#fabGold)" />
       </Svg>
-      <Icon name={icon} size={20} color="#1A1206" />
-      <Text numberOfLines={1} ellipsizeMode="tail" style={[styles.fabLabel, { color: '#1A1206' }]}>{label}</Text>
+      <Icon name={icon} size={iconOnly ? 24 : 20} color="#1A1206" />
+      {!iconOnly && <Text numberOfLines={1} ellipsizeMode="tail" style={[styles.fabLabel, { color: '#1A1206' }]}>{label}</Text>}
     </Pressable>
   </View>;
 }
@@ -366,8 +368,9 @@ const styles = StyleSheet.create({
   statusStrip: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.md, borderRadius: radii.card, borderWidth: 1, paddingHorizontal: spacing.lg, paddingVertical: spacing.md },
   statusMain: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, flex: 1, minWidth: 0 },
   statusLabel: { fontFamily: 'Manrope_500Medium', fontSize: 13, lineHeight: 18, flexShrink: 1 },
-  fabWrap: { position: 'absolute', left: 0, right: 0, bottom: 88, alignItems: 'flex-end', paddingHorizontal: spacing.page },
+  fabWrap: { position: 'absolute', left: 0, right: 0, alignItems: 'flex-end', paddingHorizontal: spacing.page },
   fab: { minHeight: 52, maxWidth: '100%', flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingHorizontal: spacing.xl, borderRadius: radii.full, overflow: 'hidden' },
+  fabIconOnly: { width: 56, height: 56, minHeight: 56, paddingHorizontal: 0, justifyContent: 'center', borderRadius: 28 },
   fabLabel: { fontFamily: 'Manrope_600SemiBold', fontSize: 14, lineHeight: 20, letterSpacing: 0.1, flexShrink: 1 },
   tabsPill: { flexDirection: 'row', borderWidth: 1, borderRadius: radii.button, padding: spacing.xs, gap: spacing.xs },
   tabItem: { flex: 1, minHeight: 40, alignItems: 'center', justifyContent: 'center', borderRadius: radii.chip, paddingHorizontal: spacing.sm },

@@ -59,7 +59,7 @@ export default function Chats() {
   }), [chats, filter, query]);
 
   return <Page tabs contentStyle={styles.content}
-    overlay={<FloatingAction label="New chat" icon="square-edit-outline" onPress={() => setSheetOpen(true)} disabled={busy} />}>
+    overlay={<FloatingAction iconOnly label="New chat" icon="square-edit-outline" onPress={() => setSheetOpen(true)} disabled={busy} />}>
     <WorkspaceHeader title="Chats" right={<Text style={[styles.threads, { color: colors.textVariant }]}>
       {(chats ?? []).length} {(chats ?? []).length === 1 ? 'thread' : 'threads'}
     </Text>} />

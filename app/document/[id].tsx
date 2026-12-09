@@ -105,7 +105,7 @@ export default function DocumentScreen() {
   const pageLabel = pdf && originalOpen ? `Page ${pdfPage}${pdfPages > 0 ? ` of ${pdfPages}` : ''}` : `Passage ${Math.min(currentIndex + 1, Math.max(parts.length, 1))} of ${parts.length}`;
 
   return <Page scroll={false} contentStyle={styles.root}
-    overlay={state.status === 'ready' && !cited ? <FloatingAction label="Ask about this page" icon="creation" onPress={() => void ask()} disabled={asking} /> : undefined}>
+    overlay={state.status === 'ready' && !cited ? <FloatingAction label="Ask about this page" icon="creation" onPress={() => void ask()} disabled={asking} bottomOffset={88} /> : undefined}>
     <View style={[styles.header, { borderBottomColor: colors.outline }]}>
       <Pressable accessibilityRole="button" accessibilityLabel="Back" hitSlop={8} onPress={() => (router.canGoBack() ? router.back() : router.replace('/library'))} style={styles.headerIcon}>
         <Icon name="arrow-left" size={22} color={colors.textVariant} />
