@@ -78,7 +78,7 @@ export default function Privacy() {
     </Pressable>
 
     <View style={[styles.card, { borderColor: colors.outline, backgroundColor: colors.containerLow }]}>
-      <ControlRow label="Local-only collections" value={`${localOnly} ${localOnly === 1 ? 'collection' : 'collections'}`} onPress={() => router.push('/library')} />
+      <ControlRow label="Local-only rules" value={`${localOnly} locked ${localOnly === 1 ? 'collection' : 'collections'}`} onPress={() => router.push('/localonly')} />
       <ControlRow label="App lock" value={lockOn ? 'PIN enabled' : 'Off'} onPress={() => router.push('/settings')} />
       <View style={[styles.row, styles.rowBorder, { borderBottomColor: colors.outline }]}>
         <View style={styles.rowMain}>
