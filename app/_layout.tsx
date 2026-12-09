@@ -129,6 +129,11 @@ function Navigation() {
         <Stack.Screen name="quiz-config" />
         <Stack.Screen name="study-quiz" />
         <Stack.Screen name="quiz-results" />
+        <Stack.Screen name="localonly" />
+        <Stack.Screen name="homeserver" />
+        <Stack.Screen name="resourcemanager" />
+        <Stack.Screen name="voicesettings" />
+        <Stack.Screen name="devicesync" />
       </Stack.Protected>
     </Stack> : <Page><Gem /><Heading title="Knoveliq" />
       <Notice error={state.status === 'error'} message={state.status === 'loading' ? 'Opening your workspace…' : 'Could not open encrypted storage. Unlock your phone and try again.'} />
