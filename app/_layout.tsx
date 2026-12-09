@@ -127,6 +127,8 @@ function Navigation() {
         <Stack.Screen name="documents" />
         <Stack.Screen name="document-details" />
         <Stack.Screen name="document-bookmarks" />
+        <Stack.Screen name="docsummary" />
+        <Stack.Screen name="knowledge-search" />
         <Stack.Screen name="model/[id]" />
         <Stack.Screen name="models-discover" />
         <Stack.Screen name="downloads" />
