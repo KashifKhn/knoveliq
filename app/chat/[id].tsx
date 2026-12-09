@@ -1,6 +1,6 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { FlatList, Pressable, ScrollView, Share, StyleSheet, Text, TextInput, View } from 'react-native';
+import { FlatList, KeyboardAvoidingView, Pressable, ScrollView, Share, StyleSheet, Text, TextInput, View } from 'react-native';
 import { File, Paths } from 'expo-file-system';
 import { shareAsync } from 'expo-sharing';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
@@ -91,7 +91,8 @@ export default function ChatScreen() {
   const reduceMotion = state.status === 'ready' && state.reduceMotion;
   const sourceLabel = `${session.scopeCount} ${session.scopeCount === 1 ? 'source' : 'sources'}`;
 
-  return <Page scroll={false} contentStyle={styles.root}>
+  return <KeyboardAvoidingView style={styles.keyboard} behavior="padding">
+    <Page scroll={false} contentStyle={styles.root}>
     <View style={[styles.header, { borderBottomColor: colors.outline }]}>
       <View style={styles.headerRow}>
         <Pressable accessibilityRole="button" accessibilityLabel="Back" hitSlop={8} onPress={() => (router.canGoBack() ? router.back() : router.replace('/chats'))} style={styles.headerIcon}>
@@ -275,7 +276,8 @@ export default function ChatScreen() {
       setScopeOpen(false);
       void session.setScope(docs, cols);
     }} />
-  </Page>;
+    </Page>
+  </KeyboardAvoidingView>;
 }
 
 function MessageRow({ message, health, answeringLabel, onMenu, onPreview, onRegenerate, onSave, onShare }: {
@@ -436,6 +438,7 @@ function ScopeSheet({ open, chatId, onClose, onSave }: {
 }
 
 const styles = StyleSheet.create({
+  keyboard: { flex: 1 },
   root: { flex: 1, padding: 0, gap: 0 },
   header: { paddingHorizontal: 8, paddingTop: 8, paddingBottom: 12, gap: 8, borderBottomWidth: StyleSheet.hairlineWidth },
   headerRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
