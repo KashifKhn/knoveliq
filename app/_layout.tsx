@@ -117,6 +117,12 @@ function Navigation() {
         <Stack.Screen name="documents" />
         <Stack.Screen name="document-details" />
         <Stack.Screen name="document-bookmarks" />
+        <Stack.Screen name="model/[id]" />
+        <Stack.Screen name="models-discover" />
+        <Stack.Screen name="downloads" />
+        <Stack.Screen name="model-setup" />
+        <Stack.Screen name="providers" />
+        <Stack.Screen name="provideradd" />
       </Stack.Protected>
     </Stack> : <Page><Gem /><Heading title="Knoveliq" />
       <Notice error={state.status === 'error'} message={state.status === 'loading' ? 'Opening your workspace…' : 'Could not open encrypted storage. Unlock your phone and try again.'} />
