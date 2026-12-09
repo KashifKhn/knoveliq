@@ -140,7 +140,7 @@ export function AskBar({ value, onChangeText, onSubmit, onAttach, onMic }: {
 }) {
   const { colors, fontScale } = useTheme();
   return <View style={[styles.askBar, { borderColor: colors.outline, backgroundColor: colors.containerLow }]}>
-    <TextInput value={value} onChangeText={onChangeText} onSubmitEditing={onSubmit} placeholder="Ask anything about your knowledge"
+    <TextInput value={value} onChangeText={onChangeText} onSubmitEditing={onSubmit} placeholder="Ask anything"
       placeholderTextColor={colors.textMuted} accessibilityLabel="Ask anything about your knowledge" returnKeyType="send"
       style={[styles.askInput, { color: colors.text, fontSize: Math.round(14 * fontScale) }]} />
     <Pressable accessibilityRole="button" accessibilityLabel="Attach document" onPress={onAttach} hitSlop={6} style={styles.askAction}>
@@ -222,7 +222,7 @@ export function CollectionTile({ icon, name, meta, localOnly, width, onPress }: 
       </View>}
     </View>
     <View style={styles.collectionBottom}>
-      <Text numberOfLines={1} style={[styles.collectionName, { color: colors.text }]}>{name}</Text>
+      <Text numberOfLines={2} style={[styles.collectionName, { color: colors.text }]}>{name}</Text>
       <Text style={[styles.mono, { color: colors.textVariant }]}>{meta}</Text>
     </View>
   </Pressable>;
@@ -245,20 +245,22 @@ export function FloatingAction({ label, icon = 'plus', onPress, disabled }: {
   onPress: () => void;
   disabled?: boolean;
 }) {
-  return <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} disabled={disabled}
-    style={({ pressed }) => [styles.fab, { opacity: disabled ? 0.55 : pressed ? 0.85 : 1 }]}>
-    <Svg width="100%" height="100%" style={StyleSheet.absoluteFill}>
-      <Defs>
-        <LinearGradient id="fabGold" x1="0%" y1="0%" x2="100%" y2="100%">
-          <Stop offset="0" stopColor="#E8C987" />
-          <Stop offset="1" stopColor="#C79A3B" />
-        </LinearGradient>
-      </Defs>
-      <Rect width="100%" height="100%" rx={26} fill="url(#fabGold)" />
-    </Svg>
-    <Icon name={icon} size={20} color="#1A1206" />
-    <Text style={[styles.fabLabel, { color: '#1A1206' }]}>{label}</Text>
-  </Pressable>;
+  return <View pointerEvents="box-none" style={styles.fabWrap}>
+    <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} disabled={disabled}
+      style={({ pressed }) => [styles.fab, { opacity: disabled ? 0.55 : pressed ? 0.85 : 1 }]}>
+      <Svg width="100%" height="100%" style={StyleSheet.absoluteFill}>
+        <Defs>
+          <LinearGradient id="fabGold" x1="0%" y1="0%" x2="100%" y2="100%">
+            <Stop offset="0" stopColor="#E8C987" />
+            <Stop offset="1" stopColor="#C79A3B" />
+          </LinearGradient>
+        </Defs>
+        <Rect width="100%" height="100%" rx={26} fill="url(#fabGold)" />
+      </Svg>
+      <Icon name={icon} size={20} color="#1A1206" />
+      <Text numberOfLines={1} ellipsizeMode="tail" style={[styles.fabLabel, { color: '#1A1206' }]}>{label}</Text>
+    </Pressable>
+  </View>;
 }
 
 export function TabsPill({ options, value, onChange }: {
@@ -364,8 +366,9 @@ const styles = StyleSheet.create({
   statusStrip: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.md, borderRadius: radii.card, borderWidth: 1, paddingHorizontal: spacing.lg, paddingVertical: spacing.md },
   statusMain: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, flex: 1, minWidth: 0 },
   statusLabel: { fontFamily: 'Manrope_500Medium', fontSize: 13, lineHeight: 18, flexShrink: 1 },
-  fab: { position: 'absolute', right: spacing.page, bottom: 88, minHeight: 52, flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingHorizontal: spacing.xl, borderRadius: radii.full, overflow: 'hidden' },
-  fabLabel: { fontFamily: 'Manrope_600SemiBold', fontSize: 14, lineHeight: 20, letterSpacing: 0.1 },
+  fabWrap: { position: 'absolute', left: 0, right: 0, bottom: 88, alignItems: 'flex-end', paddingHorizontal: spacing.page },
+  fab: { minHeight: 52, maxWidth: '100%', flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingHorizontal: spacing.xl, borderRadius: radii.full, overflow: 'hidden' },
+  fabLabel: { fontFamily: 'Manrope_600SemiBold', fontSize: 14, lineHeight: 20, letterSpacing: 0.1, flexShrink: 1 },
   tabsPill: { flexDirection: 'row', borderWidth: 1, borderRadius: radii.button, padding: spacing.xs, gap: spacing.xs },
   tabItem: { flex: 1, minHeight: 40, alignItems: 'center', justifyContent: 'center', borderRadius: radii.chip, paddingHorizontal: spacing.sm },
   tag: { alignSelf: 'flex-start', borderRadius: radii.full, borderWidth: 1, paddingHorizontal: spacing.sm, paddingVertical: spacing.xs },

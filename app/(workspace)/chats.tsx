@@ -1,6 +1,6 @@
 import { useRouter } from 'expo-router';
 import { useMemo, useRef, useState } from 'react';
-import { Animated, PanResponder, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Animated, PanResponder, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Button, Copy, Dialog, EmptyState, Field, MenuRow, Notice, Page } from '@/components/atelier';
 import { FloatingAction, Icon, PreviewRow, SearchField, WorkspaceHeader } from '@/components/shell';
 import { useChats } from '@/features/chats/useChats';
@@ -60,14 +60,16 @@ export default function Chats() {
 
   return <Page tabs contentStyle={styles.content}
     overlay={<FloatingAction label="New chat" icon="square-edit-outline" onPress={() => setSheetOpen(true)} disabled={busy} />}>
-    <WorkspaceHeader title="Chats" right={<Text style={[styles.threads, { color: colors.textVariant }]}>{(chats ?? []).length} threads</Text>} />
+    <WorkspaceHeader title="Chats" right={<Text style={[styles.threads, { color: colors.textVariant }]}>
+      {(chats ?? []).length} {(chats ?? []).length === 1 ? 'thread' : 'threads'}
+    </Text>} />
 
     <SearchField value={query} onChangeText={setQuery} placeholder="Search conversations" />
 
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
+    <View style={styles.chips}>
       {FILTERS.map((item) => <FilterChip key={item.value} label={item.label} selected={filter === item.value}
         onPress={() => setFilter(item.value)} />)}
-    </ScrollView>
+    </View>
 
     {error && <Notice error message="Could not read your chats." />}
     {!error && visible.length === 0 && <EmptyState
@@ -196,7 +198,7 @@ function SwipeChatRow({ chat, tone, onOpen, onPin, onArchive, onDelete, onManage
 const styles = StyleSheet.create({
   content: { paddingTop: 24, paddingBottom: 152, gap: 16 },
   threads: { fontFamily: 'JetBrainsMono_500Medium', fontSize: 12, lineHeight: 16 },
-  chips: { gap: 8, paddingBottom: 4 },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingBottom: 4 },
   chip: { borderRadius: radii.chip, borderWidth: 1, paddingHorizontal: 12, paddingVertical: 4 },
   chipLabel: { fontFamily: 'Manrope_500Medium', fontSize: 13, lineHeight: 18, letterSpacing: 0.1 },
   swipeWrap: { borderRadius: radii.card, overflow: 'hidden' },

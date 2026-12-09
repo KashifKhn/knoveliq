@@ -119,10 +119,7 @@ export default function Models() {
         return <View key={entry.id} style={[styles.card, { borderColor: isDefault ? colors.gold : colors.outline, backgroundColor: colors.containerLow }]}>
           <View style={styles.cardTop}>
             <View style={styles.cardInfo}>
-              <View style={styles.nameRow}>
-                <Text style={[styles.cardTitle, { color: colors.text }]}>{entry.name}</Text>
-                {installed && <Icon name="check-decagram-outline" size={16} color={colors.sealed} />}
-              </View>
+              <Text style={[styles.cardTitle, { color: colors.text }]}>{entry.name}</Text>
               <Text style={[styles.mono, { color: colors.textVariant }]}>
                 {(entry.size / GB).toFixed(1)} GB · {entry.minRamGB} GB RAM · {PURPOSE_LABEL[entry.purpose]}
               </Text>
@@ -185,24 +182,23 @@ const styles = StyleSheet.create({
   content: { paddingTop: 24, paddingBottom: 120, gap: 16 },
   summary: { borderWidth: 1, borderRadius: 20, padding: 12, gap: 8 },
   summaryRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
-  summaryLabel: { fontFamily: 'Manrope_500Medium', fontSize: 13, lineHeight: 18 },
+  summaryLabel: { fontFamily: 'Manrope_500Medium', fontSize: 13, lineHeight: 18, flexShrink: 1 },
   mono: { fontFamily: 'JetBrainsMono_500Medium', fontSize: 12, lineHeight: 16 },
   track: { height: 6, borderRadius: 3, overflow: 'hidden' },
   fill: { height: 6, borderRadius: 3 },
   section: { gap: 12 },
   card: { borderWidth: 1, borderRadius: 20, padding: 16, gap: 12 },
-  cardTop: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: 8 },
+  cardTop: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' },
   cardInfo: { flex: 1, gap: 4 },
-  nameRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   cardTitle: { fontFamily: 'Fraunces_500Medium', fontSize: 18, lineHeight: 24 },
   cardMeta: { fontFamily: 'Manrope_400Regular', fontSize: 13, lineHeight: 18 },
-  cardFooter: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, borderTopWidth: StyleSheet.hairlineWidth, paddingTop: 8 },
-  statusText: { fontFamily: 'Manrope_500Medium', fontSize: 11, lineHeight: 14, flexShrink: 1 },
-  actions: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  detailsButton: { width: 32, height: 32, alignItems: 'center', justifyContent: 'center' },
-  goldButton: { minHeight: 40, paddingHorizontal: 16, borderRadius: 16, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
+  cardFooter: { flexDirection: 'column', alignItems: 'stretch', gap: 8, borderTopWidth: StyleSheet.hairlineWidth, paddingTop: 10 },
+  statusText: { fontFamily: 'Manrope_500Medium', fontSize: 11, lineHeight: 14, width: '100%' },
+  actions: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 },
+  detailsButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  goldButton: { flexGrow: 1, minHeight: 44, paddingHorizontal: 16, borderRadius: 16, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   goldLabel: { fontFamily: 'Manrope_500Medium', fontSize: 13, lineHeight: 18, color: '#1A1206' },
-  outlineButton: { minHeight: 40, paddingHorizontal: 12, borderRadius: 16, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  outlineButton: { flexGrow: 1, minHeight: 44, paddingHorizontal: 12, borderRadius: 16, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   outlineLabel: { fontFamily: 'Manrope_500Medium', fontSize: 13, lineHeight: 18 },
   linkCard: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
 });
