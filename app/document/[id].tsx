@@ -184,7 +184,7 @@ export default function DocumentScreen() {
     </View>
 
     <Dialog visible={pagesOpen} title="Document pages" onClose={() => setPagesOpen(false)}>
-      <Button quiet label="Summarize this document" onPress={() => { setPagesOpen(false); void ask('Summarize the key points of this document with citations to the passages you used.'); }} />
+      <Button quiet label="Summarize this document" onPress={() => { setPagesOpen(false); router.push(`/docsummary?id=${id}`); }} />
       {pdf && !cited && <Button quiet label={originalOpen ? 'Show extracted text' : 'View original layout'} onPress={() => { setOriginalOpen((open) => !open); setPagesOpen(false); }} />}
       <ScrollView style={styles.pagesList}>
         {parts.map((text, index) => <Pressable key={index} accessibilityRole="button" onPress={() => {
