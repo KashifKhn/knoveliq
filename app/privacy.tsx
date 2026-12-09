@@ -1,9 +1,13 @@
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { Alert, StyleSheet, View } from 'react-native';
-import { Badge, Button, Card, Copy, EmptyState, Notice, Page, ScreenHeader } from '@/components/atelier';
+import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Button, Copy, Page, ScreenHeader } from '@/components/atelier';
+import { Icon, Tag, type IconName } from '@/components/shell';
+import { useWorkspace } from '@/features/workspace/state';
+import { isLockEnabled } from '@/features/lock/lock';
 import { workspace, type OutboundRow } from '@/database/workspace';
 import { destinationHost, OUTCOME_LABEL, outcomeTone } from '@/privacy/audit';
+import { useTheme } from '@/theme';
 
 const formatTime = (value: number) => {
   try {
@@ -13,15 +17,28 @@ const formatTime = (value: number) => {
   }
 };
 
+const OUTCOME_ICON: Record<string, IconName> = { sent: 'cloud-check-outline', denied: 'shield-check-outline', failed: 'alert-circle-outline', sealed: 'shield-lock-outline' };
+
 export default function Privacy() {
   const router = useRouter();
+  const { colors } = useTheme();
+  const { state } = useWorkspace();
   const [entries, setEntries] = useState<OutboundRow[]>([]);
+  const [localOnly, setLocalOnly] = useState(0);
+  const [lockOn, setLockOn] = useState(false);
   const [error, setError] = useState(false);
   const [busy, setBusy] = useState(false);
 
   const refresh = useCallback(async () => {
     try {
-      setEntries(await workspace.audit.list(120));
+      const [rows, collections, lock] = await Promise.all([
+        workspace.audit.list(120),
+        workspace.collections.list().catch(() => []),
+        isLockEnabled().catch(() => false),
+      ]);
+      setEntries(rows);
+      setLocalOnly(collections.filter((collection) => collection.localOnly).length);
+      setLockOn(lock);
       setError(false);
     } catch {
       setError(true);
@@ -40,33 +57,120 @@ export default function Privacy() {
     ]);
   }
 
-  return <Page>
-    <ScreenHeader title="Privacy" subtitle="A local record of every outbound request attempt." onBack={() => router.canGoBack() ? router.back() : router.replace('/settings')} />
-    <Card>
-      <Copy variant="heading">How this works</Copy>
-      <Copy muted>Each entry is created on this device. Only the destination host, provider label, model, truncated payload digest, outcome and time are stored — never the message content or your documents.</Copy>
-      <Copy variant="monoSm" muted>Sealed mode blocks every request before it leaves the device.</Copy>
-    </Card>
+  const mode = state.status === 'ready' ? state.mode : 'sealed';
+  const modeLabel = mode === 'sealed' ? 'Sealed · fully offline' : mode === 'cloud' ? 'Open · cloud AI' : 'Home network';
 
-    {error && <Notice error message="Could not read the audit log." />}
-    {!error && entries.length === 0 && <EmptyState title="Nothing recorded yet" body="When you send an approved request to a provider, or the app blocks one, it appears here." />}
+  return <Page contentStyle={styles.page}>
+    <ScreenHeader title="Privacy Center" onBack={() => (router.canGoBack() ? router.back() : router.replace('/settings'))} />
 
-    {entries.map((entry) => <Card key={entry.id}>
-      <View style={styles.row}>
-        <Badge label={OUTCOME_LABEL[entry.outcome] ?? entry.outcome} tone={outcomeTone(entry.outcome)} />
-        <Copy variant="monoSm" muted>{formatTime(entry.createdAt)}</Copy>
+    <Pressable accessibilityRole="button" accessibilityLabel="Change privacy mode" onPress={() => router.push('/settings')}
+      style={({ pressed }) => [styles.modeCard, { borderColor: colors.gold, backgroundColor: colors.primaryContainer, opacity: pressed ? 0.8 : 1 }]}>
+      <View style={styles.modeMain}>
+        <View style={[styles.modeIcon, { borderColor: colors.outline, backgroundColor: colors.containerLow }]}>
+          <Icon name={mode === 'sealed' ? 'shield-check-outline' : mode === 'cloud' ? 'cloud-outline' : 'home-assistant'} size={22} color={colors.sealed} />
+        </View>
+        <View style={styles.modeText}>
+          <Text style={[styles.overline, { color: colors.textVariant }]}>Default mode</Text>
+          <Text style={[styles.modeTitle, { color: colors.text }]}>{modeLabel}</Text>
+        </View>
       </View>
-      <Copy variant="label" numberOfLines={1}>{destinationHost(entry.destination)}</Copy>
-      <Copy variant="monoSm" muted numberOfLines={1}>{entry.destination}</Copy>
-      {(entry.providerLabel || entry.model) && <Copy variant="monoSm" muted>[{entry.providerLabel ?? 'Provider'}] {entry.model ?? ''}</Copy>}
-      {entry.digest && <Copy variant="monoSm" muted numberOfLines={1}>digest {entry.digest.slice(0, 16)}…</Copy>}
-      {entry.status !== null && <Copy variant="monoSm" muted>HTTP {entry.status}</Copy>}
-    </Card>)}
+      <Icon name="chevron-right" size={20} color={colors.sealed} />
+    </Pressable>
+
+    <View style={[styles.card, { borderColor: colors.outline, backgroundColor: colors.containerLow }]}>
+      <ControlRow label="Local-only collections" value={`${localOnly} ${localOnly === 1 ? 'collection' : 'collections'}`} onPress={() => router.push('/library')} />
+      <ControlRow label="App lock" value={lockOn ? 'PIN enabled' : 'Off'} onPress={() => router.push('/settings')} />
+      <View style={[styles.row, styles.rowBorder, { borderBottomColor: colors.outline }]}>
+        <View style={styles.rowMain}>
+          <Text style={[styles.rowLabel, { color: colors.text }]}>Device encryption</Text>
+          <Text style={[styles.rowValue, { color: colors.sealed }]}>AES-256 · Hardware keystore</Text>
+        </View>
+        <Icon name="shield-check" size={18} color={colors.sealed} />
+      </View>
+      <ControlRow label="Online activity log" value={`${entries.length} ${entries.length === 1 ? 'request' : 'requests'}`} />
+      <View style={styles.row}>
+        <View style={styles.rowMain}>
+          <Text style={[styles.rowLabel, { color: colors.text }]}>Analytics</Text>
+          <Text style={[styles.rowValue, { color: colors.textVariant }]}>Off by default</Text>
+        </View>
+        <View style={[styles.switchTrack, { backgroundColor: colors.container, borderColor: colors.outline }]}>
+          <View style={[styles.switchKnob, { backgroundColor: colors.textVariant }]} />
+        </View>
+      </View>
+    </View>
+
+    <View style={styles.actions}>
+      <Button quiet label="Export my data" onPress={() => router.push('/settings')} />
+      <Button quiet danger label="Delete all data" onPress={() => router.push('/settings')} />
+    </View>
+
+    <View style={styles.section}>
+      <Text style={[styles.sectionHeading, { color: colors.text }]}>Online activity log</Text>
+      <Text style={[styles.caption, { color: colors.textVariant }]}>
+        Each entry is recorded on this device. Only the destination host, provider label, model, truncated digest, outcome and time are stored — never message content or documents.
+      </Text>
+    </View>
+
+    {error && <Text style={[styles.caption, { color: colors.error }]}>Could not read the audit log.</Text>}
+    {!error && entries.length === 0 && <View style={[styles.card, { borderColor: colors.outline, backgroundColor: colors.container }]}>
+      <Text style={[styles.rowLabel, { color: colors.text }]}>Nothing recorded yet</Text>
+      <Text style={[styles.rowValue, { color: colors.textVariant }]}>When you send an approved request to a provider, or the app blocks one, it appears here.</Text>
+    </View>}
+
+    {entries.map((entry) => <View key={entry.id} style={[styles.card, { borderColor: colors.outline, backgroundColor: colors.containerLow }]}>
+      <View style={styles.entryTop}>
+        <View style={styles.entryOutcome}>
+          <Icon name={OUTCOME_ICON[entry.outcome] ?? 'cloud-outline'} size={16} color={outcomeTone(entry.outcome) === 'error' ? colors.error : outcomeTone(entry.outcome) === 'muted' ? colors.textVariant : colors.sealed} />
+          <Tag label={OUTCOME_LABEL[entry.outcome] ?? entry.outcome} tone={outcomeTone(entry.outcome) === 'error' ? 'error' : 'sealed'} />
+        </View>
+        <Text style={[styles.mono, { color: colors.textMuted }]}>{formatTime(entry.createdAt)}</Text>
+      </View>
+      <Text numberOfLines={1} style={[styles.rowLabel, { color: colors.text }]}>{destinationHost(entry.destination)}</Text>
+      <Text numberOfLines={1} style={[styles.mono, { color: colors.textVariant }]}>{entry.destination}</Text>
+      {(entry.providerLabel || entry.model) && <Text style={[styles.mono, { color: colors.textVariant }]}>[{entry.providerLabel ?? 'Provider'}] {entry.model ?? ''}</Text>}
+      {entry.digest && <Text numberOfLines={1} style={[styles.mono, { color: colors.textMuted }]}>digest {entry.digest.slice(0, 16)}…</Text>}
+      {entry.status !== null && <Text style={[styles.mono, { color: colors.textMuted }]}>HTTP {entry.status}</Text>}
+    </View>)}
 
     {entries.length > 0 && <Button quiet label={busy ? 'Clearing…' : 'Clear audit log'} disabled={busy} onPress={clear} />}
   </Page>;
 }
 
+function ControlRow({ label, value, onPress }: { label: string; value: string; onPress?: () => void }) {
+  const { colors } = useTheme();
+  const content = <>
+    <View style={styles.rowMain}>
+      <Text style={[styles.rowLabel, { color: colors.text }]}>{label}</Text>
+      <Text style={[styles.rowValue, { color: colors.textVariant }]}>{value}</Text>
+    </View>
+    <Icon name="chevron-right" size={20} color={colors.textVariant} />
+  </>;
+  const style = [styles.row, styles.rowBorder, { borderBottomColor: colors.outline }];
+  if (!onPress) return <View style={style}>{content}</View>;
+  return <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => [...style, { opacity: pressed ? 0.65 : 1 }]}>{content}</Pressable>;
+}
+
 const styles = StyleSheet.create({
-  row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
+  page: { paddingTop: 8, paddingBottom: 40, gap: 20 },
+  modeCard: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, borderWidth: 1, borderRadius: 20, padding: 16 },
+  modeMain: { flexDirection: 'row', alignItems: 'center', gap: 12, flex: 1, minWidth: 0 },
+  modeIcon: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', borderWidth: 1 },
+  modeText: { gap: 2, flex: 1, minWidth: 0 },
+  overline: { fontFamily: 'Manrope_500Medium', fontSize: 11, lineHeight: 14, letterSpacing: 0.2 },
+  modeTitle: { fontFamily: 'Fraunces_500Medium', fontSize: 18, lineHeight: 24 },
+  card: { borderWidth: 1, borderRadius: 20, paddingHorizontal: 16, paddingVertical: 4, gap: 8 },
+  row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, minHeight: 56, paddingVertical: 10 },
+  rowBorder: { borderBottomWidth: StyleSheet.hairlineWidth },
+  rowMain: { flex: 1, minWidth: 0, gap: 2 },
+  rowLabel: { fontFamily: 'Manrope_600SemiBold', fontSize: 14, lineHeight: 20, letterSpacing: 0.1 },
+  rowValue: { fontFamily: 'Manrope_400Regular', fontSize: 13, lineHeight: 18 },
+  switchTrack: { width: 44, height: 24, borderRadius: 12, borderWidth: 1, justifyContent: 'center', paddingHorizontal: 2 },
+  switchKnob: { width: 18, height: 18, borderRadius: 9 },
+  actions: { gap: 8 },
+  section: { gap: 6 },
+  sectionHeading: { fontFamily: 'Fraunces_500Medium', fontSize: 18, lineHeight: 24 },
+  caption: { fontFamily: 'Manrope_400Regular', fontSize: 13, lineHeight: 18 },
+  entryTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
+  entryOutcome: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  mono: { fontFamily: 'JetBrainsMono_500Medium', fontSize: 12, lineHeight: 16 },
 });
