@@ -104,8 +104,8 @@ export default function Home() {
 
     <View style={styles.grid}>
       <QuickCard icon="book-open-page-variant-outline" label="Chat with a document" onPress={() => router.navigate('/chats')} />
-      <QuickCard icon="magnify" label="Search my library" onPress={() => router.navigate('/library')} />
-      <QuickCard icon="file-document-outline" label="Summarize" onPress={() => router.navigate('/library')} />
+      <QuickCard icon="magnify" label="Search my library" onPress={() => router.navigate('/knowledge-search')} />
+      <QuickCard icon="file-document-outline" label="Summarize" onPress={() => router.navigate('/docsummary')} />
       <QuickCard icon="cards-outline" label="Study mode" onPress={() => router.push('/study')} />
     </View>
 
