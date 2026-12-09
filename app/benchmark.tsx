@@ -7,6 +7,7 @@ import { Icon, Tag } from '@/components/shell';
 import { workspace } from '@/database/workspace';
 import { catalogEntry, modelCatalog } from '@/models/catalog';
 import { benchmarkGeneration, type GenerationBenchmark } from '@/features/benchmark/generation';
+import { formatCount } from '@/format';
 import { useTheme } from '@/theme';
 
 type Run = {
@@ -207,7 +208,7 @@ export default function Benchmark() {
         <Text style={[styles.body, { color: colors.textVariant }]}>Query “{run.query}” · search median {run.searchMs} ms · list median {run.listMs} ms</Text>
         <Text style={[styles.mono, { color: colors.textMuted }]}>Search samples: {run.searchSamples.join(', ')} ms</Text>
         <Text style={[styles.mono, { color: colors.textMuted }]}>List samples: {run.listSamples.join(', ')} ms</Text>
-        <Text style={[styles.mono, { color: colors.textMuted }]}>{run.documents} documents · {run.chunks} passages · {run.chats} chats</Text>
+        <Text style={[styles.mono, { color: colors.textMuted }]}>{formatCount(run.documents, 'document')} · {formatCount(run.chunks, 'passage')} · {formatCount(run.chats, 'chat')}</Text>
       </View>
     </View>}
 

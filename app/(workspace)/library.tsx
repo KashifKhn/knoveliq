@@ -108,7 +108,7 @@ export default function Library() {
     <Dialog visible={menuFor !== null} title={menuFor?.name ?? 'Document'} onClose={() => setMenuFor(null)}>
       {menuFor && <>
         <Copy variant="mono" muted>
-          {kindOf(menuFor.mime)} · Revision {menuFor.revision} · {menuFor.chunks} passages · {menuFor.embedded} embedded
+          {kindOf(menuFor.mime)} · Revision {menuFor.revision} · {formatCount(menuFor.chunks, 'passage')} · {menuFor.embedded} embedded
         </Copy>
         <MenuRow label="Details & indexing" onPress={() => {
           const target = menuFor;
@@ -129,7 +129,7 @@ export default function Library() {
         <View style={styles.row}>
           <Chip label={kindOf(library.pending.mime)} muted />
           <Chip label={`${Math.max(1, Math.round(library.pending.bytes.byteLength / 1024))} KB`} muted />
-          {library.importPreview && <Chip label={`${library.importPreview.passages} passages`} muted />}
+          {library.importPreview && <Chip label={formatCount(library.importPreview.passages, 'passage')} muted />}
         </View>
         <Copy muted>Review before it is stored. Private imports are excluded from every approved remote request.</Copy>
         <Button label="Import" onPress={() => void library.confirmImport(false)} />

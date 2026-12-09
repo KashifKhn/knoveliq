@@ -75,8 +75,8 @@ export default function DocumentBookmarks() {
   return <Page contentStyle={styles.page}>
     <DetailHeader title="Highlights & bookmarks" onBack={() => (router.canGoBack() ? router.back() : router.replace('/library'))} />
 
-    <Text style={[styles.subtitle, { color: colors.textVariant }]} numberOfLines={1}>
-      {name ?? 'Document'} · {highlights.length} {highlights.length === 1 ? 'passage' : 'passages'} · {bookmarks.length} {bookmarks.length === 1 ? 'bookmark' : 'bookmarks'}
+    <Text style={[styles.subtitle, { color: colors.textVariant }]} numberOfLines={2}>
+      {name ?? 'Document'} · {parts.length} {parts.length === 1 ? 'passage' : 'passages'} · {bookmarks.length} {bookmarks.length === 1 ? 'bookmark' : 'bookmarks'}
     </Text>
 
     <View style={styles.tabs}>
