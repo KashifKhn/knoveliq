@@ -90,7 +90,17 @@ function Navigation() {
     <StatusBar style={dark ? 'light' : 'dark'} />
     <ShareIntentBridge />
     {state.status === 'ready' ? <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.background } }}>
-      <Stack.Protected guard={!state.onboarded}><Stack.Screen name="welcome" /></Stack.Protected>
+      <Stack.Protected guard={!state.onboarded}>
+        <Stack.Screen name="welcome" />
+        <Stack.Screen name="onboarding-privacy" />
+        <Stack.Screen name="onboarding-offline" />
+        <Stack.Screen name="onboarding-knowledge" />
+        <Stack.Screen name="onboarding-compatibility" />
+        <Stack.Screen name="onboarding-provider" />
+        <Stack.Screen name="onboarding-download" />
+        <Stack.Screen name="onboarding-import" />
+        <Stack.Screen name="onboarding-complete" />
+      </Stack.Protected>
       <Stack.Protected guard={state.onboarded}>
         <Stack.Screen name="(workspace)" />
         <Stack.Screen name="chat/[id]" />
