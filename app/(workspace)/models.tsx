@@ -3,8 +3,8 @@ import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { Paths } from 'expo-file-system';
-import { Button, Copy, Dialog, Notice, Page, Progress } from '@/components/atelier';
-import { Icon, SectionRow, TabsPill, Tag, WorkspaceHeader } from '@/components/shell';
+import { Button, Notice, Page, Progress } from '@/components/atelier';
+import { Icon, IconButton, SectionRow, TabsPill, Tag, WorkspaceHeader } from '@/components/shell';
 import { useModels } from '@/features/models/useModels';
 import type { CatalogEntry } from '@/models/catalog';
 import { useTheme } from '@/theme';
@@ -29,7 +29,6 @@ export default function Models() {
   const { colors } = useTheme();
   const { models, error, download, cancel, remove, chooseDefault, activeGeneration } = useModels();
   const [tab, setTab] = useState<string>('installed');
-  const [details, setDetails] = useState<CatalogEntry | null>(null);
   const [disk, setDisk] = useState<{ used: number; total: number } | null>(null);
 
   useEffect(() => {
@@ -51,7 +50,7 @@ export default function Models() {
   const ratio = disk && disk.total > 0 ? Math.min(1, modelBytes / disk.total) : 0;
 
   return <Page tabs contentStyle={styles.content}>
-    <WorkspaceHeader title="Models" />
+    <WorkspaceHeader title="Models" right={<IconButton name="download" label="Downloads" onPress={() => router.push('/downloads')} />} />
 
     <View style={[styles.summary, { borderColor: colors.outline, backgroundColor: colors.container }]}>
       <View style={styles.summaryRow}>
@@ -71,10 +70,22 @@ export default function Models() {
       <View style={[styles.card, { borderColor: colors.outline, backgroundColor: colors.containerLow }]}>
         <Text style={[styles.cardTitle, { color: colors.text }]}>Cloud and home servers</Text>
         <Text style={[styles.cardMeta, { color: colors.textVariant }]}>Configure an OpenAI-compatible provider to use in Open or Home network mode. Sealed mode never contacts one.</Text>
-        <Pressable accessibilityRole="button" onPress={() => router.push('/settings')} style={[styles.outlineButton, { borderColor: colors.outline }]}>
+        <Pressable accessibilityRole="button" onPress={() => router.push('/providers')} style={[styles.outlineButton, { borderColor: colors.outline }]}>
           <Text style={[styles.outlineLabel, { color: colors.text }]}>Manage providers</Text>
         </Pressable>
       </View>
+      <Pressable accessibilityRole="button" onPress={() => router.push('/model-setup')} style={[styles.card, styles.linkCard, { borderColor: colors.outline, backgroundColor: colors.containerLow }]}>
+        <Text style={[styles.cardTitle, { color: colors.text }]}>Model setup</Text>
+        <Icon name="chevron-right" size={20} color={colors.textVariant} />
+      </Pressable>
+      <Pressable accessibilityRole="button" onPress={() => router.push('/models-discover')} style={[styles.card, styles.linkCard, { borderColor: colors.outline, backgroundColor: colors.containerLow }]}>
+        <Text style={[styles.cardTitle, { color: colors.text }]}>Browse model catalog</Text>
+        <Icon name="chevron-right" size={20} color={colors.textVariant} />
+      </Pressable>
+      <Pressable accessibilityRole="button" onPress={() => router.push('/downloads')} style={[styles.card, styles.linkCard, { borderColor: colors.outline, backgroundColor: colors.containerLow }]}>
+        <Text style={[styles.cardTitle, { color: colors.text }]}>Downloads</Text>
+        <Icon name="chevron-right" size={20} color={colors.textVariant} />
+      </Pressable>
       <Pressable accessibilityRole="button" onPress={() => router.push('/generation')} style={[styles.card, styles.linkCard, { borderColor: colors.outline, backgroundColor: colors.containerLow }]}>
         <Text style={[styles.cardTitle, { color: colors.text }]}>Answer settings</Text>
         <Icon name="chevron-right" size={20} color={colors.textVariant} />
@@ -88,6 +99,7 @@ export default function Models() {
         <Icon name="chevron-right" size={20} color={colors.textVariant} />
       </Pressable>
     </View> : <View style={styles.section}>
+      {tab === 'available' && <Button quiet label="Browse full catalog" onPress={() => router.push('/models-discover')} />}
       {shown.length === 0 && <View style={[styles.card, { borderColor: colors.outline, backgroundColor: colors.containerLow }]}>
         <Text style={[styles.cardTitle, { color: colors.text }]}>No installed models</Text>
         <Text style={[styles.cardMeta, { color: colors.textVariant }]}>Keyword search works without a model. Add one from Available to enable on-device answers.</Text>
@@ -131,7 +143,7 @@ export default function Models() {
               {phase.status === 'downloading' && <OutlineButton label="Cancel" onPress={() => cancel(entry)} />}
               {installed && entry.purpose === 'generation' && !isDefault && <GoldButton label="Use for chat" onPress={() => void chooseDefault(entry)} />}
               {installed && <OutlineButton label="Delete" tone="error" onPress={() => void remove(entry)} />}
-              <Pressable accessibilityRole="button" accessibilityLabel={`Details for ${entry.name}`} onPress={() => setDetails(entry)} hitSlop={8} style={styles.detailsButton}>
+              <Pressable accessibilityRole="button" accessibilityLabel={`Details for ${entry.name}`} onPress={() => router.push({ pathname: '/model/[id]', params: { id: entry.id } })} hitSlop={8} style={styles.detailsButton}>
                 <Icon name="information-outline" size={18} color={colors.textVariant} />
               </Pressable>
             </View>
@@ -140,21 +152,6 @@ export default function Models() {
       })}
     </View>}
 
-    <Dialog visible={details !== null} title={details?.name ?? 'Model'} onClose={() => setDetails(null)}>
-      {details && <>
-        <Copy muted>{details.description}</Copy>
-        <Copy variant="mono" muted>
-          {PURPOSE_LABEL[details.purpose]} · {details.quantization} · {details.license} · {Math.round(details.size / MB)} MB download
-        </Copy>
-        <Copy variant="mono" muted>
-          {details.purpose === 'speech' ? 'Audio model' : `Context ${details.context} tokens`} · {details.minRamGB} GB+ device memory
-        </Copy>
-        <Copy variant="mono" selectable>SHA-256 {details.sha256}</Copy>
-        <Copy variant="mono" selectable>{details.url}</Copy>
-        <Copy muted>Downloads are verified against this SHA-256 before install. The memory figure is a recommendation; available app memory is lower.</Copy>
-      </>}
-      <Button quiet label="Close" onPress={() => setDetails(null)} />
-    </Dialog>
   </Page>;
 }
 
