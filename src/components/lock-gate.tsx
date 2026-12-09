@@ -1,8 +1,13 @@
 import { useEffect, useState, type PropsWithChildren } from 'react';
-import { AppState, StyleSheet, TextInput } from 'react-native';
-import { Button, Copy, Gem, Heading, Notice, Page } from './atelier';
+import { AppState, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Button, Gem, Notice, Page } from './atelier';
+import { Icon } from './shell';
 import { isLockEnabled, verifyLockPin } from '@/features/lock/lock';
 import { useTheme } from '@/theme';
+
+const MIN_PIN = 4;
+const MAX_PIN = 8;
+const KEYS = [['1', '2', '3'], ['4', '5', '6'], ['7', '8', '9']] as const;
 
 export function LockGate({ children }: PropsWithChildren) {
   const { colors } = useTheme();
@@ -42,8 +47,20 @@ export function LockGate({ children }: PropsWithChildren) {
   if (checking) return null;
   if (!enabled || !locked) return children;
 
+  function press(digit: string) {
+    if (busy || pin.length >= MAX_PIN) return;
+    setPin((value) => `${value}${digit}`);
+    setError(false);
+  }
+
+  function backspace() {
+    if (busy) return;
+    setPin((value) => value.slice(0, -1));
+    setError(false);
+  }
+
   async function unlock() {
-    if (busy || pin.length < 4) return;
+    if (busy || pin.length < MIN_PIN) return;
     setBusy(true);
     setError(false);
     try {
@@ -59,19 +76,71 @@ export function LockGate({ children }: PropsWithChildren) {
     }
   }
 
-  return <Page>
-    <Gem />
-    <Heading title="Knoveliq is locked" caption="Enter your PIN to open your workspace." />
-    <TextInput value={pin} onChangeText={(value) => setPin(value.replace(/\D/g, '').slice(0, 8))}
-      secureTextEntry keyboardType="number-pad" accessibilityLabel="App PIN" placeholder="PIN"
-      placeholderTextColor={colors.muted}
-      style={[styles.input, { color: colors.text, borderColor: colors.border, backgroundColor: colors.card }]} />
-    {error && <Notice error message="That PIN did not match." />}
-    <Button label={busy ? 'Unlocking…' : 'Unlock'} disabled={busy || pin.length < 4} onPress={() => void unlock()} />
-    <Copy variant="mono" muted>Convenience lock. Your library stays encrypted on this device.</Copy>
+  const dotCount = Math.max(6, pin.length);
+
+  return <Page contentStyle={styles.page}>
+    <View style={styles.top}>
+      <Gem size={44} />
+      <View style={styles.heading}>
+        <Text accessibilityRole="header" style={[styles.title, { color: colors.text }]}>Knoveliq is locked</Text>
+        <Text style={[styles.caption, { color: colors.textVariant }]}>Enter your vault PIN to open your workspace.</Text>
+      </View>
+      <View accessible accessibilityLabel={`${pin.length} of ${dotCount} PIN digits entered`} style={styles.dots}>
+        {Array.from({ length: dotCount }, (_, index) => <View key={index} style={[styles.dot, {
+          backgroundColor: index < pin.length ? colors.gold : 'transparent',
+          borderColor: index < pin.length ? colors.gold : colors.outline,
+        }]} />)}
+      </View>
+      {error && <Notice error message="That PIN did not match." />}
+    </View>
+
+    <View style={styles.keypad}>
+      {KEYS.map((row) => <View key={row.join('')} style={styles.keyRow}>
+        {row.map((digit) => <Key key={digit} digit={digit} disabled={busy} onPress={() => press(digit)} />)}
+      </View>)}
+      <View style={styles.keyRow}>
+        <View style={styles.keySpacer} />
+        <Key digit="0" disabled={busy} onPress={() => press('0')} />
+        <Pressable accessibilityRole="button" accessibilityLabel="Delete digit" disabled={busy} onPress={backspace}
+          style={({ pressed }) => [styles.key, { borderColor: colors.outline, opacity: busy ? 0.5 : pressed ? 0.75 : 1 }, styles.backspace]}>
+          <Icon name="backspace-outline" size={22} color={colors.textVariant} />
+        </Pressable>
+      </View>
+    </View>
+
+    <View style={styles.footer}>
+      <Button label={busy ? 'Unlocking…' : 'Unlock'} disabled={busy || pin.length < MIN_PIN} onPress={() => void unlock()} />
+      <Text style={[styles.note, { color: colors.textVariant }]}>Convenience lock. Your library stays encrypted on this device.</Text>
+    </View>
   </Page>;
 }
 
+function Key({ digit, disabled, onPress }: { digit: string; disabled: boolean; onPress: () => void }) {
+  const { colors } = useTheme();
+  return <Pressable accessibilityRole="button" accessibilityLabel={`Digit ${digit}`} disabled={disabled} onPress={onPress}
+    style={({ pressed }) => [styles.key, {
+      borderColor: colors.outline,
+      backgroundColor: colors.containerLow,
+      opacity: disabled ? 0.5 : pressed ? 0.75 : 1,
+    }]}>
+    <Text style={[styles.keyLabel, { color: colors.text }]}>{digit}</Text>
+  </Pressable>;
+}
+
 const styles = StyleSheet.create({
-  input: { minHeight: 48, borderWidth: 1, borderRadius: 18, paddingHorizontal: 16, fontFamily: 'Manrope_400Regular', fontSize: 18, textAlign: 'center' },
+  page: { flexGrow: 1, justifyContent: 'space-between', paddingTop: 24, paddingBottom: 24, gap: 24 },
+  top: { alignItems: 'center', gap: 14 },
+  heading: { alignItems: 'center', gap: 6 },
+  title: { fontFamily: 'Fraunces_500Medium', fontSize: 26, lineHeight: 32, textAlign: 'center' },
+  caption: { fontFamily: 'Manrope_400Regular', fontSize: 14, lineHeight: 20, textAlign: 'center' },
+  dots: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 2 },
+  dot: { width: 9, height: 9, borderRadius: 5, borderWidth: 1 },
+  keypad: { width: '100%', maxWidth: 280, alignSelf: 'center', gap: 12 },
+  keyRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  key: { width: 72, height: 64, borderRadius: 20, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  keySpacer: { width: 72, height: 64 },
+  keyLabel: { fontFamily: 'Fraunces_500Medium', fontSize: 24, lineHeight: 30 },
+  backspace: { borderWidth: 0, backgroundColor: 'transparent' },
+  footer: { gap: 12 },
+  note: { fontFamily: 'Manrope_400Regular', fontSize: 12, lineHeight: 16, textAlign: 'center' },
 });
