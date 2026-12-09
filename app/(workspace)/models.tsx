@@ -86,6 +86,10 @@ export default function Models() {
         <Text style={[styles.cardTitle, { color: colors.text }]}>Downloads</Text>
         <Icon name="chevron-right" size={20} color={colors.textVariant} />
       </Pressable>
+      <Pressable accessibilityRole="button" onPress={() => router.push('/resourcemanager')} style={[styles.card, styles.linkCard, { borderColor: colors.outline, backgroundColor: colors.containerLow }]}>
+        <Text style={[styles.cardTitle, { color: colors.text }]}>Resource manager</Text>
+        <Icon name="chevron-right" size={20} color={colors.textVariant} />
+      </Pressable>
       <Pressable accessibilityRole="button" onPress={() => router.push('/generation')} style={[styles.card, styles.linkCard, { borderColor: colors.outline, backgroundColor: colors.containerLow }]}>
         <Text style={[styles.cardTitle, { color: colors.text }]}>Answer settings</Text>
         <Icon name="chevron-right" size={20} color={colors.textVariant} />

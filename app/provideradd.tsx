@@ -13,10 +13,10 @@ const KEY_REF = 'knoveliq.provider.key.active';
 export default function ProviderAdd() {
   const router = useRouter();
   const { colors } = useTheme();
-  const { edit } = useLocalSearchParams<{ edit?: string }>();
+  const { edit, kind: kindParam } = useLocalSearchParams<{ edit?: string; kind?: string }>();
   const editing = edit === '1';
   const [label, setLabel] = useState('');
-  const [kind, setKind] = useState<'cloud' | 'home'>('cloud');
+  const [kind, setKind] = useState<'cloud' | 'home'>(kindParam === 'home' ? 'home' : 'cloud');
   const [baseUrl, setBaseUrl] = useState('');
   const [model, setModel] = useState('');
   const [apiKey, setApiKey] = useState('');
@@ -121,8 +121,10 @@ export default function ProviderAdd() {
     overlay={<View style={[styles.footer, { borderTopColor: colors.outline, backgroundColor: colors.background }]}>
       <Button label={saving ? 'Saving…' : 'Save provider'} disabled={!complete || saving} onPress={() => void save()} />
     </View>}>
-    <DetailHeader title={editing ? 'Edit provider' : 'Add provider'} onBack={() => router.canGoBack() ? router.back() : router.replace('/providers')} />
-    <Text style={[styles.mono, { color: colors.open }]}>Open mode · External API</Text>
+    <DetailHeader title={editing ? 'Edit provider' : kind === 'home' ? 'Home server' : 'Add provider'} onBack={() => router.canGoBack() ? router.back() : router.replace('/providers')} />
+    <Text style={[styles.mono, { color: kind === 'home' ? colors.homeNetwork : colors.open }]}>
+      {kind === 'home' ? 'Home network · LAN API' : 'Open mode · External API'}
+    </Text>
 
     <Field label="Provider name" value={label} onChangeText={setLabel} placeholder="e.g. OpenRouter" autoCapitalize="sentences" />
     <View style={styles.kinds}>

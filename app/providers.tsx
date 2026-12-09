@@ -84,6 +84,18 @@ export default function Providers() {
       <Icon name="chevron-right" size={20} color={colors.textVariant} />
     </Pressable>
 
+    <Pressable accessibilityRole="button" onPress={() => router.push('/homeserver')}
+      style={({ pressed }) => [styles.addCard, { borderColor: colors.outline, backgroundColor: colors.containerLow, opacity: pressed ? 0.75 : 1 }]}>
+      <View style={styles.addMain}>
+        <Icon name="router" size={20} color={colors.homeNetwork} />
+        <View style={styles.cardText}>
+          <Text style={[styles.addTitle, { color: colors.text }]}>Home network server</Text>
+          <Text style={[styles.body, { color: colors.textVariant }]}>Keep requests on your local Wi-Fi network.</Text>
+        </View>
+      </View>
+      <Icon name="chevron-right" size={20} color={colors.textVariant} />
+    </Pressable>
+
     <View style={[styles.note, { borderColor: colors.outline, backgroundColor: colors.container }]}>
       <Text style={[styles.eyebrow, { color: colors.accent }]}>HOW IT WORKS</Text>
       <Text style={[styles.body, { color: colors.textVariant }]}>
