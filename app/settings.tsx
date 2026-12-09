@@ -126,6 +126,7 @@ export default function Settings() {
       <View style={[styles.card, { borderColor: colors.outline, backgroundColor: colors.containerLow }]}>
         <SettingsRow label="Execution mode" value={MODE_LABEL[mode]} onPress={() => setModeOpen(true)} />
         {mode !== 'sealed' && <SettingsRow label="Remote provider" value={provider?.label ?? 'Not configured'} onPress={() => router.push('/providers')} />}
+        <SettingsRow label="Device sync" value="Planned" onPress={() => router.push('/devicesync')} />
         <SettingsRow label="App lock" value={lockEnabled ? 'On' : 'Off'} onPress={() => router.push('/applock')} last />
       </View>
     </View>
@@ -139,6 +140,7 @@ export default function Settings() {
         <SettingsRow label="Knowledge map" onPress={() => router.push('/graph')} />
         <SettingsRow label="Compare models" onPress={() => router.push('/compare')} />
         <SettingsRow label="Voice transcription" onPress={() => router.push('/voice')} />
+        <SettingsRow label="Voice playback" value="Planned" onPress={() => router.push('/voicesettings')} />
         <SettingsRow label="Study tools" onPress={() => router.push('/study')} last />
       </View>
     </View>

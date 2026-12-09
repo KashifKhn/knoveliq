@@ -41,7 +41,7 @@ export default function VoiceScreen() {
         <Icon name="shield-check-outline" size={14} color={colors.sealed} />
         <Text style={[styles.pillLabel, { color: colors.sealed }]}>Offline voice · Sealed</Text>
       </View>
-      <Pressable accessibilityRole="button" accessibilityLabel="Voice settings" onPress={() => router.push('/settings')} style={[styles.roundButton, { borderColor: colors.outline, backgroundColor: colors.containerLow }]}>
+      <Pressable accessibilityRole="button" accessibilityLabel="Voice settings" onPress={() => router.push('/voicesettings')} style={[styles.roundButton, { borderColor: colors.outline, backgroundColor: colors.containerLow }]}>
         <Icon name="tune-variant" size={20} color={colors.textVariant} />
       </Pressable>
     </View>
