@@ -2,7 +2,7 @@ import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { Button, Card, Chip, Copy, Dialog, EmptyState, Field, MenuRow, Notice, Page, Progress } from '@/components/atelier';
-import { CollectionTile, FloatingAction, Icon, IconButton, PreviewRow, SearchField, SectionRow, SoftChip, WorkspaceHeader } from '@/components/shell';
+import { CollectionTile, Icon, IconButton, PreviewRow, SearchField, SectionRow, SoftChip, WorkspaceHeader } from '@/components/shell';
 import { useLibrary } from '@/features/library/useLibrary';
 import { useTheme } from '@/theme';
 import { formatCount } from '@/format';
@@ -40,13 +40,15 @@ export default function Library() {
   const tileWidth = compact ? (width - 40 - 12) / 2 : width - 40;
   const visibleDocuments = documents.slice(0, 4);
 
-  return <Page tabs contentStyle={styles.content}
-    overlay={<FloatingAction label="Import" onPress={() => setAddOpen(true)} disabled={library.importState.busy} />}>
+  return <Page tabs contentStyle={styles.content}>
     <WorkspaceHeader title="Library"
       subtitle={`${formatCount(documents.length, 'document')} · ${formatCount(collections.length, 'collection')}`}
-      right={<IconButton name={compact ? 'view-agenda-outline' : 'view-grid-outline'} label="Toggle grid or list view" onPress={() => setCompact((value) => !value)} />} />
+      right={<View style={styles.headerActions}>
+        <IconButton name="plus" label="Import or scan" onPress={() => setAddOpen(true)} />
+        <IconButton name={compact ? 'view-agenda-outline' : 'view-grid-outline'} label="Toggle grid or list view" onPress={() => setCompact((value) => !value)} />
+      </View>} />
 
-    <SearchField value={query} onChangeText={setQuery} placeholder="Search your knowledge"
+    <SearchField value={query} onChangeText={setQuery} placeholder="Search library"
       trailing={<SoftChip label="No AI needed" />} />
 
     {library.importState.message && <Notice message={library.importState.message} error={library.importState.error} />}
@@ -64,7 +66,7 @@ export default function Library() {
       <View style={styles.section}>
         <SectionRow title="Collections" actionLabel="New collection" onAction={() => setCreateOpen(true)} />
         {collections.length === 0
-          ? <CollectionTile icon="folder-outline" name="No collections yet" meta="Create one to group documents" localOnly={false} width={tileWidth} onPress={() => setCreateOpen(true)} />
+          ? <CollectionTile icon="folder-outline" name="No collections yet" meta="Create one to group documents" localOnly={false} width={width - 40} onPress={() => setCreateOpen(true)} />
           : <View style={styles.grid}>
             {collections.map((collection, index) => <CollectionTile key={collection.id}
               icon={COLLECTION_ICONS[index % COLLECTION_ICONS.length] ?? 'folder-outline'}
@@ -92,7 +94,6 @@ export default function Library() {
           </Pressable>)}
       </View>
 
-      <Button quiet label="Scan a page with the camera" onPress={() => router.push('/ocr')} />
     </>}
 
     <Dialog visible={addOpen} title="Add to library" onClose={() => setAddOpen(false)}>
@@ -150,7 +151,8 @@ export default function Library() {
 }
 
 const styles = StyleSheet.create({
-  content: { paddingTop: 24, paddingBottom: 152, gap: 24 },
+  content: { paddingTop: 24, paddingBottom: 120, gap: 24 },
+  headerActions: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   section: { gap: 12 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, alignItems: 'center' },
