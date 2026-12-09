@@ -32,7 +32,7 @@ export default function VoiceSettings() {
           No speech model is installed. Install Whisper Tiny English from Models to transcribe WAV audio on this device.
         </Text>}
       <View style={styles.split}>
-        <Button quiet label={speech ? 'Open Voice' : 'Open Models'} onPress={() => router.push(speech ? '/voice' : '/models')} />
+        {speech && <Button quiet label="Open Voice" onPress={() => router.push('/voice')} />}
         <Button quiet label="Open Models" onPress={() => router.push('/models')} />
       </View>
     </View>

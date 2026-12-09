@@ -55,7 +55,7 @@ export default function Appearance() {
               opacity: pressed ? 0.8 : 1,
             }]}>
             <ThemeSwatch kind={option.value} />
-            <Text style={[styles.themeLabel, { color: selected ? colors.accent : colors.textVariant }]}>{option.label}</Text>
+            <Text numberOfLines={2} style={[styles.themeLabel, { color: selected ? colors.accent : colors.textVariant }]}>{option.label}</Text>
           </Pressable>;
         })}
       </View>
@@ -118,7 +118,7 @@ const styles = StyleSheet.create({
   sectionHeading: { fontFamily: 'Fraunces_500Medium', fontSize: 18, lineHeight: 24 },
   themes: { flexDirection: 'row', gap: 8 },
   themeCard: { flex: 1, borderRadius: 20, padding: 8, alignItems: 'center', gap: 8 },
-  themeLabel: { fontFamily: 'Manrope_500Medium', fontSize: 13, lineHeight: 18, letterSpacing: 0.1, textAlign: 'center' },
+  themeLabel: { width: '100%', fontFamily: 'Manrope_500Medium', fontSize: 13, lineHeight: 18, letterSpacing: 0.1, textAlign: 'center' },
   swatch: { width: '100%', height: 88, borderRadius: 12, borderWidth: 1, padding: 8, justifyContent: 'space-between' },
   swatchRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   swatchHalf: { flex: 1, height: '100%', padding: 8, justifyContent: 'space-between' },

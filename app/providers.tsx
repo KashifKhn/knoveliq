@@ -124,7 +124,7 @@ const styles = StyleSheet.create({
   outlineButton: { minHeight: 44, paddingHorizontal: 12, borderRadius: 16, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   outlineLabel: { fontFamily: 'Manrope_600SemiBold', fontSize: 13, lineHeight: 18 },
   addCard: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, borderWidth: 1, borderRadius: 20, padding: 16 },
-  addMain: { flexDirection: 'row', alignItems: 'center', gap: 12, flex: 1, minWidth: 0 },
+  addMain: { flexDirection: 'row', alignItems: 'flex-start', gap: 12, flex: 1, minWidth: 0 },
   addTitle: { fontFamily: 'Manrope_600SemiBold', fontSize: 14, lineHeight: 20, letterSpacing: 0.1 },
   note: { borderWidth: 1, borderRadius: 20, padding: 16, gap: 8 },
   eyebrow: { fontFamily: 'Manrope_500Medium', fontSize: 11, lineHeight: 14, letterSpacing: 0.2 },

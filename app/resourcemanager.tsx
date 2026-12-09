@@ -50,8 +50,8 @@ export default function ResourceManager() {
           style={({ pressed }) => [styles.row, { borderColor: colors.outline, backgroundColor: colors.containerLow, opacity: pressed ? 0.75 : 1 }]}>
           <View style={styles.rowMain}>
             <View style={styles.rowText}>
-              <Text style={[styles.rowTitle, { color: colors.text }]} numberOfLines={1}>{entry.name}</Text>
-              <Text style={[styles.mono, { color: colors.textVariant }]} numberOfLines={1}>
+              <Text style={[styles.rowTitle, { color: colors.text }]} numberOfLines={2}>{entry.name}</Text>
+              <Text style={[styles.mono, { color: colors.textVariant }]} numberOfLines={2}>
                 {entry.minRamGB} GB RAM · {(entry.size / GB).toFixed(2)} GB disk · {entry.purpose}
               </Text>
             </View>

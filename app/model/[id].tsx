@@ -57,7 +57,6 @@ export default function ModelDetails() {
       <View style={styles.heroTop}>
         <View style={styles.heroName}>
           <Text accessibilityRole="header" style={[styles.name, { color: dark ? colors.text : colors.brandDepth }]}>{entry.name}</Text>
-          {installed && <Icon name="check-decagram-outline" size={20} color={colors.sealed} />}
         </View>
         <Tag label={tag} tone={tone} />
       </View>

@@ -75,7 +75,7 @@ export default function Downloads() {
       <Text accessibilityRole="header" style={[styles.sectionHeading, { color: colors.text }]}>Available</Text>
       {available.map(({ entry }) => <View key={entry.id} style={[styles.row, { borderColor: colors.outline, backgroundColor: colors.containerLow }]}>
         <View style={styles.cardInfo}>
-          <Text style={[styles.cardTitle, { color: colors.text }]} numberOfLines={1}>{entry.name}</Text>
+          <Text style={[styles.cardTitle, { color: colors.text }]} numberOfLines={2}>{entry.name}</Text>
           <Text style={[styles.mono, { color: colors.textVariant }]}>{(entry.size / GB).toFixed(2)} GB · {entry.quantization}</Text>
         </View>
         <Pressable accessibilityRole="button" onPress={() => void download(entry)} style={[styles.outlineButton, { borderColor: colors.outline }]}>
