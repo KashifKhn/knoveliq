@@ -1,8 +1,8 @@
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { Button, Dialog, Divider, MenuRow, Notice, Page, Progress } from '@/components/atelier';
-import { DetailHeader, Icon, SettingsRow, TabsPill } from '@/components/shell';
+import { Button, Dialog, MenuRow, Page, Progress } from '@/components/atelier';
+import { DetailHeader, Icon, SettingsRow } from '@/components/shell';
 import { useWorkspace, type ExecutionMode } from '@/features/workspace/state';
 import { workspace, type ProviderConfig } from '@/database/workspace';
 import { modelsDiskBytes } from '@/models/downloader';
@@ -23,26 +23,25 @@ const MODE_LABEL: Record<ExecutionMode, string> = {
   home: 'Home network',
 };
 
-const TEXT_LABEL: Record<TextSize, string> = {
-  regular: 'Compact (16sp)',
-  large: 'Standard (18sp)',
-  larger: 'Large (21sp)',
+const THEME_LABEL: Record<ThemeChoice, string> = {
+  dark: 'Aurum Night',
+  light: 'Ivory Atelier',
+  system: 'System',
 };
 
-const THEME_TABS = [
-  { value: 'dark', label: 'Dark' },
-  { value: 'light', label: 'Light' },
-  { value: 'system', label: 'System' },
-] as const;
+const SIZE_LABEL: Record<TextSize, string> = {
+  regular: 'Compact',
+  large: 'Standard',
+  larger: 'Large',
+};
 
 const GB = 1024 * 1024 * 1024;
 
 export default function Settings() {
-  const { state, changeTheme, changeMode } = useWorkspace();
+  const { state, changeMode } = useWorkspace();
   const router = useRouter();
   const params = useLocalSearchParams<{ mode?: string }>();
   const { colors } = useTheme();
-  const [error, setError] = useState(false);
   const [modeOpen, setModeOpen] = useState(false);
   const [provider, setProvider] = useState<ProviderConfig | null>(null);
   const [storage, setStorage] = useState<{ documents: number; chunks: number; chats: number; messages: number; modelBytes: number } | null>(null);
@@ -75,29 +74,22 @@ export default function Settings() {
     if (params.mode === '1') setModeOpen(true);
   }, [params.mode]);
 
-  async function saveTheme(theme: ThemeChoice) {
-    setError(false);
-    try { await changeTheme(theme); } catch { setError(true); }
-  }
-
   const ready = state.status === 'ready';
   const mode: ExecutionMode = ready ? state.mode : 'sealed';
+  const theme = ready ? state.theme : 'system';
+  const textSize = ready ? state.textSize : 'regular';
   const usedGB = disk ? (disk.used / GB).toFixed(1) : '—';
   const totalGB = disk ? Math.max(1, Math.round(disk.total / GB)) : 12;
   const modelGB = storage ? (storage.modelBytes / GB).toFixed(1) : '0.0';
 
   return <Page contentStyle={styles.page}>
     <DetailHeader title="Settings" onBack={() => (router.canGoBack() ? router.back() : router.replace('/'))} />
-    {error && <Notice error message="Could not save your setting. Try again." />}
 
     <View style={styles.section}>
       <Text accessibilityRole="header" style={[styles.sectionHeading, { color: colors.text }]}>Appearance</Text>
       <View style={[styles.card, { borderColor: colors.outline, backgroundColor: colors.containerLow }]}>
-        <View style={styles.segmentPad}>
-          <TabsPill options={THEME_TABS} value={ready ? state.theme : 'system'} onChange={(value) => void saveTheme(value as ThemeChoice)} />
-        </View>
-        <Divider />
-        <SettingsRow label="Text size" value={ready ? TEXT_LABEL[state.textSize] : TEXT_LABEL.regular} onPress={() => router.push('/appearance')} last />
+        <SettingsRow label="Theme & text size" value={`${THEME_LABEL[theme]} · ${SIZE_LABEL[textSize]}`}
+          onPress={() => router.push('/appearance')} last />
       </View>
     </View>
 
@@ -188,7 +180,6 @@ const styles = StyleSheet.create({
   section: { gap: 8 },
   sectionHeading: { fontFamily: 'Fraunces_500Medium', fontSize: 18, lineHeight: 24 },
   card: { borderWidth: 1, borderRadius: 20, overflow: 'hidden' },
-  segmentPad: { padding: 12 },
   storageCard: { padding: 16, gap: 8 },
   storageTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
   storageRight: { flexDirection: 'row', alignItems: 'center', gap: 4 },

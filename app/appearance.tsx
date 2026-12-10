@@ -64,7 +64,7 @@ export default function Appearance() {
     <View style={[styles.card, { borderColor: colors.outline, backgroundColor: colors.containerLow }]}>
       <View style={styles.cardTop}>
         <Text accessibilityRole="header" style={[styles.cardTitle, { color: colors.text }]}>Reading size</Text>
-        <Text style={[styles.mono, { color: colors.accent }]}>{SIZE_LABEL[size]} ({Math.round(16 * textScaleFor(size))}px)</Text>
+        <Text style={[styles.mono, { color: colors.accent }]}>{SIZE_LABEL[size]} ({Math.round(16 * textScaleFor(size))}sp)</Text>
       </View>
       <View style={styles.sizes}>
         {textSizeOptions.map((option) => {
