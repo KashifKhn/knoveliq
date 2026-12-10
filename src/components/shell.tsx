@@ -4,6 +4,7 @@ import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { modeColor, radii, spacing, useTheme, type ExecutionTone } from '@/theme';
 import type { ReactNode } from 'react';
+import { useTapGuard } from './use-tap-guard';
 
 export type IconName = keyof typeof MaterialCommunityIcons.glyphMap;
 
@@ -54,6 +55,8 @@ export function SettingsRow({ label, value, description, onPress, danger, last, 
   accessory?: ReactNode;
 }) {
   const { colors } = useTheme();
+  const guard = useTapGuard();
+  const handlePress = onPress ? () => guard(onPress) : undefined;
   const content = <>
     <View style={styles.settingsMain}>
       <Text numberOfLines={1} style={[styles.settingsLabel, { color: danger ? colors.error : colors.text }]}>{label}</Text>
@@ -64,7 +67,7 @@ export function SettingsRow({ label, value, description, onPress, danger, last, 
   </>;
   const base = [styles.settingsRow, !last && { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.outline }];
   if (!onPress) return <View style={base}>{content}</View>;
-  return <Pressable accessibilityRole="button" accessibilityLabel={value ? `${label}, ${value}` : label} onPress={onPress}
+  return <Pressable accessibilityRole="button" accessibilityLabel={value ? `${label}, ${value}` : label} onPress={handlePress}
     style={({ pressed }) => [...base, { opacity: pressed ? 0.65 : 1 }]}>{content}</Pressable>;
 }
 
@@ -161,7 +164,8 @@ export function SoftChip({ label }: { label: string }) {
 
 export function QuickCard({ icon, label, onPress }: { icon: IconName; label: string; onPress: () => void }) {
   const { colors } = useTheme();
-  return <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress}
+  const guard = useTapGuard();
+  return <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={() => guard(onPress)}
     style={({ pressed }) => [styles.quickCard, { borderColor: colors.outline, backgroundColor: colors.containerLow, opacity: pressed ? 0.75 : 1 }]}>
     <Icon name={icon} size={20} color={colors.accent} />
     <Text style={[styles.quickLabel, { color: colors.text }]}>{label}</Text>
@@ -179,6 +183,8 @@ export function PreviewRow({ dot, icon, title, subtitle, trailing, trailingNode,
   onLongPress?: () => void;
 }) {
   const { colors } = useTheme();
+  const guard = useTapGuard();
+  const handlePress = onPress ? () => guard(onPress) : undefined;
   const lead = dot
     ? <View style={[styles.dot, { backgroundColor: dot }]} />
     : icon
@@ -194,7 +200,7 @@ export function PreviewRow({ dot, icon, title, subtitle, trailing, trailingNode,
   </>;
   const style = [styles.previewRow, { borderColor: colors.outline, backgroundColor: colors.containerLow }];
   if (!onPress && !onLongPress) return <View style={style}>{content}</View>;
-  return <Pressable accessibilityRole="button" accessibilityLabel={title} onPress={onPress} onLongPress={onLongPress} delayLongPress={400}
+  return <Pressable accessibilityRole="button" accessibilityLabel={title} onPress={handlePress} onLongPress={onLongPress} delayLongPress={400}
     style={({ pressed }) => [...style, { opacity: pressed ? 0.75 : 1 }]}>{content}</Pressable>;
 }
 
@@ -207,7 +213,8 @@ export function CollectionTile({ icon, name, meta, localOnly, width, onPress }: 
   onPress?: () => void;
 }) {
   const { colors } = useTheme();
-  return <Pressable accessibilityRole="button" accessibilityLabel={`${name}, ${meta}`} onPress={onPress}
+  const guard = useTapGuard();
+  return <Pressable accessibilityRole="button" accessibilityLabel={`${name}, ${meta}`} onPress={onPress ? () => guard(onPress) : undefined}
     style={({ pressed }) => [styles.collectionTile, {
       width,
       borderColor: colors.outline,

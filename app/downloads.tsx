@@ -6,6 +6,7 @@ import { Notice, Page, Progress } from '@/components/atelier';
 import { DetailHeader, Icon, Tag } from '@/components/shell';
 import { useModels } from '@/features/models/useModels';
 import { useTheme } from '@/theme';
+import { useTapGuard } from '@/components/use-tap-guard';
 
 const GB = 1024 * 1024 * 1024;
 const MB = 1024 * 1024;
@@ -13,6 +14,7 @@ const MB = 1024 * 1024;
 export default function Downloads() {
   const router = useRouter();
   const { colors } = useTheme();
+  const guard = useTapGuard();
   const { models, error, download, cancel } = useModels();
   const [free, setFree] = useState<number | null>(null);
 
@@ -61,7 +63,7 @@ export default function Downloads() {
       <Text accessibilityRole="header" style={[styles.sectionHeading, { color: colors.text }]}>Verified</Text>
       {verified.length === 0
         ? <Text style={[styles.body, { color: colors.textVariant }]}>No models installed yet.</Text>
-        : verified.map(({ entry }) => <Pressable key={entry.id} accessibilityRole="button" onPress={() => router.push({ pathname: '/model/[id]', params: { id: entry.id } })}
+        : verified.map(({ entry }) => <Pressable key={entry.id} accessibilityRole="button" onPress={() => guard(() => router.push({ pathname: '/model/[id]', params: { id: entry.id } }))}
           style={({ pressed }) => [styles.row, { borderColor: colors.outline, backgroundColor: colors.containerLow, opacity: pressed ? 0.75 : 1 }]}>
           <View style={styles.cardInfo}>
             <Text style={[styles.cardTitle, { color: colors.text }]} numberOfLines={1}>{entry.name}</Text>

@@ -7,6 +7,7 @@ import { useLibrary } from '@/features/library/useLibrary';
 import { workspace, type DocumentStatus } from '@/database/workspace';
 import { formatCount } from '@/format';
 import { useTheme } from '@/theme';
+import { useTapGuard } from '@/components/use-tap-guard';
 
 type Filter = 'all' | 'pdf' | 'markdown' | 'text' | 'local';
 type Sort = 'recent' | 'name';
@@ -34,6 +35,7 @@ function iconOf(mime: string): IconName {
 export default function AllDocuments() {
   const router = useRouter();
   const { colors } = useTheme();
+  const guard = useTapGuard();
   const library = useLibrary('');
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<Filter>('all');
@@ -63,7 +65,7 @@ export default function AllDocuments() {
 
   return <Page contentStyle={styles.page}>
     <DetailHeader title="All documents" onBack={() => (router.canGoBack() ? router.back() : router.replace('/library'))}
-      right={<IconButton name="plus" label="Import documents" onPress={() => router.navigate('/library')} />} />
+      right={<IconButton name="plus" label="Import documents" onPress={() => router.navigate({ pathname: '/library', params: { import: '1' } })} />} />
 
     <SearchField value={query} onChangeText={setQuery} placeholder="Filter by title" />
 
@@ -93,7 +95,7 @@ export default function AllDocuments() {
     {visible.length === 0
       ? <EmptyState title="No documents" body="Import a PDF, TXT or Markdown file to get started. No AI model is needed." actionLabel="Open Library" onAction={() => router.navigate('/library')} />
       : visible.map((document) => <Pressable key={document.id} accessibilityRole="button" accessibilityLabel={document.name}
-        onPress={() => router.push({ pathname: '/document/[id]', params: { id: String(document.id) } })}
+        onPress={() => guard(() => router.push({ pathname: '/document/[id]', params: { id: String(document.id) } }))}
         onLongPress={() => setMenuFor(document)} delayLongPress={400}
         style={({ pressed }) => [styles.row, { borderColor: colors.outline, backgroundColor: colors.containerLow, opacity: pressed ? 0.75 : 1 }]}>
         <View style={styles.rowMain}>

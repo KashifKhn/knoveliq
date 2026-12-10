@@ -5,6 +5,7 @@ import { Notice, Page, Progress } from '@/components/atelier';
 import { DetailHeader, Icon, IconButton, SearchField, Tag } from '@/components/shell';
 import { useModels } from '@/features/models/useModels';
 import { useTheme } from '@/theme';
+import { useTapGuard } from '@/components/use-tap-guard';
 
 const GB = 1024 * 1024 * 1024;
 const MB = 1024 * 1024;
@@ -20,6 +21,7 @@ type Filter = typeof FILTERS[number]['value'];
 export default function ModelsDiscover() {
   const router = useRouter();
   const { colors } = useTheme();
+  const guard = useTapGuard();
   const { models, error, download, cancel } = useModels();
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<Filter>('all');
@@ -55,7 +57,7 @@ export default function ModelsDiscover() {
       const tag = installed ? 'Installed' : entry.minRamGB >= 8 ? 'Too large' : entry.minRamGB >= 6 ? 'May be slow' : 'Fits RAM';
       const tone = installed ? 'sealed' : entry.minRamGB >= 8 ? 'error' : entry.minRamGB >= 6 ? 'warning' : 'sealed';
       return <Pressable key={entry.id} accessibilityRole="button" accessibilityLabel={entry.name}
-        onPress={() => router.push({ pathname: '/model/[id]', params: { id: entry.id } })}
+        onPress={() => guard(() => router.push({ pathname: '/model/[id]', params: { id: entry.id } }))}
         style={({ pressed }) => [styles.card, { borderColor: colors.outline, backgroundColor: colors.containerLow, opacity: pressed ? 0.8 : 1 }]}>
         <View style={styles.cardTop}>
           <View style={styles.cardInfo}>
@@ -72,7 +74,7 @@ export default function ModelsDiscover() {
           <Text style={[styles.mono, { color: colors.textVariant }]}>{Math.round(phase.received / MB)} / {Math.round((phase.total > 0 ? phase.total : entry.size) / MB)} MB</Text>
         </>}
         <View style={styles.actions}>
-          <Pressable accessibilityRole="button" onPress={() => void (downloading ? cancel(entry) : installed ? router.push({ pathname: '/model/[id]', params: { id: entry.id } }) : download(entry))}
+          <Pressable accessibilityRole="button" onPress={() => void (downloading ? cancel(entry) : installed ? guard(() => router.push({ pathname: '/model/[id]', params: { id: entry.id } })) : download(entry))}
             style={[styles.actionButton, { borderColor: colors.outline, backgroundColor: colors.container }]}>
             <Icon name={downloading ? 'close' : installed ? 'information-outline' : 'download'} size={18} color={colors.accent} />
             <Text style={[styles.actionLabel, { color: colors.accent }]}>{downloading ? 'Cancel' : installed ? 'Details' : 'Download'}</Text>

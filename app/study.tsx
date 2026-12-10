@@ -5,6 +5,7 @@ import { Button, Notice, Page } from '@/components/atelier';
 import { DetailHeader, Icon, PreviewRow, Tag, type IconName } from '@/components/shell';
 import { workspace, type FlashcardRow, type NoteRow, type PromptRow, type QuizItemRow } from '@/database/workspace';
 import { useTheme } from '@/theme';
+import { useTapGuard } from '@/components/use-tap-guard';
 
 const MODES: readonly { route: string; label: string; icon: IconName }[] = [
   { route: '/study-flashcards', label: 'Flashcards', icon: 'cards-outline' },
@@ -16,6 +17,7 @@ const MODES: readonly { route: string; label: string; icon: IconName }[] = [
 export default function Study() {
   const router = useRouter();
   const { colors, dark } = useTheme();
+  const guard = useTapGuard();
   const [cards, setCards] = useState<FlashcardRow[]>([]);
   const [notes, setNotes] = useState<NoteRow[]>([]);
   const [prompts, setPrompts] = useState<PromptRow[]>([]);
@@ -62,13 +64,13 @@ export default function Study() {
       <Text style={[styles.body, { color: colors.textVariant }]}>
         {cards.length > 0 ? 'Resume reviewing your flashcards, then self-grade each one.' : 'Add your first flashcard to start reviewing.'}
       </Text>
-      <Button label={cards.length > 0 ? 'Resume flashcards' : 'Add a flashcard'} onPress={() => router.push('/study-flashcards')} />
+      <Button label={cards.length > 0 ? 'Resume flashcards' : 'Add a flashcard'} onPress={() => guard(() => router.push('/study-flashcards'))} />
     </View>
 
     <View style={styles.section}>
       <Text accessibilityRole="header" style={[styles.sectionHeading, { color: colors.text }]}>Study modes</Text>
       <View style={styles.modeGrid}>
-        {MODES.map((mode) => <Pressable key={mode.route} accessibilityRole="button" onPress={() => router.push(mode.route)}
+        {MODES.map((mode) => <Pressable key={mode.route} accessibilityRole="button" onPress={() => guard(() => router.push(mode.route))}
           style={({ pressed }) => [styles.modeCard, { borderColor: colors.outline, backgroundColor: colors.containerLow, opacity: pressed ? 0.75 : 1 }]}>
           <Icon name={mode.icon} size={22} color={colors.accent} />
           <View style={styles.modeText}>

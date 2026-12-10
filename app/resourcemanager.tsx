@@ -4,12 +4,14 @@ import { Notice, Page } from '@/components/atelier';
 import { DetailHeader, Icon, Tag } from '@/components/shell';
 import { useModels } from '@/features/models/useModels';
 import { useTheme } from '@/theme';
+import { useTapGuard } from '@/components/use-tap-guard';
 
 const GB = 1024 * 1024 * 1024;
 
 export default function ResourceManager() {
   const router = useRouter();
   const { colors } = useTheme();
+  const guard = useTapGuard();
   const { models, error, activeGeneration } = useModels();
   const installed = models.filter((row) => row.installed);
   const recommendedRam = installed.reduce((sum, row) => sum + row.entry.minRamGB, 0);
@@ -46,7 +48,7 @@ export default function ResourceManager() {
             <Icon name="chevron-right" size={18} color={colors.textVariant} />
           </Pressable>
         </View>
-        : installed.map(({ entry }) => <Pressable key={entry.id} accessibilityRole="button" onPress={() => router.push({ pathname: '/model/[id]', params: { id: entry.id } })}
+        : installed.map(({ entry }) => <Pressable key={entry.id} accessibilityRole="button" onPress={() => guard(() => router.push({ pathname: '/model/[id]', params: { id: entry.id } }))}
           style={({ pressed }) => [styles.row, { borderColor: colors.outline, backgroundColor: colors.containerLow, opacity: pressed ? 0.75 : 1 }]}>
           <View style={styles.rowMain}>
             <View style={styles.rowText}>

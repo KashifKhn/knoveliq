@@ -1,5 +1,5 @@
-import { useRouter } from 'expo-router';
-import { useState } from 'react';
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { Button, Card, Chip, Copy, Dialog, EmptyState, Field, MenuRow, Notice, Page, Progress } from '@/components/atelier';
 import { CollectionTile, Icon, IconButton, PreviewRow, SearchField, SectionRow, SoftChip, WorkspaceHeader } from '@/components/shell';
@@ -24,6 +24,7 @@ function iconOf(mime: string): 'file-pdf-box' | 'language-markdown' | 'file-docu
 
 export default function Library() {
   const router = useRouter();
+  const params = useLocalSearchParams<{ import?: string }>();
   const { colors } = useTheme();
   const { width } = useWindowDimensions();
   const [query, setQuery] = useState('');
@@ -33,6 +34,10 @@ export default function Library() {
   const [createOpen, setCreateOpen] = useState(false);
   const [collectionName, setCollectionName] = useState('');
   const library = useLibrary(query);
+
+  useEffect(() => {
+    if (params.import === '1') setAddOpen(true);
+  }, [params.import]);
   const searching = query.trim().length > 0;
 
   const documents = library.documents ?? [];

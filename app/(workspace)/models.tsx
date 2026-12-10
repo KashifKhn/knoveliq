@@ -8,6 +8,7 @@ import { Icon, IconButton, SectionRow, TabsPill, Tag, WorkspaceHeader } from '@/
 import { useModels } from '@/features/models/useModels';
 import type { CatalogEntry } from '@/models/catalog';
 import { useTheme } from '@/theme';
+import { useTapGuard } from '@/components/use-tap-guard';
 
 const GB = 1024 * 1024 * 1024;
 const MB = 1024 * 1024;
@@ -27,6 +28,7 @@ const PURPOSE_LABEL: Record<CatalogEntry['purpose'], string> = {
 export default function Models() {
   const router = useRouter();
   const { colors } = useTheme();
+  const guard = useTapGuard();
   const { models, error, download, cancel, remove, chooseDefault, activeGeneration } = useModels();
   const [tab, setTab] = useState<string>('installed');
   const [disk, setDisk] = useState<{ used: number; total: number } | null>(null);
@@ -144,7 +146,7 @@ export default function Models() {
               {phase.status === 'downloading' && <OutlineButton label="Cancel" onPress={() => cancel(entry)} />}
               {installed && entry.purpose === 'generation' && !isDefault && <GoldButton label="Use for chat" onPress={() => void chooseDefault(entry)} />}
               {installed && <OutlineButton label="Delete" tone="error" onPress={() => void remove(entry)} />}
-              <Pressable accessibilityRole="button" accessibilityLabel={`Details for ${entry.name}`} onPress={() => router.push({ pathname: '/model/[id]', params: { id: entry.id } })} hitSlop={8} style={styles.detailsButton}>
+              <Pressable accessibilityRole="button" accessibilityLabel={`Details for ${entry.name}`} onPress={() => guard(() => router.push({ pathname: '/model/[id]', params: { id: entry.id } }))} hitSlop={8} style={styles.detailsButton}>
                 <Icon name="information-outline" size={18} color={colors.textVariant} />
               </Pressable>
             </View>
