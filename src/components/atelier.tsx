@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type PropsWithChildren, type ReactNode } from 'react';
-import { Animated, Easing, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type StyleProp, type TextProps, type ViewStyle } from 'react-native';
+import { Animated, Easing, KeyboardAvoidingView, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type StyleProp, type TextProps, type ViewStyle } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Defs, LinearGradient, Path, Polygon, Rect, Stop } from 'react-native-svg';
 import { modeColor, radii, spacing, useTheme, type ExecutionTone } from '@/theme';
@@ -237,7 +237,7 @@ export function Dialog({ visible, title, children, onClose }: PropsWithChildren<
   const { colors } = useTheme();
   return <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose} statusBarTranslucent>
     <Pressable style={[styles.scrim, { backgroundColor: colors.scrim }]} onPress={onClose} accessibilityLabel="Close dialog" />
-    <View style={styles.sheetWrap} pointerEvents="box-none">
+    <KeyboardAvoidingView style={styles.sheetWrap} pointerEvents="box-none" behavior="padding">
       <View style={[styles.sheet, { backgroundColor: colors.surfaceHigh, borderColor: colors.border }]}>
         <View style={[styles.grabber, { backgroundColor: colors.border }]} />
         <View style={styles.sheetHeader}>
@@ -248,7 +248,7 @@ export function Dialog({ visible, title, children, onClose }: PropsWithChildren<
         </View>
         <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} contentContainerStyle={styles.sheetBody}>{children}</ScrollView>
       </View>
-    </View>
+    </KeyboardAvoidingView>
   </Modal>;
 }
 
