@@ -162,11 +162,16 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
           <h1 class="font-headline text-display-lg text-light-on-surface dark:text-dark-on-surface text-balance" data-design-text-token="display-lg">
             Good evening
           </h1>
+          <a href="../workspace-sheet-dark/WorkspaceSheetDark.html" class="self-start inline-flex items-center gap-xs px-md py-xs min-h-[36px] rounded-full bg-light-surface-container dark:bg-dark-surface-container border border-light-outline dark:border-dark-outline text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-on-surface dark:hover:text-dark-on-surface">
+            <span class="material-symbols-outlined text-[15px] text-light-accent-text dark:text-dark-accent-text">workspaces</span>
+            <span data-design-text-token="label-md">Personal Study</span>
+            <span class="material-symbols-outlined text-[16px]">expand_more</span>
+          </a>
         </div>
 
-        <button data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="button" aria-label="Settings" class="inline-flex items-center justify-center w-[48px] h-[48px] rounded-full bg-light-surface-container-low dark:bg-dark-surface-container-low text-light-on-surface-variant dark:text-dark-on-surface-variant border border-light-outline dark:border-dark-outline transition-colors duration-state-change hover:text-light-on-surface dark:hover:text-dark-on-surface shrink-0">
+        <a href="../settings-dark/SettingsDark.html" data-component-id="button-icon" data-component-type="button" data-component-variant="icon" aria-label="Settings" class="inline-flex items-center justify-center w-[48px] h-[48px] rounded-full bg-light-surface-container-low dark:bg-dark-surface-container-low text-light-on-surface-variant dark:text-dark-on-surface-variant border border-light-outline dark:border-dark-outline transition-colors duration-state-change hover:text-light-on-surface dark:hover:text-dark-on-surface shrink-0">
           <span class="material-symbols-outlined text-[20px]">settings</span>
-        </button>
+        </a>
       </header>
 
       <!-- Ask anything input bar -->
@@ -184,28 +189,28 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
 
       <!-- 2x2 Quick Action Cards -->
       <section aria-label="Quick actions" class="grid grid-cols-2 gap-md items-stretch">
-        <a href="#" data-component-id="card-interactive" data-component-type="card" data-component-variant="interactive" class="h-full min-h-[108px] rounded-card bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline dark:border-dark-outline p-lg flex flex-col justify-between gap-md transition-colors duration-state-change hover:bg-light-surface-container dark:hover:bg-dark-surface-container">
+        <a href="../new-chat-dark/NewChatDark.html" data-component-id="card-interactive" data-component-type="card" data-component-variant="interactive" class="h-full min-h-[108px] rounded-card bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline dark:border-dark-outline p-lg flex flex-col justify-between gap-md transition-colors duration-state-change hover:bg-light-surface-container dark:hover:bg-dark-surface-container">
           <span class="material-symbols-outlined text-[20px] text-light-accent-text dark:text-dark-accent-text">menu_book</span>
           <div class="flex flex-col gap-xs">
             <h2 class="font-body text-label-lg text-light-on-surface dark:text-dark-on-surface" data-design-text-token="label-lg">Chat with a document</h2>
           </div>
         </a>
 
-        <a href="#" data-component-id="card-interactive" data-component-type="card" data-component-variant="interactive" class="h-full min-h-[108px] rounded-card bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline dark:border-dark-outline p-lg flex flex-col justify-between gap-md transition-colors duration-state-change hover:bg-light-surface-container dark:hover:bg-dark-surface-container">
+        <a href="../knowledge-search-dark/KnowledgeSearchDark.html" data-component-id="card-interactive" data-component-type="card" data-component-variant="interactive" class="h-full min-h-[108px] rounded-card bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline dark:border-dark-outline p-lg flex flex-col justify-between gap-md transition-colors duration-state-change hover:bg-light-surface-container dark:hover:bg-dark-surface-container">
           <span class="material-symbols-outlined text-[20px] text-light-accent-text dark:text-dark-accent-text">search</span>
           <div class="flex flex-col gap-xs">
             <h2 class="font-body text-label-lg text-light-on-surface dark:text-dark-on-surface" data-design-text-token="label-lg">Search my library</h2>
           </div>
         </a>
 
-        <a href="#" data-component-id="card-interactive" data-component-type="card" data-component-variant="interactive" class="h-full min-h-[108px] rounded-card bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline dark:border-dark-outline p-lg flex flex-col justify-between gap-md transition-colors duration-state-change hover:bg-light-surface-container dark:hover:bg-dark-surface-container">
+        <a href="../doc-summary-dark/DocSummaryDark.html" data-component-id="card-interactive" data-component-type="card" data-component-variant="interactive" class="h-full min-h-[108px] rounded-card bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline dark:border-dark-outline p-lg flex flex-col justify-between gap-md transition-colors duration-state-change hover:bg-light-surface-container dark:hover:bg-dark-surface-container">
           <span class="material-symbols-outlined text-[20px] text-light-accent-text dark:text-dark-accent-text">article</span>
           <div class="flex flex-col gap-xs">
             <h2 class="font-body text-label-lg text-light-on-surface dark:text-dark-on-surface" data-design-text-token="label-lg">Summarize</h2>
           </div>
         </a>
 
-        <a href="#" data-component-id="card-interactive" data-component-type="card" data-component-variant="interactive" class="h-full min-h-[108px] rounded-card bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline dark:border-dark-outline p-lg flex flex-col justify-between gap-md transition-colors duration-state-change hover:bg-light-surface-container dark:hover:bg-dark-surface-container">
+        <a href="../study-dashboard-dark/StudyDashboardDark.html" data-component-id="card-interactive" data-component-type="card" data-component-variant="interactive" class="h-full min-h-[108px] rounded-card bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline dark:border-dark-outline p-lg flex flex-col justify-between gap-md transition-colors duration-state-change hover:bg-light-surface-container dark:hover:bg-dark-surface-container">
           <span class="material-symbols-outlined text-[20px] text-light-accent-text dark:text-dark-accent-text">style</span>
           <div class="flex flex-col gap-xs">
             <h2 class="font-body text-label-lg text-light-on-surface dark:text-dark-on-surface" data-design-text-token="label-lg">Study mode</h2>
@@ -217,7 +222,7 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
       <section aria-label="Recent chats" class="flex flex-col gap-md">
         <div class="flex items-baseline justify-between">
           <h2 class="font-headline text-title-md text-light-on-surface dark:text-dark-on-surface" data-design-text-token="title-md">Recent chats</h2>
-          <a href="#" class="text-label-md text-light-accent-text dark:text-dark-accent-text" data-design-text-token="label-md">All chats</a>
+          <a href="../chats-dark/ChatsDark.html" class="text-label-md text-light-accent-text dark:text-dark-accent-text" data-design-text-token="label-md">All chats</a>
         </div>
 
         <div class="flex flex-col gap-sm">
@@ -260,7 +265,7 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
       <section aria-label="Your collections" class="flex flex-col gap-md">
         <div class="flex items-baseline justify-between">
           <h2 class="font-headline text-title-md text-light-on-surface dark:text-dark-on-surface" data-design-text-token="title-md">Your collections</h2>
-          <a href="#" class="text-label-md text-light-accent-text dark:text-dark-accent-text" data-design-text-token="label-md">Library</a>
+          <a href="../library-dark/LibraryDark.html" class="text-label-md text-light-accent-text dark:text-dark-accent-text" data-design-text-token="label-md">Library</a>
         </div>
 
         <div class="flex gap-md overflow-x-auto no-scrollbar pb-xs">
@@ -312,25 +317,25 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
     <nav aria-label="Primary navigation" class="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-[430px] z-30 bg-light-surface-container-high/85 dark:bg-dark-surface-container-low/85 backdrop-blur-md border-t border-light-outline dark:border-dark-outline px-md py-sm">
       <ul class="grid grid-cols-4 items-center">
         <li>
-          <a href="#" aria-current="page" class="min-h-[48px] flex flex-col items-center justify-center gap-xs text-light-accent-text dark:text-dark-accent-text">
+          <a href="../home-dark/HomeDark.html" aria-current="page" class="min-h-[48px] flex flex-col items-center justify-center gap-xs text-light-accent-text dark:text-dark-accent-text">
             <span class="material-symbols-outlined text-[22px]" style="font-variation-settings: &#39;FILL&#39; 1, &#39;wght&#39; 400;">home</span>
             <span class="text-label-sm" data-design-text-token="label-sm">Home</span>
           </a>
         </li>
         <li>
-          <a href="#" class="min-h-[48px] flex flex-col items-center justify-center gap-xs text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-on-surface dark:hover:text-dark-on-surface">
+          <a href="../chats-dark/ChatsDark.html" class="min-h-[48px] flex flex-col items-center justify-center gap-xs text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-on-surface dark:hover:text-dark-on-surface">
             <span class="material-symbols-outlined text-[22px]">forum</span>
             <span class="text-label-sm" data-design-text-token="label-sm">Chats</span>
           </a>
         </li>
         <li>
-          <a href="#" class="min-h-[48px] flex flex-col items-center justify-center gap-xs text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-on-surface dark:hover:text-dark-on-surface">
+          <a href="../library-dark/LibraryDark.html" class="min-h-[48px] flex flex-col items-center justify-center gap-xs text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-on-surface dark:hover:text-dark-on-surface">
             <span class="material-symbols-outlined text-[22px]">folder_open</span>
             <span class="text-label-sm" data-design-text-token="label-sm">Library</span>
           </a>
         </li>
         <li>
-          <a href="#" class="min-h-[48px] flex flex-col items-center justify-center gap-xs text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-on-surface dark:hover:text-dark-on-surface">
+          <a href="../models-dark/ModelsDark.html" class="min-h-[48px] flex flex-col items-center justify-center gap-xs text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-on-surface dark:hover:text-dark-on-surface">
             <span class="material-symbols-outlined text-[22px]">memory</span>
             <span class="text-label-sm" data-design-text-token="label-sm">Models</span>
           </a>

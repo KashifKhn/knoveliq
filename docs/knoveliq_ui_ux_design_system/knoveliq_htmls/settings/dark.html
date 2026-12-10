@@ -129,33 +129,42 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
   <div class="relative min-h-[884px] w-full max-w-[430px] mx-auto bg-light-surface dark:bg-dark-surface flex flex-col overflow-x-hidden" data-stitch-vh="min-h-[884px]===min-h-screen">
 
     <header class="sticky top-0 z-20 bg-light-surface/95 dark:bg-dark-surface/95 border-b border-light-outline dark:border-dark-outline px-sm py-xs flex items-center gap-xs">
-      <button type="button" aria-label="Back to Home" class="inline-flex items-center justify-center w-[48px] h-[48px] rounded-full text-light-on-surface-variant dark:text-dark-on-surface-variant">
+      <a href="../home-dark/HomeDark.html" aria-label="Back to Home" class="inline-flex items-center justify-center w-[48px] h-[48px] rounded-full text-light-on-surface-variant dark:text-dark-on-surface-variant">
         <span class="material-symbols-outlined text-[22px]">arrow_back</span>
-      </button>
+      </a>
       <h1 class="font-headline text-title-md text-light-on-surface dark:text-dark-on-surface" data-design-text-token="title-md">Settings</h1>
     </header>
 
     <main class="flex-1 px-page py-xl flex flex-col gap-xl">
       <!-- Appearance -->
       <section aria-label="Appearance" class="flex flex-col gap-sm">
-        <h2 class="font-headline text-title-md text-light-on-surface dark:text-dark-on-surface" data-design-text-token="title-md">Appearance</h2>
+        <div class="flex items-baseline justify-between">
+          <h2 class="font-headline text-title-md text-light-on-surface dark:text-dark-on-surface" data-design-text-token="title-md">Appearance</h2>
+          <a href="../appearance-dark/AppearanceDark.html" class="text-label-md text-light-accent-text dark:text-dark-accent-text" data-design-text-token="label-md">Customize</a>
+        </div>
         <div class="rounded-card bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline dark:border-dark-outline p-md flex flex-col gap-md">
           <div role="radiogroup" aria-label="Theme" class="grid grid-cols-3 gap-xs p-xs rounded-button bg-light-surface-container dark:bg-dark-surface-container border border-light-outline dark:border-dark-outline">
             <button type="button" role="radio" aria-checked="true" class="min-h-[40px] rounded-chip bg-light-primary-container dark:bg-dark-primary-container text-label-md text-light-sealed dark:text-dark-sealed">Dark</button>
-            <button type="button" role="radio" aria-checked="false" class="min-h-[40px] rounded-chip text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant">Light</button>
+            <a href="../settings-light/SettingsLight.html" role="radio" aria-checked="false" class="min-h-[40px] rounded-chip text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant flex items-center justify-center">Light</a>
             <button type="button" role="radio" aria-checked="false" class="min-h-[40px] rounded-chip text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant">System</button>
           </div>
-          <div class="flex items-center justify-between px-xs min-h-[40px]">
-            <span class="text-label-lg text-light-on-surface dark:text-dark-on-surface" data-design-text-token="label-lg">Text size</span>
-            <span class="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="mono-sm">Default (16sp)</span>
-          </div>
+          <a href="../appearance-dark/AppearanceDark.html" class="flex items-center justify-between px-xs min-h-[48px]">
+            <span class="text-label-lg text-light-on-surface dark:text-dark-on-surface" data-design-text-token="label-lg">Text size &amp; display</span>
+            <div class="flex items-center gap-xs">
+              <span class="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="mono-sm">Default (16sp)</span>
+              <span class="material-symbols-outlined text-[18px] text-light-on-surface-variant dark:text-dark-on-surface-variant">chevron_right</span>
+            </div>
+          </a>
         </div>
       </section>
 
       <!-- Storage -->
       <section aria-label="Storage" class="flex flex-col gap-sm">
-        <h2 class="font-headline text-title-md text-light-on-surface dark:text-dark-on-surface" data-design-text-token="title-md">Storage</h2>
-        <div class="rounded-card bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline dark:border-dark-outline p-lg flex flex-col gap-sm">
+        <div class="flex items-baseline justify-between">
+          <h2 class="font-headline text-title-md text-light-on-surface dark:text-dark-on-surface" data-design-text-token="title-md">Storage</h2>
+          <a href="../storage-dark/StorageDark.html" class="text-label-md text-light-accent-text dark:text-dark-accent-text" data-design-text-token="label-md">Manage</a>
+        </div>
+        <a href="../storage-dark/StorageDark.html" class="rounded-card bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline dark:border-dark-outline p-lg flex flex-col gap-sm hover:bg-light-surface-container dark:hover:bg-dark-surface-container">
           <div class="flex items-center justify-between">
             <span class="text-label-lg text-light-on-surface dark:text-dark-on-surface" data-design-text-token="label-lg">Workspace total</span>
             <span class="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums" data-design-text-token="mono-sm">2.5 / 12 GB</span>
@@ -164,30 +173,75 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
             <div class="h-full w-1/4 rounded-full bg-light-primary dark:bg-dark-primary"></div>
           </div>
           <span class="text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="body-md">Models 2.1 GB · Library 312 MB · Chats 48 MB</span>
-        </div>
+        </a>
       </section>
 
       <!-- General & Privacy -->
-      <section aria-label="General settings" class="rounded-card bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline dark:border-dark-outline divide-y divide-light-outline dark:divide-dark-outline">
-        <a href="#" class="px-lg py-md flex items-center justify-between gap-md min-h-[56px]">
-          <span class="text-label-lg text-light-on-surface dark:text-dark-on-surface" data-design-text-token="label-lg">Privacy Center</span>
-          <span class="material-symbols-outlined text-[20px] text-light-on-surface-variant dark:text-dark-on-surface-variant">chevron_right</span>
-        </a>
-        <a href="#" class="px-lg py-md flex items-center justify-between gap-md min-h-[56px]">
-          <span class="text-label-lg text-light-on-surface dark:text-dark-on-surface" data-design-text-token="label-lg">Backup and export</span>
-          <span class="material-symbols-outlined text-[20px] text-light-on-surface-variant dark:text-dark-on-surface-variant">chevron_right</span>
-        </a>
-        <a href="#" class="px-lg py-md flex items-center justify-between gap-md min-h-[56px]">
-          <span class="text-label-lg text-light-on-surface dark:text-dark-on-surface" data-design-text-token="label-lg">Accessibility</span>
-          <span class="material-symbols-outlined text-[20px] text-light-on-surface-variant dark:text-dark-on-surface-variant">chevron_right</span>
-        </a>
-        <a href="#" class="px-lg py-md flex items-center justify-between gap-md min-h-[56px]">
-          <div class="flex flex-col gap-xs">
-            <span class="text-label-lg text-light-on-surface dark:text-dark-on-surface" data-design-text-token="label-lg">About &amp; licenses</span>
-            <span class="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="mono-sm">v1.0.0 · Android</span>
-          </div>
-          <span class="material-symbols-outlined text-[20px] text-light-on-surface-variant dark:text-dark-on-surface-variant">chevron_right</span>
-        </a>
+      <section aria-label="General settings" class="flex flex-col gap-sm">
+        <h2 class="font-headline text-title-md text-light-on-surface dark:text-dark-on-surface" data-design-text-token="title-md">Privacy &amp; preferences</h2>
+        <div class="rounded-card bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline dark:border-dark-outline divide-y divide-light-outline dark:divide-dark-outline">
+          <a href="../workspaces-dark/WorkspacesDark.html" class="px-lg py-md flex items-center justify-between gap-md min-h-[56px]">
+            <div class="flex flex-col gap-xs">
+              <span class="text-label-lg text-light-on-surface dark:text-dark-on-surface" data-design-text-token="label-lg">Workspaces</span>
+              <span class="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="mono-sm">Personal Study · 3 vaults</span>
+            </div>
+            <span class="material-symbols-outlined text-[20px] text-light-on-surface-variant dark:text-dark-on-surface-variant">chevron_right</span>
+          </a>
+          <a href="../privacy-dark/PrivacyDark.html" class="px-lg py-md flex items-center justify-between gap-md min-h-[56px]">
+            <span class="text-label-lg text-light-on-surface dark:text-dark-on-surface" data-design-text-token="label-lg">Privacy Center</span>
+            <span class="material-symbols-outlined text-[20px] text-light-on-surface-variant dark:text-dark-on-surface-variant">chevron_right</span>
+          </a>
+          <a href="../app-lock-dark/AppLockDark.html" class="px-lg py-md flex items-center justify-between gap-md min-h-[56px]">
+            <span class="text-label-lg text-light-on-surface dark:text-dark-on-surface" data-design-text-token="label-lg">App lock &amp; biometrics</span>
+            <span class="material-symbols-outlined text-[20px] text-light-on-surface-variant dark:text-dark-on-surface-variant">chevron_right</span>
+          </a>
+          <a href="../backup-export-dark/BackupExportDark.html" class="px-lg py-md flex items-center justify-between gap-md min-h-[56px]">
+            <span class="text-label-lg text-light-on-surface dark:text-dark-on-surface" data-design-text-token="label-lg">Backup and export</span>
+            <span class="material-symbols-outlined text-[20px] text-light-on-surface-variant dark:text-dark-on-surface-variant">chevron_right</span>
+          </a>
+          <a href="../accessibility-dark/AccessibilityDark.html" class="px-lg py-md flex items-center justify-between gap-md min-h-[56px]">
+            <span class="text-label-lg text-light-on-surface dark:text-dark-on-surface" data-design-text-token="label-lg">Accessibility</span>
+            <span class="material-symbols-outlined text-[20px] text-light-on-surface-variant dark:text-dark-on-surface-variant">chevron_right</span>
+          </a>
+          <a href="../notifications-dark/NotificationsDark.html" class="px-lg py-md flex items-center justify-between gap-md min-h-[56px]">
+            <span class="text-label-lg text-light-on-surface dark:text-dark-on-surface" data-design-text-token="label-lg">Notifications</span>
+            <span class="material-symbols-outlined text-[20px] text-light-on-surface-variant dark:text-dark-on-surface-variant">chevron_right</span>
+          </a>
+        </div>
+      </section>
+
+      <!-- Legal & About -->
+      <section aria-label="Legal and about" class="flex flex-col gap-sm">
+        <h2 class="font-headline text-title-md text-light-on-surface dark:text-dark-on-surface" data-design-text-token="title-md">About &amp; legal</h2>
+        <div class="rounded-card bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline dark:border-dark-outline divide-y divide-light-outline dark:divide-dark-outline">
+          <a href="../tutorial-tour-home-dark/TutorialTourHomeDark.html" class="px-lg py-md flex items-center justify-between gap-md min-h-[56px]">
+            <span class="text-label-lg text-light-on-surface dark:text-dark-on-surface" data-design-text-token="label-lg">App Tutorial</span>
+            <span class="material-symbols-outlined text-[20px] text-light-on-surface-variant dark:text-dark-on-surface-variant">chevron_right</span>
+          </a>
+          <a href="../help-faq-dark/HelpFaqDark.html" class="px-lg py-md flex items-center justify-between gap-md min-h-[56px]">
+            <span class="text-label-lg text-light-on-surface dark:text-dark-on-surface" data-design-text-token="label-lg">Help &amp; FAQ</span>
+            <span class="material-symbols-outlined text-[20px] text-light-on-surface-variant dark:text-dark-on-surface-variant">chevron_right</span>
+          </a>
+          <a href="../about-us-dark/AboutUsDark.html" class="px-lg py-md flex items-center justify-between gap-md min-h-[56px]">
+            <span class="text-label-lg text-light-on-surface dark:text-dark-on-surface" data-design-text-token="label-lg">About Us</span>
+            <span class="material-symbols-outlined text-[20px] text-light-on-surface-variant dark:text-dark-on-surface-variant">chevron_right</span>
+          </a>
+          <a href="../privacy-policy-dark/PrivacyPolicyDark.html" class="px-lg py-md flex items-center justify-between gap-md min-h-[56px]">
+            <span class="text-label-lg text-light-on-surface dark:text-dark-on-surface" data-design-text-token="label-lg">Privacy Policy</span>
+            <span class="material-symbols-outlined text-[20px] text-light-on-surface-variant dark:text-dark-on-surface-variant">chevron_right</span>
+          </a>
+          <a href="../terms-dark/TermsDark.html" class="px-lg py-md flex items-center justify-between gap-md min-h-[56px]">
+            <span class="text-label-lg text-light-on-surface dark:text-dark-on-surface" data-design-text-token="label-lg">Terms &amp; Conditions</span>
+            <span class="material-symbols-outlined text-[20px] text-light-on-surface-variant dark:text-dark-on-surface-variant">chevron_right</span>
+          </a>
+          <a href="../about-dark/AboutDark.html" class="px-lg py-md flex items-center justify-between gap-md min-h-[56px]">
+            <div class="flex flex-col gap-xs">
+              <span class="text-label-lg text-light-on-surface dark:text-dark-on-surface" data-design-text-token="label-lg">About &amp; licenses</span>
+              <span class="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="mono-sm">v1.4.0 · Android</span>
+            </div>
+            <span class="material-symbols-outlined text-[20px] text-light-on-surface-variant dark:text-dark-on-surface-variant">chevron_right</span>
+          </a>
+        </div>
       </section>
     </main>
 

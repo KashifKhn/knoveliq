@@ -65,6 +65,19 @@
     transition: background 0.12s, border-color 0.12s, color 0.12s;
   }
   select { max-width: 190px; }
+  input[type="search"] {
+    font: inherit;
+    font-size: 12px;
+    color: var(--text);
+    background: var(--panel-2);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 6px 10px;
+    width: 170px;
+    outline: none;
+  }
+  input[type="search"]:focus { border-color: var(--gold-dim); }
+  input[type="search"]::placeholder { color: var(--muted); }
   button:hover, select:hover { border-color: var(--gold-dim); }
   button.active {
     background: var(--gold);
@@ -177,6 +190,7 @@
     <button id="prev" title="Previous page (Left arrow)">◀ Prev</button>
     <span id="counter">1 / 1</span>
     <button id="next" title="Next page (Right arrow)">Next ▶</button>
+    <input id="search" type="search" placeholder="Search screens…  /" autocomplete="off" spellcheck="false" />
     <select id="jump" title="Jump to page"></select>
     <div class="group" id="modeGroup">
       <button data-mode="pnghtml" title="Compare PNG vs HTML">PNG ⇄ HTML</button>
@@ -213,90 +227,118 @@
 
 <script>
 const PAGES = [
-  ["about","About Knoveliq with licenses and open-source attributions."],
+  ["about_licenses","About Knoveliq with licenses and open-source attributions."],
+  ["about_us","About the team behind Knoveliq."],
   ["accessibility","Accessibility preferences: text scaling, contrast, and motion."],
-  ["alldocuments","All imported documents with search, filter, and sort."],
-  ["appearance","Theme selection between Aurum Night and Ivory Atelier."],
-  ["applock","App lock settings using biometrics or a passcode."],
-  ["backupexport","Encrypted backup and data export options."],
+  ["add_provider","Add a remote AI provider with credentials."],
+  ["ai_resource_manager","AI Resource Manager: CPU/GPU/memory load and task queue."],
+  ["all_documents","All imported documents with search, filter, and sort."],
+  ["app_lock_settings","App lock settings using biometrics or a passcode."],
+  ["appearance_settings","Theme selection between Aurum Night and Ivory Atelier."],
+  ["backup_export","Encrypted backup and data export options."],
+  ["camera_scan_ocr","Camera scan and OCR to import a physical document."],
   ["chat","Main document chat with editorial AI answers and citations."],
-  ["chatactions","Per-message action sheet: copy, cite, save, branch."],
-  ["chatbranch","Branch a conversation from a message into a new thread."],
-  ["chats","Conversation history list across documents."],
-  ["collectiondetail","A collection's documents and contents."],
-  ["collectionedit","Create or edit a collection: name, color, documents."],
-  ["deletedata","Delete-all-data confirmation with scope and consequences."],
-  ["devicebenchmark","Run and view device performance benchmarks for local models."],
-  ["devicesync","Encrypted device-to-device sync of library data."],
-  ["docbookmarks","Highlights and bookmarks saved within a document."],
-  ["docsummary","AI-generated document summary with key points."],
-  ["documentdetails","Document metadata: size, type, import date, actions."],
-  ["documentviewer","Read a document with in-document search and highlights."],
-  ["downloadmanager","Manage model and resource downloads and progress."],
-  ["generalchat","General conversation not tied to a single document."],
-  ["generationsettings","Tune generation parameters: temperature, length, style."],
+  ["chat_actions_sheet","Per-message action sheet: copy, cite, save, branch."],
+  ["chats_history","Conversation history list across documents."],
+  ["collection_detail","A collection's documents and contents."],
+  ["conversation_branching","Branch a conversation from a message into a new thread."],
+  ["create_edit_collection","Create or edit a collection: name, color, documents."],
+  ["create_workspace","Create a workspace for a focused body of knowledge."],
+  ["custom_ai_personas","List of custom AI personas."],
+  ["delete_all_data","Delete-all-data confirmation with scope and consequences."],
+  ["device_benchmark","Run and view device performance benchmarks for local models."],
+  ["discover_models","Discover and browse models available to install."],
+  ["document_details","Document metadata: size, type, import date, actions."],
+  ["document_revision_history","A document's revision history over time."],
+  ["document_summary","AI-generated document summary with key points."],
+  ["document_viewer","Read a document with in-document search and highlights."],
+  ["download_manager","Manage model and resource downloads and progress."],
+  ["edit_persona","Create or edit a custom AI persona."],
+  ["encrypted_device_sync","Encrypted device-to-device sync of library data."],
+  ["general_conversation","General conversation not tied to a single document."],
+  ["generation_settings","Tune generation parameters: temperature, length, style."],
+  ["help_faq","Help and FAQ: guides, answers, and support."],
+  ["highlights_bookmarks","Highlights and bookmarks saved within a document."],
   ["home","Home dashboard with greeting, quick actions, and recent items."],
-  ["homeserver","Home network server pairing and discovery."],
-  ["import","Import processing: parsing and indexing progress."],
-  ["importreview","Review and confirm parsed content before saving an import."],
-  ["knowledgegraph","Visual graph of connections between documents and topics."],
-  ["knowledgesearch","Offline semantic/keyword search across the library."],
+  ["home_network_server","Home network server pairing and discovery."],
+  ["import_processing","Import processing: parsing and indexing progress."],
+  ["import_review","Review and confirm parsed content before saving an import."],
+  ["knowledge_graph","Visual graph of connections between documents and topics."],
+  ["knowledge_search","Offline semantic/keyword search across the library."],
   ["library","Knowledge library overview of documents and collections."],
-  ["localonly","Local-only rules for data that never leaves the device."],
-  ["lockedauth","Locked authentication screen prompting unlock."],
-  ["memory","Memory manager for saved context and AI memory entries."],
-  ["modelcompare","Compare two models side by side."],
-  ["modeldetails","Model details: size, capabilities, and storage."],
+  ["local_only_rules","Local-only rules for data that never leaves the device."],
+  ["locked_authentication","Locked authentication screen prompting unlock."],
+  ["memory_manager","Memory manager for saved context and AI memory entries."],
+  ["mode_privacy","Mode privacy sheet: switch Sealed, Open, or Home network."],
+  ["model_comparison","Compare two models side by side."],
+  ["model_details","Model details: size, capabilities, and storage."],
+  ["model_setup","Set up and configure a model for use."],
+  ["model_switching_sheet","Model switching sheet to pick the active model."],
   ["models","Installed models management list."],
-  ["modelsdiscover","Discover and browse models available to install."],
-  ["modelsetup","Set up and configure a model for use."],
-  ["modelsheet","Model switching sheet to pick the active model."],
-  ["modesheet","Mode privacy sheet: switch Sealed, Open, or Home network."],
-  ["newchat","Start a new conversation from documents or general chat."],
-  ["ocrscan","Camera scan and OCR to import a physical document."],
+  ["new_conversation","Start a new conversation from documents or general chat."],
+  ["notifications","Notification preferences and history."],
   ["onboarding","Onboarding welcome introducing Knoveliq."],
-  ["onboardingcompatibility","Onboarding device check for hardware compatibility."],
-  ["onboardingcomplete","Onboarding completion confirmation."],
-  ["onboardingdownload","Onboarding model download step with progress."],
-  ["onboardingimport","Onboarding first-import step to add documents."],
-  ["onboardingknowledge","Onboarding explanation of document knowledge."],
-  ["onboardingoffline","Onboarding explanation of offline intelligence."],
-  ["onboardingprivacy","Onboarding privacy overview."],
-  ["onboardingprovider","Onboarding online provider connection step."],
-  ["onlinelog","Online activity log of outbound requests and consent."],
-  ["onlinepreview","Preview of data that would be sent online before consent."],
-  ["personaedit","Create or edit a custom AI persona."],
-  ["personas","List of custom AI personas."],
-  ["privacy","Privacy center: modes, consents, and data controls."],
-  ["promptlibrary","Saved prompt library for reuse."],
-  ["provideradd","Add a remote AI provider with credentials."],
+  ["onboarding_device_check","Onboarding device check for hardware compatibility."],
+  ["onboarding_document_knowledge","Onboarding explanation of document knowledge."],
+  ["onboarding_first_import","Onboarding first-import step to add documents."],
+  ["onboarding_model_download","Onboarding model download step with progress."],
+  ["onboarding_offline_intelligence","Onboarding explanation of offline intelligence."],
+  ["onboarding_online_provider","Onboarding online provider connection step."],
+  ["onboarding_privacy","Onboarding privacy overview."],
+  ["onboarding_setup_complete","Onboarding completion confirmation."],
+  ["online_activity_log","Online activity log of outbound requests and consent."],
+  ["online_data_preview","Preview of data that would be sent online before consent."],
+  ["practice_quiz","Practice quiz question screen."],
+  ["privacy_center","Privacy center: modes, consents, and data controls."],
+  ["privacy_policy","Full privacy policy text."],
   ["providers","Manage configured remote AI providers."],
-  ["quizconfig","Configure a study quiz: topic, length, difficulty."],
-  ["quizresults","Quiz results with score and answer review."],
-  ["resourcemanager","AI Resource Manager: CPU/GPU/memory load and task queue."],
-  ["savednotes","Saved notes created from chats and documents."],
+  ["quiz_configuration","Configure a study quiz: topic, length, difficulty."],
+  ["quiz_results","Quiz results with score and answer review."],
+  ["restore_from_backup","Restore library data from an encrypted backup."],
+  ["saved_notes","Saved notes created from chats and documents."],
+  ["saved_prompt_library","Saved prompt library for reuse."],
   ["settings","Main settings hub."],
-  ["sourcepreview","Preview a cited source passage."],
-  ["sourcesheet","Source selection sheet for scoping chat to documents."],
+  ["source_preview","Preview a cited source passage."],
+  ["source_selection_sheet","Source selection sheet for scoping chat to documents."],
   ["splash","App splash screen with the Gem mark."],
-  ["storage","Storage management: usage breakdown and cleanup."],
-  ["studydashboard","Study tools dashboard overview."],
-  ["studyflashcards","Flashcard study session."],
-  ["studyquiz","Practice quiz question screen."],
-  ["tempchat","Temporary conversation that leaves no history."],
-  ["voice","Voice mode for spoken conversation."],
-  ["voicereview","Review and edit a voice transcription."],
-  ["voicesettings","Voice playback and speech settings."]
+  ["spotlight_tour_chat","Spotlight tour step highlighting the chat screen."],
+  ["spotlight_tour_home","Spotlight tour step highlighting the home screen."],
+  ["spotlight_tour_library","Spotlight tour step highlighting the library screen."],
+  ["spotlight_tour_models","Spotlight tour step highlighting the models screen."],
+  ["storage_management","Storage management: usage breakdown and cleanup."],
+  ["study_flashcards","Flashcard study session."],
+  ["study_tools","Study tools dashboard overview."],
+  ["temporary_conversation","Temporary conversation that leaves no history."],
+  ["terms_conditions","Terms and conditions text."],
+  ["voice_mode","Voice mode for spoken conversation."],
+  ["voice_playback_settings","Voice playback and speech settings."],
+  ["voice_transcription_review","Review and edit a voice transcription."],
+  ["workspaces","Manage workspaces: separate libraries and contexts."],
+  ["workspace_switcher_sheet","Sheet to switch between workspaces."],
 ];
 
-const state = { index: 0, mode: "pnghtml", theme: "light", source: "png" };
+
+const state = { index: 0, mode: "pnghtml", theme: "dark", source: "png" };
 
 const $ = (id) => document.getElementById(id);
 const modeGroup = $("modeGroup");
 const themeGroup = $("themeGroup");
 const sourceGroup = $("sourceGroup");
 
-function slug() { return PAGES[state.index][0]; }
+function slug() { return PAGES[order[state.index]][0]; }
+
+const searchTerm = { query: "" };
+
+function orderedIndices(query) {
+  const q = query.trim().toLowerCase();
+  return PAGES
+    .map((p, i) => ({ i, name: p[0], desc: p[1] }))
+    .filter((p) => !q || p.name.includes(q) || p.desc.toLowerCase().includes(q))
+    .sort((a, b) => a.name.localeCompare(b.name))
+    .map((p) => p.i);
+}
+
+let order = orderedIndices("");
 
 function paneSpecs() {
   if (state.mode === "pnghtml") {
@@ -331,10 +373,11 @@ function fillPane(body, labelEl, spec) {
 }
 
 function render() {
-  const [slugName, desc] = PAGES[state.index];
+  const [slugName, desc] = PAGES[order[state.index]];
   $("pageTitle").textContent = slugName;
   $("pageDesc").textContent = desc;
-  $("counter").textContent = `${state.index + 1} / ${PAGES.length}`;
+  $("counter").textContent = `${state.index + 1} / ${order.length}`;
+  $("counter").title = order.length === PAGES.length ? "" : `${order.length} of ${PAGES.length} screens match "${searchTerm.query}"`;
   $("jump").value = String(state.index);
 
   const [left, right] = paneSpecs();
@@ -351,7 +394,8 @@ function render() {
 }
 
 function go(delta) {
-  state.index = (state.index + delta + PAGES.length) % PAGES.length;
+  if (order.length === 0) return;
+  state.index = (state.index + delta + order.length) % order.length;
   render();
 }
 
@@ -366,15 +410,24 @@ function toggleThemeOrSource() {
   render();
 }
 
-function buildJump() {
+function rebuildJump() {
   const jump = $("jump");
-  PAGES.forEach(([s], i) => {
+  jump.innerHTML = "";
+  order.forEach((pageIdx, i) => {
     const o = document.createElement("option");
     o.value = String(i);
-    o.textContent = `${String(i + 1).padStart(2, "0")}  ${s}`;
+    o.textContent = `${String(i + 1).padStart(2, "0")}  ${PAGES[pageIdx][0]}`;
     jump.appendChild(o);
   });
-  jump.addEventListener("change", () => { state.index = Number(jump.value); render(); });
+  if (state.index >= order.length) state.index = 0;
+  if (order.length > 0) jump.value = String(state.index);
+}
+
+function applySearch() {
+  searchTerm.query = $("search").value;
+  order = orderedIndices(searchTerm.query);
+  rebuildJump();
+  render();
 }
 
 $("prev").addEventListener("click", () => go(-1));
@@ -382,10 +435,16 @@ $("next").addEventListener("click", () => go(1));
 modeGroup.addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) setMode(b.dataset.mode); });
 themeGroup.addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) { state.theme = b.dataset.theme; render(); } });
 sourceGroup.addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) { state.source = b.dataset.source; render(); } });
+$("search").addEventListener("input", applySearch);
+$("jump").addEventListener("change", (e) => { state.index = Number(e.target.value); render(); });
 
 document.addEventListener("keydown", (e) => {
-  if (e.target.tagName === "SELECT" || e.target.tagName === "INPUT") return;
+  if (e.target.tagName === "SELECT" || e.target.tagName === "INPUT") {
+    if (e.key === "Escape") { e.target.blur(); }
+    return;
+  }
   switch (e.key) {
+    case "/": e.preventDefault(); $("search").focus(); $("search").select(); break;
     case "ArrowLeft": case "ArrowUp": e.preventDefault(); go(-1); break;
     case "ArrowRight": case "ArrowDown": e.preventDefault(); go(1); break;
     case "t": case "T": toggleThemeOrSource(); break;
@@ -395,8 +454,9 @@ document.addEventListener("keydown", (e) => {
   }
 });
 
-buildJump();
-const fromHash = PAGES.findIndex(([s]) => `#${s}` === location.hash);
+order = orderedIndices("");
+rebuildJump();
+const fromHash = order.findIndex((i) => `#${PAGES[i][0]}` === location.hash);
 if (fromHash >= 0) state.index = fromHash;
 render();
 </script>

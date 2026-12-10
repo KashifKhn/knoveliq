@@ -1,89 +1,99 @@
-# Knoveliq — UI Screen PNGs
+# Knoveliq — UI Screen PNG Mockups
 
-Copy of the PNG mockups from `stitch_knoveliq_ui_ux_design_system/` (PNGs only; HTML mockups excluded).
-
-- **74 screens**, each in **both themes** = **148 PNGs**.
-- One folder per screen. Inside: `light.png` (**Ivory Atelier**) and `dark.png` (**Aurum Night**).
-- Design reference folder is left untouched/read-only.
+- **88 screens**, each in **both themes** = **176 PNG files**.
+- One folder per screen (same names as `../knoveliq_htmls/`). Inside: `light.png` (**Ivory Atelier**) and `dark.png` (**Aurum Night**).
 
 ## Screens
 
-| # | Page (folder) | Description | Light | Dark |
-|---|---------------|-------------|-------|------|
-| 1 | `about` | About Knoveliq with licenses and open-source attributions. | [light](about/light.png) | [dark](about/dark.png) |
-| 2 | `accessibility` | Accessibility preferences: text scaling, contrast, and motion. | [light](accessibility/light.png) | [dark](accessibility/dark.png) |
-| 3 | `alldocuments` | All imported documents with search, filter, and sort. | [light](alldocuments/light.png) | [dark](alldocuments/dark.png) |
-| 4 | `appearance` | Theme selection between Aurum Night and Ivory Atelier. | [light](appearance/light.png) | [dark](appearance/dark.png) |
-| 5 | `applock` | App lock settings using biometrics or a passcode. | [light](applock/light.png) | [dark](applock/dark.png) |
-| 6 | `backupexport` | Encrypted backup and data export options. | [light](backupexport/light.png) | [dark](backupexport/dark.png) |
-| 7 | `chat` | Main document chat with editorial AI answers and citations. | [light](chat/light.png) | [dark](chat/dark.png) |
-| 8 | `chatactions` | Per-message action sheet: copy, cite, save, branch. | [light](chatactions/light.png) | [dark](chatactions/dark.png) |
-| 9 | `chatbranch` | Branch a conversation from a message into a new thread. | [light](chatbranch/light.png) | [dark](chatbranch/dark.png) |
-| 10 | `chats` | Conversation history list across documents. | [light](chats/light.png) | [dark](chats/dark.png) |
-| 11 | `collectiondetail` | A collection's documents and contents. | [light](collectiondetail/light.png) | [dark](collectiondetail/dark.png) |
-| 12 | `collectionedit` | Create or edit a collection: name, color, documents. | [light](collectionedit/light.png) | [dark](collectionedit/dark.png) |
-| 13 | `deletedata` | Delete-all-data confirmation with scope and consequences. | [light](deletedata/light.png) | [dark](deletedata/dark.png) |
-| 14 | `devicebenchmark` | Run and view device performance benchmarks for local models. | [light](devicebenchmark/light.png) | [dark](devicebenchmark/dark.png) |
-| 15 | `devicesync` | Encrypted device-to-device sync of library data. | [light](devicesync/light.png) | [dark](devicesync/dark.png) |
-| 16 | `docbookmarks` | Highlights and bookmarks saved within a document. | [light](docbookmarks/light.png) | [dark](docbookmarks/dark.png) |
-| 17 | `docsummary` | AI-generated document summary with key points. | [light](docsummary/light.png) | [dark](docsummary/dark.png) |
-| 18 | `documentdetails` | Document metadata: size, type, import date, actions. | [light](documentdetails/light.png) | [dark](documentdetails/dark.png) |
-| 19 | `documentviewer` | Read a document with in-document search and highlights. | [light](documentviewer/light.png) | [dark](documentviewer/dark.png) |
-| 20 | `downloadmanager` | Manage model and resource downloads and progress. | [light](downloadmanager/light.png) | [dark](downloadmanager/dark.png) |
-| 21 | `generalchat` | General conversation not tied to a single document. | [light](generalchat/light.png) | [dark](generalchat/dark.png) |
-| 22 | `generationsettings` | Tune generation parameters: temperature, length, style. | [light](generationsettings/light.png) | [dark](generationsettings/dark.png) |
-| 23 | `home` | Home dashboard with greeting, quick actions, and recent items. | [light](home/light.png) | [dark](home/dark.png) |
-| 24 | `homeserver` | Home network server pairing and discovery. | [light](homeserver/light.png) | [dark](homeserver/dark.png) |
-| 25 | `import` | Import processing: parsing and indexing progress. | [light](import/light.png) | [dark](import/dark.png) |
-| 26 | `importreview` | Review and confirm parsed content before saving an import. | [light](importreview/light.png) | [dark](importreview/dark.png) |
-| 27 | `knowledgegraph` | Visual graph of connections between documents and topics. | [light](knowledgegraph/light.png) | [dark](knowledgegraph/dark.png) |
-| 28 | `knowledgesearch` | Offline semantic/keyword search across the library. | [light](knowledgesearch/light.png) | [dark](knowledgesearch/dark.png) |
-| 29 | `library` | Knowledge library overview of documents and collections. | [light](library/light.png) | [dark](library/dark.png) |
-| 30 | `localonly` | Local-only rules for data that never leaves the device. | [light](localonly/light.png) | [dark](localonly/dark.png) |
-| 31 | `lockedauth` | Locked authentication screen prompting unlock. | [light](lockedauth/light.png) | [dark](lockedauth/dark.png) |
-| 32 | `memory` | Memory manager for saved context and AI memory entries. | [light](memory/light.png) | [dark](memory/dark.png) |
-| 33 | `modelcompare` | Compare two models side by side. | [light](modelcompare/light.png) | [dark](modelcompare/dark.png) |
-| 34 | `modeldetails` | Model details: size, capabilities, and storage. | [light](modeldetails/light.png) | [dark](modeldetails/dark.png) |
-| 35 | `models` | Installed models management list. | [light](models/light.png) | [dark](models/dark.png) |
-| 36 | `modelsdiscover` | Discover and browse models available to install. | [light](modelsdiscover/light.png) | [dark](modelsdiscover/dark.png) |
-| 37 | `modelsetup` | Set up and configure a model for use. | [light](modelsetup/light.png) | [dark](modelsetup/dark.png) |
-| 38 | `modelsheet` | Model switching sheet to pick the active model. | [light](modelsheet/light.png) | [dark](modelsheet/dark.png) |
-| 39 | `modesheet` | Mode privacy sheet: switch Sealed, Open, or Home network. | [light](modesheet/light.png) | [dark](modesheet/dark.png) |
-| 40 | `newchat` | Start a new conversation from documents or general chat. | [light](newchat/light.png) | [dark](newchat/dark.png) |
-| 41 | `ocrscan` | Camera scan and OCR to import a physical document. | [light](ocrscan/light.png) | [dark](ocrscan/dark.png) |
-| 42 | `onboarding` | Onboarding welcome introducing Knoveliq. | [light](onboarding/light.png) | [dark](onboarding/dark.png) |
-| 43 | `onboardingcompatibility` | Onboarding device check for hardware compatibility. | [light](onboardingcompatibility/light.png) | [dark](onboardingcompatibility/dark.png) |
-| 44 | `onboardingcomplete` | Onboarding completion confirmation. | [light](onboardingcomplete/light.png) | [dark](onboardingcomplete/dark.png) |
-| 45 | `onboardingdownload` | Onboarding model download step with progress. | [light](onboardingdownload/light.png) | [dark](onboardingdownload/dark.png) |
-| 46 | `onboardingimport` | Onboarding first-import step to add documents. | [light](onboardingimport/light.png) | [dark](onboardingimport/dark.png) |
-| 47 | `onboardingknowledge` | Onboarding explanation of document knowledge. | [light](onboardingknowledge/light.png) | [dark](onboardingknowledge/dark.png) |
-| 48 | `onboardingoffline` | Onboarding explanation of offline intelligence. | [light](onboardingoffline/light.png) | [dark](onboardingoffline/dark.png) |
-| 49 | `onboardingprivacy` | Onboarding privacy overview. | [light](onboardingprivacy/light.png) | [dark](onboardingprivacy/dark.png) |
-| 50 | `onboardingprovider` | Onboarding online provider connection step. | [light](onboardingprovider/light.png) | [dark](onboardingprovider/dark.png) |
-| 51 | `onlinelog` | Online activity log of outbound requests and consent. | [light](onlinelog/light.png) | [dark](onlinelog/dark.png) |
-| 52 | `onlinepreview` | Preview of data that would be sent online before consent. | [light](onlinepreview/light.png) | [dark](onlinepreview/dark.png) |
-| 53 | `personaedit` | Create or edit a custom AI persona. | [light](personaedit/light.png) | [dark](personaedit/dark.png) |
-| 54 | `personas` | List of custom AI personas. | [light](personas/light.png) | [dark](personas/dark.png) |
-| 55 | `privacy` | Privacy center: modes, consents, and data controls. | [light](privacy/light.png) | [dark](privacy/dark.png) |
-| 56 | `promptlibrary` | Saved prompt library for reuse. | [light](promptlibrary/light.png) | [dark](promptlibrary/dark.png) |
-| 57 | `provideradd` | Add a remote AI provider with credentials. | [light](provideradd/light.png) | [dark](provideradd/dark.png) |
-| 58 | `providers` | Manage configured remote AI providers. | [light](providers/light.png) | [dark](providers/dark.png) |
-| 59 | `quizconfig` | Configure a study quiz: topic, length, difficulty. | [light](quizconfig/light.png) | [dark](quizconfig/dark.png) |
-| 60 | `quizresults` | Quiz results with score and answer review. | [light](quizresults/light.png) | [dark](quizresults/dark.png) |
-| 61 | `resourcemanager` | AI Resource Manager: CPU/GPU/memory load and task queue. | [light](resourcemanager/light.png) | [dark](resourcemanager/dark.png) |
-| 62 | `savednotes` | Saved notes created from chats and documents. | [light](savednotes/light.png) | [dark](savednotes/dark.png) |
-| 63 | `settings` | Main settings hub. | [light](settings/light.png) | [dark](settings/dark.png) |
-| 64 | `sourcepreview` | Preview a cited source passage. | [light](sourcepreview/light.png) | [dark](sourcepreview/dark.png) |
-| 65 | `sourcesheet` | Source selection sheet for scoping chat to documents. | [light](sourcesheet/light.png) | [dark](sourcesheet/dark.png) |
-| 66 | `splash` | App splash screen with the Gem mark. | [light](splash/light.png) | [dark](splash/dark.png) |
-| 67 | `storage` | Storage management: usage breakdown and cleanup. | [light](storage/light.png) | [dark](storage/dark.png) |
-| 68 | `studydashboard` | Study tools dashboard overview. | [light](studydashboard/light.png) | [dark](studydashboard/dark.png) |
-| 69 | `studyflashcards` | Flashcard study session. | [light](studyflashcards/light.png) | [dark](studyflashcards/dark.png) |
-| 70 | `studyquiz` | Practice quiz question screen. | [light](studyquiz/light.png) | [dark](studyquiz/dark.png) |
-| 71 | `tempchat` | Temporary conversation that leaves no history. | [light](tempchat/light.png) | [dark](tempchat/dark.png) |
-| 72 | `voice` | Voice mode for spoken conversation. | [light](voice/light.png) | [dark](voice/dark.png) |
-| 73 | `voicereview` | Review and edit a voice transcription. | [light](voicereview/light.png) | [dark](voicereview/dark.png) |
-| 74 | `voicesettings` | Voice playback and speech settings. | [light](voicesettings/light.png) | [dark](voicesettings/dark.png) |
+| #   | Page (folder)             | Description                                                    | Light  | Dark |
+| 1 | `about_licenses` | About Knoveliq with licenses and open-source attributions. | [light](light.png) | [dark](dark.png) |
+| 2 | `about_us` | About the team behind Knoveliq. | [light](light.png) | [dark](dark.png) |
+| 3 | `accessibility` | Accessibility preferences: text scaling, contrast, and motion. | [light](light.png) | [dark](dark.png) |
+| 4 | `add_provider` | Add a remote AI provider with credentials. | [light](light.png) | [dark](dark.png) |
+| 5 | `ai_resource_manager` | AI Resource Manager: CPU/GPU/memory load and task queue. | [light](light.png) | [dark](dark.png) |
+| 6 | `all_documents` | All imported documents with search, filter, and sort. | [light](light.png) | [dark](dark.png) |
+| 7 | `app_lock_settings` | App lock settings using biometrics or a passcode. | [light](light.png) | [dark](dark.png) |
+| 8 | `appearance_settings` | Theme selection between Aurum Night and Ivory Atelier. | [light](light.png) | [dark](dark.png) |
+| 9 | `backup_export` | Encrypted backup and data export options. | [light](light.png) | [dark](dark.png) |
+| 10 | `camera_scan_ocr` | Camera scan and OCR to import a physical document. | [light](light.png) | [dark](dark.png) |
+| 11 | `chat` | Main document chat with editorial AI answers and citations. | [light](light.png) | [dark](dark.png) |
+| 12 | `chat_actions_sheet` | Per-message action sheet: copy, cite, save, branch. | [light](light.png) | [dark](dark.png) |
+| 13 | `chats_history` | Conversation history list across documents. | [light](light.png) | [dark](dark.png) |
+| 14 | `collection_detail` | A collection's documents and contents. | [light](light.png) | [dark](dark.png) |
+| 15 | `conversation_branching` | Branch a conversation from a message into a new thread. | [light](light.png) | [dark](dark.png) |
+| 16 | `create_edit_collection` | Create or edit a collection: name, color, documents. | [light](light.png) | [dark](dark.png) |
+| 17 | `create_workspace` | Create a workspace for a focused body of knowledge. | [light](light.png) | [dark](dark.png) |
+| 18 | `custom_ai_personas` | List of custom AI personas. | [light](light.png) | [dark](dark.png) |
+| 19 | `delete_all_data` | Delete-all-data confirmation with scope and consequences. | [light](light.png) | [dark](dark.png) |
+| 20 | `device_benchmark` | Run and view device performance benchmarks for local models. | [light](light.png) | [dark](dark.png) |
+| 21 | `discover_models` | Discover and browse models available to install. | [light](light.png) | [dark](dark.png) |
+| 22 | `document_details` | Document metadata: size, type, import date, actions. | [light](light.png) | [dark](dark.png) |
+| 23 | `document_revision_history` | A document's revision history over time. | [light](light.png) | [dark](dark.png) |
+| 24 | `document_summary` | AI-generated document summary with key points. | [light](light.png) | [dark](dark.png) |
+| 25 | `document_viewer` | Read a document with in-document search and highlights. | [light](light.png) | [dark](dark.png) |
+| 26 | `download_manager` | Manage model and resource downloads and progress. | [light](light.png) | [dark](dark.png) |
+| 27 | `edit_persona` | Create or edit a custom AI persona. | [light](light.png) | [dark](dark.png) |
+| 28 | `encrypted_device_sync` | Encrypted device-to-device sync of library data. | [light](light.png) | [dark](dark.png) |
+| 29 | `general_conversation` | General conversation not tied to a single document. | [light](light.png) | [dark](dark.png) |
+| 30 | `generation_settings` | Tune generation parameters: temperature, length, style. | [light](light.png) | [dark](dark.png) |
+| 31 | `help_faq` | Help and FAQ: guides, answers, and support. | [light](light.png) | [dark](dark.png) |
+| 32 | `highlights_bookmarks` | Highlights and bookmarks saved within a document. | [light](light.png) | [dark](dark.png) |
+| 33 | `home` | Home dashboard with greeting, quick actions, and recent items. | [light](light.png) | [dark](dark.png) |
+| 34 | `home_network_server` | Home network server pairing and discovery. | [light](light.png) | [dark](dark.png) |
+| 35 | `import_processing` | Import processing: parsing and indexing progress. | [light](light.png) | [dark](dark.png) |
+| 36 | `import_review` | Review and confirm parsed content before saving an import. | [light](light.png) | [dark](dark.png) |
+| 37 | `knowledge_graph` | Visual graph of connections between documents and topics. | [light](light.png) | [dark](dark.png) |
+| 38 | `knowledge_search` | Offline semantic/keyword search across the library. | [light](light.png) | [dark](dark.png) |
+| 39 | `library` | Knowledge library overview of documents and collections. | [light](light.png) | [dark](dark.png) |
+| 40 | `local_only_rules` | Local-only rules for data that never leaves the device. | [light](light.png) | [dark](dark.png) |
+| 41 | `locked_authentication` | Locked authentication screen prompting unlock. | [light](light.png) | [dark](dark.png) |
+| 42 | `memory_manager` | Memory manager for saved context and AI memory entries. | [light](light.png) | [dark](dark.png) |
+| 43 | `mode_privacy` | Mode privacy sheet: switch Sealed, Open, or Home network. | [light](light.png) | [dark](dark.png) |
+| 44 | `model_comparison` | Compare two models side by side. | [light](light.png) | [dark](dark.png) |
+| 45 | `model_details` | Model details: size, capabilities, and storage. | [light](light.png) | [dark](dark.png) |
+| 46 | `model_setup` | Set up and configure a model for use. | [light](light.png) | [dark](dark.png) |
+| 47 | `model_switching_sheet` | Model switching sheet to pick the active model. | [light](light.png) | [dark](dark.png) |
+| 48 | `models` | Installed models management list. | [light](light.png) | [dark](dark.png) |
+| 49 | `new_conversation` | Start a new conversation from documents or general chat. | [light](light.png) | [dark](dark.png) |
+| 50 | `notifications` | Notification preferences and history. | [light](light.png) | [dark](dark.png) |
+| 51 | `onboarding` | Onboarding welcome introducing Knoveliq. | [light](light.png) | [dark](dark.png) |
+| 52 | `onboarding_device_check` | Onboarding device check for hardware compatibility. | [light](light.png) | [dark](dark.png) |
+| 53 | `onboarding_document_knowledge` | Onboarding explanation of document knowledge. | [light](light.png) | [dark](dark.png) |
+| 54 | `onboarding_first_import` | Onboarding first-import step to add documents. | [light](light.png) | [dark](dark.png) |
+| 55 | `onboarding_model_download` | Onboarding model download step with progress. | [light](light.png) | [dark](dark.png) |
+| 56 | `onboarding_offline_intelligence` | Onboarding explanation of offline intelligence. | [light](light.png) | [dark](dark.png) |
+| 57 | `onboarding_online_provider` | Onboarding online provider connection step. | [light](light.png) | [dark](dark.png) |
+| 58 | `onboarding_privacy` | Onboarding privacy overview. | [light](light.png) | [dark](dark.png) |
+| 59 | `onboarding_setup_complete` | Onboarding completion confirmation. | [light](light.png) | [dark](dark.png) |
+| 60 | `online_activity_log` | Online activity log of outbound requests and consent. | [light](light.png) | [dark](dark.png) |
+| 61 | `online_data_preview` | Preview of data that would be sent online before consent. | [light](light.png) | [dark](dark.png) |
+| 62 | `practice_quiz` | Practice quiz question screen. | [light](light.png) | [dark](dark.png) |
+| 63 | `privacy_center` | Privacy center: modes, consents, and data controls. | [light](light.png) | [dark](dark.png) |
+| 64 | `privacy_policy` | Full privacy policy text. | [light](light.png) | [dark](dark.png) |
+| 65 | `providers` | Manage configured remote AI providers. | [light](light.png) | [dark](dark.png) |
+| 66 | `quiz_configuration` | Configure a study quiz: topic, length, difficulty. | [light](light.png) | [dark](dark.png) |
+| 67 | `quiz_results` | Quiz results with score and answer review. | [light](light.png) | [dark](dark.png) |
+| 68 | `restore_from_backup` | Restore library data from an encrypted backup. | [light](light.png) | [dark](dark.png) |
+| 69 | `saved_notes` | Saved notes created from chats and documents. | [light](light.png) | [dark](dark.png) |
+| 70 | `saved_prompt_library` | Saved prompt library for reuse. | [light](light.png) | [dark](dark.png) |
+| 71 | `settings` | Main settings hub. | [light](light.png) | [dark](dark.png) |
+| 72 | `source_preview` | Preview a cited source passage. | [light](light.png) | [dark](dark.png) |
+| 73 | `source_selection_sheet` | Source selection sheet for scoping chat to documents. | [light](light.png) | [dark](dark.png) |
+| 74 | `splash` | App splash screen with the Gem mark. | [light](light.png) | [dark](dark.png) |
+| 75 | `spotlight_tour_chat` | Spotlight tour step highlighting the chat screen. | [light](light.png) | [dark](dark.png) |
+| 76 | `spotlight_tour_home` | Spotlight tour step highlighting the home screen. | [light](light.png) | [dark](dark.png) |
+| 77 | `spotlight_tour_library` | Spotlight tour step highlighting the library screen. | [light](light.png) | [dark](dark.png) |
+| 78 | `spotlight_tour_models` | Spotlight tour step highlighting the models screen. | [light](light.png) | [dark](dark.png) |
+| 79 | `storage_management` | Storage management: usage breakdown and cleanup. | [light](light.png) | [dark](dark.png) |
+| 80 | `study_flashcards` | Flashcard study session. | [light](light.png) | [dark](dark.png) |
+| 81 | `study_tools` | Study tools dashboard overview. | [light](light.png) | [dark](dark.png) |
+| 82 | `temporary_conversation` | Temporary conversation that leaves no history. | [light](light.png) | [dark](dark.png) |
+| 83 | `terms_conditions` | Terms and conditions text. | [light](light.png) | [dark](dark.png) |
+| 84 | `voice_mode` | Voice mode for spoken conversation. | [light](light.png) | [dark](dark.png) |
+| 85 | `voice_playback_settings` | Voice playback and speech settings. | [light](light.png) | [dark](dark.png) |
+| 86 | `voice_transcription_review` | Review and edit a voice transcription. | [light](light.png) | [dark](dark.png) |
+| 87 | `workspace_switcher_sheet` | Sheet to switch between workspaces. | [light](light.png) | [dark](dark.png) |
+| 88 | `workspaces` | Manage workspaces: separate libraries and contexts. | [light](light.png) | [dark](dark.png) |
 
 ## Themes
 
