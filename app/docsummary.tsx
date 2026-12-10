@@ -1,8 +1,8 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { Button, Notice, Page } from '@/components/atelier';
-import { DetailHeader, Icon, Tag } from '@/components/shell';
+import { Button, EmptyState, Notice, Page } from '@/components/atelier';
+import { DetailHeader, Icon, PreviewRow, Tag } from '@/components/shell';
 import { workspace } from '@/database/workspace';
 import { splitDocument } from '@/features/library/document-parts';
 import { formatCount } from '@/format';
@@ -23,8 +23,10 @@ export default function DocumentSummary() {
   const id = Number(params.id);
   const valid = Number.isSafeInteger(id) && id >= 1;
   const [document, setDocument] = useState<{ name: string; body: string } | null>(null);
+  const [documents, setDocuments] = useState<{ id: number; name: string }[] | null>(null);
   const [depth, setDepth] = useState<Depth>('standard');
   const [error, setError] = useState(false);
+  const [listError, setListError] = useState(false);
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
@@ -34,6 +36,17 @@ export default function DocumentSummary() {
       setDocument({ name: row.name, body: row.body });
     }).catch(() => setError(true));
   }, [id, valid]);
+
+  useEffect(() => {
+    if (valid) return;
+    let active = true;
+    void workspace.documents.list('').then((rows) => {
+      if (active) setDocuments(rows.map((row) => ({ id: row.id, name: row.name })));
+    }).catch(() => {
+      if (active) setListError(true);
+    });
+    return () => { active = false; };
+  }, [valid]);
 
   const passages = document ? splitDocument(document.body).length : 0;
 
@@ -54,6 +67,21 @@ export default function DocumentSummary() {
     }
   }
 
+  if (!valid) return <Page contentStyle={styles.page}>
+    <DetailHeader title="Document summary" onBack={() => router.canGoBack() ? router.back() : router.replace('/library')}
+      right={<Tag label="Citations" />} />
+    <Text style={[styles.body, { color: colors.textVariant }]}>
+      Choose a document to summarize. Every summary stays grounded in that document&apos;s passages.
+    </Text>
+    <Text accessibilityRole="header" style={[styles.sectionHeading, { color: colors.text }]}>Your documents</Text>
+    {listError && <Notice error message="Could not read your library." />}
+    {documents === null && !listError && <Notice message="Loading your documents…" />}
+    {documents?.length === 0 && <EmptyState title="No documents yet" body="Import a PDF, TXT or Markdown file to create a grounded summary."
+      actionLabel="Open Library" onAction={() => router.push('/library')} />}
+    {documents?.map((row) => <PreviewRow key={row.id} icon="file-document-outline" title={row.name}
+      subtitle="Grounded summary" onPress={() => router.replace({ pathname: '/docsummary', params: { id: String(row.id) } })} />)}
+  </Page>;
+
   return <Page contentStyle={styles.page}
     overlay={document ? <View style={[styles.footer, { borderTopColor: colors.outline, backgroundColor: colors.background }]}>
       <Button label={busy ? 'Opening summary…' : 'Generate summary'} disabled={busy} onPress={() => void generate()} />
@@ -61,7 +89,6 @@ export default function DocumentSummary() {
     <DetailHeader title="Document summary" onBack={() => router.canGoBack() ? router.back() : router.replace('/library')}
       right={<Tag label="Citations" />} />
 
-    {!valid && <Notice error message="Document not found." />}
     {error && <Notice error message="Could not open this document." />}
 
     {document && <>

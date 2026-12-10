@@ -1,7 +1,7 @@
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { Notice, Page } from '@/components/atelier';
+import { Button, Notice, Page } from '@/components/atelier';
 import { DetailHeader, Icon, type IconName } from '@/components/shell';
 import { workspace, type BookmarkRow, type HighlightRow } from '@/database/workspace';
 import { partIndexForLocator, partStart, splitDocument } from '@/features/library/document-parts';
@@ -71,6 +71,12 @@ export default function DocumentBookmarks() {
   }
 
   const items = tab === 'highlights' ? highlights : bookmarks;
+
+  if (!valid || (error && name === null)) return <Page>
+    <DetailHeader title="Highlights & bookmarks" onBack={() => (router.canGoBack() ? router.back() : router.replace('/library'))} />
+    <Notice error message={!valid ? 'Document not found.' : "Could not read this document's saved passages."} />
+    <Button label="Back to Library" onPress={() => router.replace('/library')} />
+  </Page>;
 
   return <Page contentStyle={styles.page}>
     <DetailHeader title="Highlights & bookmarks" onBack={() => (router.canGoBack() ? router.back() : router.replace('/library'))} />

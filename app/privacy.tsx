@@ -63,7 +63,7 @@ export default function Privacy() {
   return <Page contentStyle={styles.page}>
     <ScreenHeader title="Privacy Center" onBack={() => (router.canGoBack() ? router.back() : router.replace('/settings'))} />
 
-    <Pressable accessibilityRole="button" accessibilityLabel="Change privacy mode" onPress={() => router.push('/settings')}
+    <Pressable accessibilityRole="button" accessibilityLabel="Change privacy mode" onPress={() => router.push('/settings?mode=1')}
       style={({ pressed }) => [styles.modeCard, { borderColor: colors.gold, backgroundColor: colors.primaryContainer, opacity: pressed ? 0.8 : 1 }]}>
       <View style={styles.modeMain}>
         <View style={[styles.modeIcon, { borderColor: colors.outline, backgroundColor: colors.containerLow }]}>
@@ -79,7 +79,7 @@ export default function Privacy() {
 
     <View style={[styles.card, { borderColor: colors.outline, backgroundColor: colors.containerLow }]}>
       <ControlRow label="Local-only rules" value={`${localOnly} locked ${localOnly === 1 ? 'collection' : 'collections'}`} onPress={() => router.push('/localonly')} />
-      <ControlRow label="App lock" value={lockOn ? 'PIN enabled' : 'Off'} onPress={() => router.push('/settings')} />
+      <ControlRow label="App lock" value={lockOn ? 'PIN enabled' : 'Off'} onPress={() => router.push('/applock')} />
       <View style={[styles.row, styles.rowBorder, { borderBottomColor: colors.outline }]}>
         <View style={styles.rowMain}>
           <Text style={[styles.rowLabel, { color: colors.text }]}>Device encryption</Text>
@@ -100,8 +100,8 @@ export default function Privacy() {
     </View>
 
     <View style={styles.actions}>
-      <Button quiet label="Export my data" onPress={() => router.push('/settings')} />
-      <Button quiet danger label="Delete all data" onPress={() => router.push('/settings')} />
+      <Button quiet label="Export my data" onPress={() => router.push('/backupexport')} />
+      <Button quiet danger label="Delete all data" onPress={() => router.push('/deletedata')} />
     </View>
 
     <View style={styles.section}>

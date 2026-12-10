@@ -1,6 +1,6 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Alert, KeyboardAvoidingView, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Button, Field, Notice, Page } from '@/components/atelier';
 import { DetailHeader } from '@/components/shell';
 import { workspace } from '@/database/workspace';
@@ -59,7 +59,8 @@ export default function ProviderAdd() {
         model: model.trim(),
         apiKeyRef: KEY_REF,
       });
-      router.replace('/providers');
+      if (router.canGoBack()) router.back();
+      else router.replace('/providers');
     } catch {
       setError(true);
       setMessage('The provider could not be saved.');
@@ -117,10 +118,11 @@ export default function ProviderAdd() {
     ]);
   }
 
-  return <Page contentStyle={styles.page}
-    overlay={<View style={[styles.footer, { borderTopColor: colors.outline, backgroundColor: colors.background }]}>
-      <Button label={saving ? 'Saving…' : 'Save provider'} disabled={!complete || saving} onPress={() => void save()} />
-    </View>}>
+  return <KeyboardAvoidingView style={styles.flex} behavior="padding">
+    <Page contentStyle={styles.page}
+      overlay={<View style={[styles.footer, { borderTopColor: colors.outline, backgroundColor: colors.background }]}>
+        <Button label={saving ? 'Saving…' : 'Save provider'} disabled={!complete || saving} onPress={() => void save()} />
+      </View>}>
     <DetailHeader title={editing ? 'Edit provider' : kind === 'home' ? 'Home server' : 'Add provider'} onBack={() => router.canGoBack() ? router.back() : router.replace('/providers')} />
     <Text style={[styles.mono, { color: kind === 'home' ? colors.homeNetwork : colors.open }]}>
       {kind === 'home' ? 'Home network · LAN API' : 'Open mode · External API'}
@@ -153,11 +155,13 @@ export default function ProviderAdd() {
 
     <Button quiet label={testing ? 'Testing…' : 'Test connection'} disabled={!complete || testing} onPress={confirmTest} />
 
-    <Text style={[styles.mono, { color: colors.textMuted }]}>OpenAI-compatible endpoints only.</Text>
-  </Page>;
+      <Text style={[styles.mono, { color: colors.textMuted }]}>OpenAI-compatible endpoints only.</Text>
+    </Page>
+  </KeyboardAvoidingView>;
 }
 
 const styles = StyleSheet.create({
+  flex: { flex: 1 },
   page: { paddingTop: 8, paddingBottom: 120, gap: 16 },
   mono: { fontFamily: 'JetBrainsMono_500Medium', fontSize: 12, lineHeight: 16 },
   kinds: { flexDirection: 'row', gap: 8 },

@@ -1,5 +1,5 @@
-import { useRouter, useFocusEffect } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
+import { useCallback, useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Button, Dialog, Divider, MenuRow, Notice, Page, Progress } from '@/components/atelier';
 import { DetailHeader, Icon, SettingsRow, TabsPill } from '@/components/shell';
@@ -40,6 +40,7 @@ const GB = 1024 * 1024 * 1024;
 export default function Settings() {
   const { state, changeTheme, changeMode } = useWorkspace();
   const router = useRouter();
+  const params = useLocalSearchParams<{ mode?: string }>();
   const { colors } = useTheme();
   const [error, setError] = useState(false);
   const [modeOpen, setModeOpen] = useState(false);
@@ -69,6 +70,10 @@ export default function Settings() {
   }, []);
 
   useFocusEffect(useCallback(() => { reload(); return () => undefined; }, [reload]));
+
+  useEffect(() => {
+    if (params.mode === '1') setModeOpen(true);
+  }, [params.mode]);
 
   async function saveTheme(theme: ThemeChoice) {
     setError(false);
@@ -114,11 +119,21 @@ export default function Settings() {
       </Pressable>
     </View>
 
-    <View style={[styles.card, { borderColor: colors.outline, backgroundColor: colors.containerLow }]}>
-      <SettingsRow label="Privacy Center" onPress={() => router.push('/privacy')} />
-      <SettingsRow label="Backup and export" onPress={() => router.push('/backupexport')} />
-      <SettingsRow label="Accessibility" onPress={() => router.push('/accessibility')} />
-      <SettingsRow label="About & licenses" value="v0.1.0 · Android" onPress={() => router.push('/about')} last />
+    <View style={styles.section}>
+      <Text accessibilityRole="header" style={[styles.sectionHeading, { color: colors.text }]}>Privacy & preferences</Text>
+      <View style={[styles.card, { borderColor: colors.outline, backgroundColor: colors.containerLow }]}>
+        <SettingsRow label="Privacy Center" onPress={() => router.push('/privacy')} />
+        <SettingsRow label="App lock" value={lockEnabled ? 'On' : 'Off'} onPress={() => router.push('/applock')} />
+        <SettingsRow label="Backup and export" onPress={() => router.push('/backupexport')} />
+        <SettingsRow label="Accessibility" onPress={() => router.push('/accessibility')} last />
+      </View>
+    </View>
+
+    <View style={styles.section}>
+      <Text accessibilityRole="header" style={[styles.sectionHeading, { color: colors.text }]}>About & legal</Text>
+      <View style={[styles.card, { borderColor: colors.outline, backgroundColor: colors.containerLow }]}>
+        <SettingsRow label="About & licenses" value="v0.1.0 · Android" onPress={() => router.push('/about')} last />
+      </View>
     </View>
 
     <View style={styles.section}>
@@ -126,8 +141,7 @@ export default function Settings() {
       <View style={[styles.card, { borderColor: colors.outline, backgroundColor: colors.containerLow }]}>
         <SettingsRow label="Execution mode" value={MODE_LABEL[mode]} onPress={() => setModeOpen(true)} />
         {mode !== 'sealed' && <SettingsRow label="Remote provider" value={provider?.label ?? 'Not configured'} onPress={() => router.push('/providers')} />}
-        <SettingsRow label="Device sync" value="Planned" onPress={() => router.push('/devicesync')} />
-        <SettingsRow label="App lock" value={lockEnabled ? 'On' : 'Off'} onPress={() => router.push('/applock')} last />
+        <SettingsRow label="Device sync" value="Planned" onPress={() => router.push('/devicesync')} last />
       </View>
     </View>
 
@@ -148,8 +162,6 @@ export default function Settings() {
     <View style={styles.section}>
       <Text accessibilityRole="header" style={[styles.sectionHeading, { color: colors.text }]}>Your data</Text>
       <View style={[styles.card, { borderColor: colors.outline, backgroundColor: colors.containerLow }]}>
-        <SettingsRow label="Backup, export & restore" onPress={() => router.push('/backupexport')} />
-        <SettingsRow label="Storage breakdown" onPress={() => router.push('/storage')} />
         <SettingsRow label="Device benchmark" onPress={() => router.push('/benchmark')} />
         <SettingsRow label="Delete all app data" danger onPress={() => router.push('/deletedata')} last />
       </View>

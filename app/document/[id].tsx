@@ -118,9 +118,9 @@ export default function DocumentScreen() {
           {state.status === 'ready' ? `${pageLabel}${state.document.revision > 1 ? ` · Revision ${state.document.revision}` : ''}` : 'Opening…'}
         </Text>
       </View>
-      <Pressable accessibilityRole="button" accessibilityLabel="Search in document" onPress={() => setSearchOpen(true)} style={styles.headerIcon}>
+      {state.status === 'ready' && <Pressable accessibilityRole="button" accessibilityLabel="Search in document" onPress={() => setSearchOpen(true)} style={styles.headerIcon}>
         <Icon name="magnify" size={20} color={colors.textVariant} />
-      </Pressable>
+      </Pressable>}
     </View>
 
     {askError && <Notice error message="Could not start a chat for this document." />}
@@ -173,15 +173,16 @@ export default function DocumentScreen() {
           </View>;
         }} />}
     </> : <View style={styles.pad}><Notice error={state.status === 'error'} message={state.status === 'loading' ? 'Opening document…' : state.status === 'missing' ? 'This file is not in your library.' : 'Could not open this document.'} />
-      {state.status === 'error' && <Button label="Try again" onPress={retry} />}</View>}
+      {state.status === 'error' && <Button label="Try again" onPress={retry} />}
+      {state.status === 'missing' && <Button label="Back to Library" onPress={() => router.replace('/library')} />}</View>}
 
-    <View style={[styles.toolbar, { borderTopColor: colors.outline, backgroundColor: colors.containerHigh }]}>
+    {state.status === 'ready' && <View style={[styles.toolbar, { borderTopColor: colors.outline, backgroundColor: colors.containerHigh }]}>
       <ToolbarButton icon="view-grid-outline" label="Pages" active={pagesOpen} onPress={() => setPagesOpen(true)} />
       <ToolbarButton icon={bookmarks.length + highlights.length > 0 ? 'bookmark' : 'bookmark-outline'} label="Saved"
         active={bookmarks.length + highlights.length > 0}
         onPress={() => router.push(`/document-bookmarks?id=${id}&index=${currentIndex}`)} />
       <ToolbarButton icon="format-text" label="Text" active={largeText} onPress={() => setLargeText((value) => !value)} />
-    </View>
+    </View>}
 
     <Dialog visible={pagesOpen} title="Document pages" onClose={() => setPagesOpen(false)}>
       <Button quiet label="Summarize this document" onPress={() => { setPagesOpen(false); router.push(`/docsummary?id=${id}`); }} />

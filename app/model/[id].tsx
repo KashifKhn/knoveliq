@@ -24,7 +24,11 @@ export default function ModelDetails() {
   const isDefault = installed && activeGeneration === id;
   const downloading = phase.status === 'downloading' || phase.status === 'verifying';
 
-  if (!entry) return <Page><DetailHeader title="Model Details" onBack={() => router.back()} /><Notice message="This model is not in the catalog." /></Page>;
+  if (!entry) return <Page>
+    <DetailHeader title="Model Details" onBack={() => router.canGoBack() ? router.back() : router.replace('/models')} />
+    <Notice message="This model is not in the catalog." />
+    <Button label="Back to Models" onPress={() => router.replace('/models')} />
+  </Page>;
 
   const tag = isDefault ? 'Default' : installed ? 'Installed' : entry.minRamGB >= 8 ? 'Too large' : entry.minRamGB >= 6 ? 'May be slow' : 'Available';
   const tone = isDefault || installed ? 'sealed' : entry.minRamGB >= 8 ? 'error' : entry.minRamGB >= 6 ? 'warning' : 'sealed';
