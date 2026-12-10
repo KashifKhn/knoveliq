@@ -117,6 +117,11 @@ function Navigation() {
         <Stack.Screen name="privacy" />
         <Stack.Screen name="graph" />
         <Stack.Screen name="about" />
+        <Stack.Screen name="about-us" />
+        <Stack.Screen name="help" />
+        <Stack.Screen name="privacy-policy" />
+        <Stack.Screen name="terms" />
+        <Stack.Screen name="notifications" />
         <Stack.Screen name="settings" />
         <Stack.Screen name="appearance" />
         <Stack.Screen name="accessibility" />

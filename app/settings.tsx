@@ -125,13 +125,18 @@ export default function Settings() {
         <SettingsRow label="Privacy Center" onPress={() => router.push('/privacy')} />
         <SettingsRow label="App lock" value={lockEnabled ? 'On' : 'Off'} onPress={() => router.push('/applock')} />
         <SettingsRow label="Backup and export" onPress={() => router.push('/backupexport')} />
-        <SettingsRow label="Accessibility" onPress={() => router.push('/accessibility')} last />
+        <SettingsRow label="Accessibility" onPress={() => router.push('/accessibility')} />
+        <SettingsRow label="Notifications" onPress={() => router.push('/notifications')} last />
       </View>
     </View>
 
     <View style={styles.section}>
       <Text accessibilityRole="header" style={[styles.sectionHeading, { color: colors.text }]}>About & legal</Text>
       <View style={[styles.card, { borderColor: colors.outline, backgroundColor: colors.containerLow }]}>
+        <SettingsRow label="Help & FAQ" onPress={() => router.push('/help')} />
+        <SettingsRow label="About Us" onPress={() => router.push('/about-us')} />
+        <SettingsRow label="Privacy Policy" onPress={() => router.push('/privacy-policy')} />
+        <SettingsRow label="Terms & Conditions" onPress={() => router.push('/terms')} />
         <SettingsRow label="About & licenses" value="v0.1.0 · Android" onPress={() => router.push('/about')} last />
       </View>
     </View>
