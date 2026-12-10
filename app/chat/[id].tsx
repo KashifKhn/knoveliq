@@ -162,9 +162,9 @@ export default function ChatScreen() {
         <TextInput value={draft} onChangeText={setDraft} placeholder={editing ? 'Edit your message' : 'Ask a follow-up…'}
           accessibilityLabel="Message" placeholderTextColor={colors.textMuted} multiline
           style={[styles.input, { color: colors.text, fontSize: Math.round(14 * fontScale) }]} />
-        <Pressable accessibilityRole="button" accessibilityLabel="Attach document" onPress={() => router.navigate('/library')} style={styles.composerAction}>
+        {session.mode !== 'general' && <Pressable accessibilityRole="button" accessibilityLabel="Choose sources" onPress={() => setScopeOpen(true)} style={styles.composerAction}>
           <Icon name="paperclip" size={20} color={colors.textVariant} />
-        </Pressable>
+        </Pressable>}
         <Pressable accessibilityRole="button" accessibilityLabel="Voice input" onPress={() => router.push('/voice')} style={styles.composerAction}>
           <Icon name="microphone-outline" size={20} color={colors.textVariant} />
         </Pressable>
@@ -427,6 +427,7 @@ function ScopeSheet({ open, chatId, onClose, onSave }: {
       {documents.filter((document) => !coveredBySelection(document.id)).map((document) => <MenuRow key={document.id}
         label={`${selectedDocs.includes(document.id) ? '✓ ' : ''}${document.name}`}
         onPress={() => toggle(selectedDocs, setSelectedDocs, document.id)} />)}
+      {collections.length === 0 && documents.length === 0 && <Copy muted>No documents yet. Import a document from the Library, then choose it here.</Copy>}
     </ScrollView>
     <Button label="Save sources" onPress={() => {
       const direct = new Set(selectedDocs);
