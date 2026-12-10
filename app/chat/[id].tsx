@@ -1,10 +1,12 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { FlatList, KeyboardAvoidingView, Pressable, ScrollView, Share, StyleSheet, Text, TextInput, View } from 'react-native';
+import { FlatList, KeyboardAvoidingView, Platform, Pressable, ScrollView, Share, StyleSheet, Text, TextInput, ToastAndroid, View } from 'react-native';
 import { File, Paths } from 'expo-file-system';
 import { shareAsync } from 'expo-sharing';
+import * as Clipboard from 'expo-clipboard';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { Button, Copy, Dialog, Field, Gem, MenuRow, Notice, Page } from '@/components/atelier';
+import { Markdown } from '@/components/markdown';
 import { Icon, type IconName } from '@/components/shell';
 import { useChatSession, type UiMessage } from '@/features/chats/useChatSession';
 import { useCitationHealth } from '@/features/chats/useCitationHealth';
@@ -82,6 +84,12 @@ export default function ChatScreen() {
     void session.send(text);
   }, [draft, editing, session]);
 
+  const copyText = useCallback(async (text: string, label: string) => {
+    if (!text.trim()) return;
+    await Clipboard.setStringAsync(text);
+    if (Platform.OS === 'android') ToastAndroid.show(`${label} copied`, ToastAndroid.SHORT);
+  }, []);
+
   if (session.chat === undefined) return <Page><Notice message="Opening chat…" /></Page>;
   if (session.chat === null) return <Page><Notice message="This chat is no longer available." /><Button label="Back to Chats" onPress={() => router.replace('/chats')} /></Page>;
 
@@ -146,10 +154,11 @@ export default function ChatScreen() {
           <Text style={[styles.stopLabel, { color: colors.text }]}>Stop</Text>
         </Pressable>
       </View> : undefined}
-      renderItem={({ item }) => <MessageRow message={item} health={citationHealth(item)} answeringLabel={answeringLabel}
+      renderItem={({ item, index }) => <MessageRow message={item} health={citationHealth(item)} answeringLabel={answeringLabel}
+        streaming={session.streaming && index === session.messages.length - 1}
         onMenu={setMenuFor} onPreview={setPreview}
+        onCopy={() => void copyText(item.content, 'Answer')}
         onRegenerate={() => void session.regenerate()}
-        onSave={() => void session.saveAnswerAsNote(item).then((saved) => setNoteSaved(saved))}
         onShare={() => void Share.share({ message: item.content })} />}
     />
 
@@ -221,6 +230,11 @@ export default function ChatScreen() {
             if (target) void session.saveAnswerAsNote(target).then((saved) => setNoteSaved(saved));
           }} />
         </>}
+      <MenuRow label="Copy text" onPress={() => {
+        const target = menuFor;
+        setMenuFor(null);
+        if (target) void copyText(target.content, 'Message');
+      }} />
       <MenuRow label="Branch from here" description="Copy this conversation into a new chat and continue from this point."
         onPress={() => {
           const target = menuFor;
@@ -280,14 +294,15 @@ export default function ChatScreen() {
   </KeyboardAvoidingView>;
 }
 
-function MessageRow({ message, health, answeringLabel, onMenu, onPreview, onRegenerate, onSave, onShare }: {
+function MessageRow({ message, health, answeringLabel, streaming, onMenu, onPreview, onCopy, onRegenerate, onShare }: {
   message: UiMessage;
   health: CitationHealth;
   answeringLabel: string;
+  streaming: boolean;
   onMenu: (message: UiMessage) => void;
   onPreview: (entry: Evidence) => void;
+  onCopy: () => void;
   onRegenerate: () => void;
-  onSave: () => void;
   onShare: () => void;
 }) {
   const { colors } = useTheme();
@@ -305,12 +320,12 @@ function MessageRow({ message, health, answeringLabel, onMenu, onPreview, onRege
     </View>;
   }
 
-  return <Pressable accessibilityRole="button" onLongPress={() => onMenu(message)} delayLongPress={400} style={styles.aiBlock}>
+  return <View style={styles.aiBlock}>
     <View style={styles.aiHeader}>
       <Gem size={22} />
       <Text style={[styles.aiName, { color: colors.textVariant }]}>Knoveliq</Text>
     </View>
-    <Text selectable style={[styles.aiBody, { color: colors.text }]}>{message.content || '…'}</Text>
+    <Markdown content={message.content} sources={sources} onPreview={onPreview} streaming={streaming} />
 
     {message.state === 'stopped' && <Text style={[styles.metaNote, { color: colors.textVariant }]}>Stopped</Text>}
     {message.state === 'failed' && <Text style={[styles.metaNote, { color: colors.error }]}>This answer could not be generated.</Text>}
@@ -337,18 +352,21 @@ function MessageRow({ message, health, answeringLabel, onMenu, onPreview, onRege
         {message.destination === 'provider' ? 'Sent to provider' : `Answered by ${modelName}`}
       </Text>
       <View style={styles.aiActions}>
-        <Pressable accessibilityRole="button" accessibilityLabel="Share answer" onPress={onShare} hitSlop={6} style={styles.aiAction}>
+        <Pressable accessibilityRole="button" accessibilityLabel="Copy answer" onPress={onCopy} hitSlop={6} style={styles.aiAction}>
           <Icon name="content-copy" size={18} color={colors.textVariant} />
         </Pressable>
         <Pressable accessibilityRole="button" accessibilityLabel="Regenerate answer" onPress={onRegenerate} hitSlop={6} style={styles.aiAction}>
           <Icon name="refresh" size={18} color={colors.textVariant} />
         </Pressable>
-        <Pressable accessibilityRole="button" accessibilityLabel="Save answer as note" onPress={onSave} hitSlop={6} style={styles.aiAction}>
-          <Icon name="bookmark-plus-outline" size={18} color={colors.textVariant} />
+        <Pressable accessibilityRole="button" accessibilityLabel="Share answer" onPress={onShare} hitSlop={6} style={styles.aiAction}>
+          <Icon name="share-variant" size={18} color={colors.textVariant} />
+        </Pressable>
+        <Pressable accessibilityRole="button" accessibilityLabel="Answer options" onPress={() => onMenu(message)} hitSlop={6} style={styles.aiAction}>
+          <Icon name="dots-horizontal" size={18} color={colors.textVariant} />
         </Pressable>
       </View>
     </View>
-  </Pressable>;
+  </View>;
 }
 
 function ConsentCard({ consent, expanded, onToggle, onApprove, onKeepOffline }: {
@@ -463,7 +481,6 @@ const styles = StyleSheet.create({
   aiBlock: { gap: 12 },
   aiHeader: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   aiName: { fontFamily: 'Manrope_500Medium', fontSize: 13, lineHeight: 18, letterSpacing: 0.1 },
-  aiBody: { fontFamily: 'Manrope_400Regular', fontSize: 16, lineHeight: 25 },
   body: { fontFamily: 'Manrope_400Regular', fontSize: 14, lineHeight: 20 },
   metaNote: { fontFamily: 'Manrope_500Medium', fontSize: 12, lineHeight: 16 },
   mono: { fontFamily: 'JetBrainsMono_500Medium', fontSize: 12, lineHeight: 16 },
