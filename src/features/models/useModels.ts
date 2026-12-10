@@ -2,8 +2,9 @@ import { useFocusEffect } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 import { workspace } from '@/database/workspace';
 import { modelCatalog, type CatalogEntry } from '@/models/catalog';
-import { downloadModel, installedFile, isInstalled, removeModel, type DownloadPhase } from '@/models/downloader';
+import { downloadModel, installedFile, isInstalled, modelsDiskBytes, removeModel, type DownloadPhase } from '@/models/downloader';
 import { useWorkspace } from '@/features/workspace/state';
+import { notifyModelDownloaded, notifyStorageThreshold } from '@/features/notifications/local';
 
 export type ModelView = {
   entry: CatalogEntry;
@@ -40,13 +41,20 @@ export function useModels() {
     if (controllers.current.has(entry.id)) return;
     setError(null);
     const controller = new AbortController();
+    const beforeBytes = await modelsDiskBytes().catch(() => 0);
     controllers.current.set(entry.id, controller);
     const update = (phase: DownloadPhase) => setModels((current) => current.map((view) => (
       view.entry.id === entry.id ? { ...view, phase } : view)));
     try {
       await downloadModel({ entry, signal: controller.signal, onPhase: update });
+      const installed = installedFile(entry).exists;
       setModels((current) => current.map((view) => (
-        view.entry.id === entry.id ? { ...view, installed: installedFile(entry).exists } : view)));
+        view.entry.id === entry.id ? { ...view, installed } : view)));
+      if (installed) {
+        const afterBytes = await modelsDiskBytes().catch(() => beforeBytes);
+        void notifyModelDownloaded(entry.name);
+        void notifyStorageThreshold({ beforeBytes, afterBytes });
+      }
     } catch (error) {
       setError(error instanceof Error ? error.message : 'The download failed.');
     } finally {

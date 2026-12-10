@@ -15,6 +15,7 @@ import { AppErrorBoundary } from '@/components/error-boundary';
 import { LockGate } from '@/components/lock-gate';
 import { importSharedFile } from '@/features/library/share';
 import { discardStaleOriginals } from '@/features/library/original';
+import { initializeLocalNotifications, syncScheduledNotificationsFromPreferences } from '@/features/notifications/local';
 import { useWorkspace, WorkspaceProvider } from '@/features/workspace/state';
 import { workspace } from '@/database/workspace';
 import { configureGateway, setOutboundRecorder } from '@/privacy/gateway';
@@ -77,6 +78,10 @@ function Root() {
     return () => setOutboundRecorder(undefined);
   }, []);
   useEffect(() => { discardStaleOriginals(); }, []);
+  useEffect(() => { void initializeLocalNotifications().catch(() => undefined); }, []);
+  useEffect(() => {
+    if (state.status === 'ready') void syncScheduledNotificationsFromPreferences().catch(() => undefined);
+  }, [state.status]);
   const fontScale = state.status === 'ready' ? textScaleFor(state.textSize) : 1;
   return <AtelierTheme choice={state.status === 'ready' ? state.theme : 'system'} fontScale={fontScale}>
     <AppErrorBoundary><LockGate><Navigation /></LockGate></AppErrorBoundary>

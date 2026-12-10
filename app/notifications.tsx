@@ -1,7 +1,10 @@
 import { useRouter } from 'expo-router';
+import { useEffect, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import { Page } from '@/components/atelier';
+import { Notice, Page } from '@/components/atelier';
 import { DetailHeader, Icon, SettingsRow, Toggle } from '@/components/shell';
+import { anyNotificationEnabled } from '@/features/notifications/preferences';
+import { requestNotificationPermission, syncScheduledNotifications } from '@/features/notifications/local';
 import { useNotificationPreferences, type NotificationPreferenceKey } from '@/features/notifications/useNotificationPreferences';
 import { useTheme } from '@/theme';
 
@@ -9,13 +12,34 @@ export default function Notifications() {
   const router = useRouter();
   const { colors } = useTheme();
   const { values, setValue, ready } = useNotificationPreferences();
+  const [blocked, setBlocked] = useState(false);
+
+  useEffect(() => {
+    if (!ready) return;
+    void (async () => {
+      if (anyNotificationEnabled(values)) {
+        setBlocked(!(await requestNotificationPermission()));
+      }
+      await syncScheduledNotifications(values);
+    })();
+  }, [ready]);
+
+  async function toggle(key: NotificationPreferenceKey, value: boolean) {
+    await setValue(key, value);
+    const next = { ...values, [key]: value };
+    if (value) setBlocked(!(await requestNotificationPermission()));
+    await syncScheduledNotifications(next);
+    if (!anyNotificationEnabled(next)) setBlocked(false);
+  }
 
   const row = (key: NotificationPreferenceKey, label: string, description: string, last = false) =>
     <SettingsRow key={key} label={label} description={description} last={last}
-      accessory={<Toggle label={label} value={values[key]} disabled={!ready} onChange={(value) => void setValue(key, value)} />} />;
+      accessory={<Toggle label={label} value={values[key]} disabled={!ready} onChange={(value) => void toggle(key, value)} />} />;
 
   return <Page contentStyle={styles.page}>
     <DetailHeader title="Notifications" onBack={() => router.canGoBack() ? router.back() : router.replace('/settings')} />
+
+    {blocked && anyNotificationEnabled(values) && <Notice message="Notifications are blocked in Android settings. Allow Knoveliq notifications to receive these alerts." />}
 
     <View style={[styles.notice, { borderColor: colors.outline, backgroundColor: colors.containerLow }]}>
       <Icon name="bell-outline" size={20} color={colors.accent} />

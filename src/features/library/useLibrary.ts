@@ -7,6 +7,7 @@ import { WorkspaceError } from './text';
 import { prepareKeywordIndex, indexEmbeddings } from '@/rag/indexer';
 import { currentEmbeddingModel } from '@/rag/search';
 import { chunkText } from '@/rag/chunker';
+import { notifyIndexingFinished } from '@/features/notifications/local';
 
 type ImportState = { busy: boolean; message?: string; error?: boolean };
 
@@ -102,6 +103,7 @@ export function useLibrary(query: string) {
       const documentId = await workspace.importDocument({ ...picked, localOnly });
       if (documentId) {
         const total = await prepareKeywordIndex(documentId);
+        void notifyIndexingFinished(picked.name);
         const kind = isPdf(picked.mime) ? 'PDF' : 'Text';
         setImportState({ busy: false, message: total > 0 ? `${kind} imported and indexed.` : `${kind} imported.` });
         if (await currentEmbeddingModel()) void runEmbedding(documentId);
@@ -138,6 +140,8 @@ export function useLibrary(query: string) {
   async function reindex(documentId: number) {
     try {
       await prepareKeywordIndex(documentId);
+      const document = await workspace.documents.open(documentId).catch(() => null);
+      if (document) void notifyIndexingFinished(document.name);
       await runEmbedding(documentId);
     } catch (error) {
       setImportState({ error: true, busy: false, message: error instanceof Error ? error.message : 'Reindexing failed.' });
