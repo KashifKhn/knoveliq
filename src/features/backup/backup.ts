@@ -84,10 +84,11 @@ export async function restoreBackup(data: BackupData): Promise<RestoreSummary> {
   await db.withTransactionAsync(async () => {
     for (const table of DELETE_ORDER) await db.runAsync(`DELETE FROM ${table}`);
 
+    const restoredAt = Date.now();
     for (const document of tables.documents) {
       await db.runAsync(
-        'INSERT INTO documents (id, name, body, original, hash, local_only, mime) VALUES (?, ?, ?, ?, ?, ?, ?)',
-        document.id, document.name, document.body, fromBase64(document.original), document.hash, document.local_only, document.mime);
+        'INSERT INTO documents (id, name, body, original, hash, local_only, mime, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+        document.id, document.name, document.body, fromBase64(document.original), document.hash, document.local_only, document.mime, restoredAt, restoredAt);
     }
     for (const collection of tables.collections) {
       await db.runAsync('INSERT INTO collections (id, name, local_only, created_at) VALUES (?, ?, ?, ?)',

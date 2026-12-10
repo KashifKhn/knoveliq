@@ -120,6 +120,8 @@ export default function Library() {
           setMenuFor(null);
           router.push({ pathname: '/document-details', params: { id: String(target.id) } });
         }} />
+        <MenuRow label="Revision history" description="Compare or restore earlier imports."
+          onPress={() => { const target = menuFor; setMenuFor(null); router.push(`/document-revisions?id=${target.id}`); }} />
         <MenuRow label={menuFor.localOnly ? 'Allow in approved remote requests' : 'Mark as private (never sent anywhere)'}
           onPress={() => { void library.toggleLocalOnly(menuFor.id, !menuFor.localOnly); setMenuFor(null); }} />
         <MenuRow label="Reindex" description="Rebuild keyword and semantic indexes." onPress={() => { void library.reindex(menuFor.id); setMenuFor(null); }} />

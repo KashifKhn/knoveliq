@@ -34,13 +34,16 @@ export function IconButton({ name, label, onPress, size = 48, tone }: {
   </Pressable>;
 }
 
-export function DetailHeader({ title, onBack, right, danger }: { title: string; onBack: () => void; right?: ReactNode; danger?: boolean }) {
+export function DetailHeader({ title, subtitle, onBack, right, danger }: { title: string; subtitle?: string; onBack: () => void; right?: ReactNode; danger?: boolean }) {
   const { colors } = useTheme();
   return <View style={[styles.detailHeader, { borderBottomColor: colors.outline }]}>
     <Pressable accessibilityRole="button" accessibilityLabel="Back" hitSlop={8} onPress={onBack} style={styles.detailBack}>
       <Icon name="arrow-left" size={22} color={colors.textVariant} />
     </Pressable>
-    <Text accessibilityRole="header" numberOfLines={1} style={[styles.detailTitle, { color: danger ? colors.error : colors.text }]}>{title}</Text>
+    <View style={styles.detailTitleWrap}>
+      <Text accessibilityRole="header" numberOfLines={1} style={[styles.detailTitle, { color: danger ? colors.error : colors.text }]}>{title}</Text>
+      {subtitle && <Text numberOfLines={1} style={[styles.detailSubtitle, { color: colors.textVariant }]}>{subtitle}</Text>}
+    </View>
     {right}
   </View>;
 }
@@ -336,7 +339,9 @@ const styles = StyleSheet.create({
   iconButton: { alignItems: 'center', justifyContent: 'center', borderWidth: 1 },
   detailHeader: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, paddingBottom: spacing.sm, borderBottomWidth: StyleSheet.hairlineWidth },
   detailBack: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
-  detailTitle: { flex: 1, fontFamily: 'Fraunces_500Medium', fontSize: 18, lineHeight: 24 },
+  detailTitleWrap: { flex: 1, minWidth: 0, gap: 1 },
+  detailTitle: { fontFamily: 'Fraunces_500Medium', fontSize: 18, lineHeight: 24 },
+  detailSubtitle: { fontFamily: 'JetBrainsMono_500Medium', fontSize: 11, lineHeight: 16 },
   settingsRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.md, minHeight: 56, paddingHorizontal: spacing.lg, paddingVertical: spacing.md },
   settingsMain: { flex: 1, minWidth: 0, gap: 2 },
   settingsLabel: { fontFamily: 'Manrope_600SemiBold', fontSize: 14, lineHeight: 20, letterSpacing: 0.1 },

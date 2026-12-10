@@ -92,6 +92,15 @@ export default function DocumentDetails() {
         </View>
       </View>
 
+      <Pressable accessibilityRole="button" onPress={() => router.push(`/document-revisions?id=${document.id}`)}
+        style={[styles.card, styles.linkCard, { borderColor: colors.outline, backgroundColor: colors.containerLow }]}>
+        <View style={styles.rowText}>
+          <Text style={[styles.rowLabel, { color: colors.text }]}>Version history</Text>
+          <Text style={[styles.mono, { color: colors.textVariant }]}>Revision {document.revision} · Compare or restore earlier imports</Text>
+        </View>
+        <Icon name="chevron-right" size={20} color={colors.textVariant} />
+      </Pressable>
+
       <View style={[styles.card, { borderColor: colors.outline, backgroundColor: colors.containerLow }]}>
         <View style={styles.inline}>
           <View style={styles.rowText}>

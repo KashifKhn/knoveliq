@@ -254,7 +254,18 @@ export const retrievedSourcesSchema = `
   COMMIT;
 `;
 
-export const migrations: readonly string[] = [workspaceSchema, collectionsSchema, documentFormatSchema, chatOrganizationSchema, bookmarksSchema, studySchema, revisionsSchema, documentSearchSyncSchema, auditSchema, personasSchema, memorySchema, retrievedSourcesSchema];
+export const revisionTimestampsSchema = `
+  BEGIN IMMEDIATE;
+  ALTER TABLE documents ADD COLUMN created_at INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE documents ADD COLUMN updated_at INTEGER NOT NULL DEFAULT 0;
+  UPDATE documents SET
+    created_at = COALESCE((SELECT MIN(created_at) FROM document_revisions WHERE document_id = documents.id), CAST(strftime('%s','now') AS INTEGER) * 1000),
+    updated_at = COALESCE((SELECT MAX(created_at) FROM document_revisions WHERE document_id = documents.id), CAST(strftime('%s','now') AS INTEGER) * 1000);
+  PRAGMA user_version = 13;
+  COMMIT;
+`;
+
+export const migrations: readonly string[] = [workspaceSchema, collectionsSchema, documentFormatSchema, chatOrganizationSchema, bookmarksSchema, studySchema, revisionsSchema, documentSearchSyncSchema, auditSchema, personasSchema, memorySchema, retrievedSourcesSchema, revisionTimestampsSchema];
 
 export const memoryListQuery = `
   SELECT id, body, created_at AS createdAt FROM memories ORDER BY created_at DESC`;

@@ -30,6 +30,18 @@ export type DocumentStatus = {
   chunks: number;
   embedded: number;
 };
+export type RevisionSummary = { revision: number; createdAt: number; wordCount: number };
+export type DocumentHistory = {
+  id: number;
+  name: string;
+  mime: string;
+  currentRevision: number;
+  currentUpdatedAt: number;
+  currentWordCount: number;
+  currentPreview: string;
+  revisions: RevisionSummary[];
+};
+export type RevisionContent = { revision: number; body: string; mime: string; createdAt: number; current: boolean };
 export type CollectionRow = { id: number; name: string; localOnly: boolean; documents: number };
 export type ChatRow = {
   id: number;
@@ -88,6 +100,11 @@ type RawMessage = Omit<MessageRow, 'evidence' | 'retrieved' | 'restricted' | 'ro
 
 const now = () => Date.now();
 
+const wordCountSql = (column: string) => {
+  const normalized = `replace(replace(trim(${column}), char(10), ' '), char(13), ' ')`;
+  return `(CASE WHEN ${normalized} = '' THEN 0 ELSE 1 + length(${normalized}) - length(replace(${normalized}, ' ', '')) END)`;
+};
+
 function parseEvidence(value: string): Evidence[] {
   try {
     const parsed: unknown = JSON.parse(value);
@@ -134,23 +151,25 @@ export const documents = {
       original: Uint8Array;
       hash: string;
       mime: string;
-    }>('SELECT id, revision, body, original, hash, mime FROM documents WHERE name = ?', input.name);
+      updatedAt: number;
+    }>('SELECT id, revision, body, original, hash, mime, updated_at AS updatedAt FROM documents WHERE name = ?', input.name);
+    const timestamp = now();
 
     if (existing) {
       await db.withTransactionAsync(async () => {
         await db.runAsync(
           'INSERT OR IGNORE INTO document_revisions (document_id, revision, body, original, hash, mime, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
-          existing.id, existing.revision, existing.body, existing.original, existing.hash, existing.mime, now());
+          existing.id, existing.revision, existing.body, existing.original, existing.hash, existing.mime, existing.updatedAt);
         await db.runAsync(
-          'UPDATE documents SET body = ?, original = ?, hash = ?, mime = ?, revision = ? WHERE id = ?',
-          input.text, input.bytes, input.hash, input.mime, existing.revision + 1, existing.id);
+          'UPDATE documents SET body = ?, original = ?, hash = ?, mime = ?, revision = ?, updated_at = ? WHERE id = ?',
+          input.text, input.bytes, input.hash, input.mime, existing.revision + 1, timestamp, existing.id);
       });
       return existing.id;
     }
 
     const result = await db.runAsync(
-      'INSERT INTO documents (name, body, original, hash, local_only, mime, revision) VALUES (?, ?, ?, ?, ?, ?, 1)',
-      input.name, input.text, input.bytes, input.hash, input.localOnly ? 1 : 0, input.mime,
+      'INSERT INTO documents (name, body, original, hash, local_only, mime, revision, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, 1, ?, ?)',
+      input.name, input.text, input.bytes, input.hash, input.localOnly ? 1 : 0, input.mime, timestamp, timestamp,
     );
     return Number(result.lastInsertRowId);
   },
@@ -167,6 +186,63 @@ export const documents = {
   async open(id: number) {
     return (await database()).getFirstAsync<{ name: string; body: string; mime: string; revision: number }>(
       'SELECT name, body, mime, revision FROM documents WHERE id = ?', id);
+  },
+  async history(id: number): Promise<DocumentHistory | null> {
+    const db = await database();
+    const current = await db.getFirstAsync<Omit<DocumentHistory, 'revisions'>>(
+      `SELECT id, name, mime, revision AS currentRevision, updated_at AS currentUpdatedAt,
+        ${wordCountSql('body')} AS currentWordCount, substr(body, 1, 600) AS currentPreview
+       FROM documents WHERE id = ?`, id);
+    if (!current) return null;
+    const revisions = await db.getAllAsync<RevisionSummary>(
+      `SELECT revision, created_at AS createdAt, ${wordCountSql('body')} AS wordCount
+       FROM document_revisions WHERE document_id = ? ORDER BY revision DESC`, id);
+    return { ...current, revisions };
+  },
+  async revisionContent(id: number, revision?: number): Promise<RevisionContent | null> {
+    const db = await database();
+    const current = await db.getFirstAsync<{ revision: number; body: string; mime: string; updatedAt: number }>(
+      'SELECT revision, body, mime, updated_at AS updatedAt FROM documents WHERE id = ?', id);
+    if (!current) return null;
+    const target = revision ?? current.revision;
+    if (target === current.revision) {
+      return { revision: current.revision, body: current.body, mime: current.mime, createdAt: current.updatedAt, current: true };
+    }
+    const row = await db.getFirstAsync<{ revision: number; body: string; mime: string; createdAt: number }>(
+      'SELECT revision, body, mime, created_at AS createdAt FROM document_revisions WHERE document_id = ? AND revision = ?',
+      id, target);
+    return row ? { ...row, current: false } : null;
+  },
+  async restoreRevision(id: number, revision: number): Promise<number> {
+    const db = await database();
+    let restored = revision;
+    await db.withTransactionAsync(async () => {
+      const current = await db.getFirstAsync<{
+        revision: number;
+        body: string;
+        original: Uint8Array;
+        hash: string;
+        mime: string;
+        updatedAt: number;
+      }>('SELECT revision, body, original, hash, mime, updated_at AS updatedAt FROM documents WHERE id = ?', id);
+      if (!current) throw new Error('Document not found.');
+      if (current.revision === revision) {
+        restored = current.revision;
+        return;
+      }
+      const target = await db.getFirstAsync<{ body: string; original: Uint8Array; hash: string; mime: string }>(
+        'SELECT body, original, hash, mime FROM document_revisions WHERE document_id = ? AND revision = ?', id, revision);
+      if (!target) throw new Error('Revision not found.');
+      const timestamp = now();
+      await db.runAsync(
+        'INSERT OR IGNORE INTO document_revisions (document_id, revision, body, original, hash, mime, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
+        id, current.revision, current.body, current.original, current.hash, current.mime, current.updatedAt);
+      await db.runAsync(
+        'UPDATE documents SET body = ?, original = ?, hash = ?, mime = ?, revision = ?, updated_at = ? WHERE id = ?',
+        target.body, target.original, target.hash, target.mime, current.revision + 1, timestamp, id);
+      restored = current.revision + 1;
+    });
+    return restored;
   },
   async original(id: number) {
     return (await database()).getFirstAsync<{ name: string; original: Uint8Array; mime: string }>(

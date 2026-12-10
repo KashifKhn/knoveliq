@@ -2,7 +2,7 @@ import { wipeWorkspace, WorkspaceError } from './open';
 import { audit, bookmarks, chunks, chats, collections, documents, embeddings, flashcards, highlights, memories, messages, models, notes, personas, prompts, providers, quizItems, settings, stats } from './repositories';
 
 export { WorkspaceError, wipeWorkspace };
-export type { BookmarkRow, ChatRow, CollectionRow, DocumentRow, DocumentStatus, FlashcardRow, HighlightRow, MemoryRow, MessageRow, NoteRow, OutboundOutcome, OutboundRow, PersonaRow, PromptRow, ProviderConfig, QuizItemRow, StoredModel } from './repositories';
+export type { BookmarkRow, ChatRow, CollectionRow, DocumentHistory, DocumentRow, DocumentStatus, FlashcardRow, HighlightRow, MemoryRow, MessageRow, NoteRow, OutboundOutcome, OutboundRow, PersonaRow, PromptRow, ProviderConfig, QuizItemRow, RevisionContent, RevisionSummary, StoredModel } from './repositories';
 
 export const workspace = {
   ...settings,

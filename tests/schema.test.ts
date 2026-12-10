@@ -338,3 +338,20 @@ test('v7 databases rebuild document search and keep it in sync on updates', () =
   assert.equal(db.prepare("SELECT rowid FROM document_search WHERE document_search MATCH 'stale'").all().length, 0);
   db.close();
 });
+
+test('v12 databases backfill document revision timestamps', () => {
+  const db = new DatabaseSync(':memory:');
+  db.exec('PRAGMA foreign_keys = ON;');
+  for (let index = 0; index < migrations.length - 1; index++) db.exec(migrations[index]!);
+  const doc = addDocument(db, 'timestamps.txt', 'body');
+  db.prepare('INSERT INTO document_revisions (document_id, revision, body, original, hash, mime, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)')
+    .run(doc, 1, 'body', Uint8Array.of(1), 'h1', 'text/plain', 1000);
+  db.prepare('INSERT INTO document_revisions (document_id, revision, body, original, hash, mime, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)')
+    .run(doc, 2, 'body', Uint8Array.of(2), 'h2', 'text/plain', 2000);
+  db.exec(migrations[migrations.length - 1]!);
+  const row = db.prepare('SELECT created_at, updated_at FROM documents WHERE id = ?').get(doc) as { created_at: number; updated_at: number };
+  assert.equal(row.created_at, 1000);
+  assert.equal(row.updated_at, 2000);
+  assert.equal((db.prepare('PRAGMA user_version').get() as { user_version: number }).user_version, migrations.length);
+  db.close();
+});
