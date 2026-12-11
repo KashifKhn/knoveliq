@@ -13,7 +13,7 @@ const GB = 1024 * 1024 * 1024;
 export default function DeleteData() {
   const router = useRouter();
   const { colors } = useTheme();
-  const { setGenerationModel, changeMode } = useWorkspace();
+  const { load } = useWorkspace();
   const [counts, setCounts] = useState({ documents: 0, chats: 0, messages: 0, collections: 0, modelBytes: 0 });
   const [typed, setTyped] = useState('');
   const [busy, setBusy] = useState(false);
@@ -43,8 +43,7 @@ export default function DeleteData() {
             const { releaseAllEngines } = await import('@/engines/llm');
             await releaseAllEngines().catch(() => undefined);
             await workspace.wipe();
-            await setGenerationModel(undefined);
-            await changeMode('sealed');
+            await load();
             router.replace('/welcome');
           } catch {
             setError(true);
