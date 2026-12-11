@@ -2,10 +2,11 @@ import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { Paths } from 'expo-file-system';
-import { Button, Page } from '@/components/atelier';
+import { Button, Notice, Page, Progress } from '@/components/atelier';
 import { DetailHeader } from '@/components/shell';
 import { workspace } from '@/database/workspace';
 import { modelsDiskBytes } from '@/models/downloader';
+import { useEmbeddingRebuild } from '@/features/models/useEmbeddingRebuild';
 import { formatCount } from '@/format';
 import { useTheme } from '@/theme';
 
@@ -30,6 +31,7 @@ export default function Storage() {
   const { colors } = useTheme();
   const [usage, setUsage] = useState<Usage>(EMPTY);
   const [error, setError] = useState(false);
+  const { state: rebuild, embeddingModel, start: startRebuild, cancel: cancelRebuild } = useEmbeddingRebuild();
 
   const refresh = useCallback(() => {
     void Promise.all([
@@ -98,6 +100,35 @@ export default function Storage() {
     </View>
 
     {error && <Text style={[styles.caption, { color: colors.error }]}>Could not read storage usage.</Text>}
+
+    <View style={styles.section}>
+      <Text accessibilityRole="header" style={[styles.sectionHeading, { color: colors.text }]}>Search embeddings</Text>
+      <View style={[styles.card, { borderColor: colors.outline, backgroundColor: colors.containerLow }]}>
+        <Text style={[styles.categoryLabel, { color: colors.text }]}>
+          {embeddingModel ? embeddingModel.name : 'No embedding model installed'}
+        </Text>
+        <Text style={[styles.caption, { color: colors.textVariant }]}>
+          {embeddingModel
+            ? 'Semantic search uses this model. Rebuild after installing a different embedding model or changing many documents.'
+            : 'Keyword search works without a model. Install an embedding model in Models to enable semantic search.'}
+        </Text>
+        {rebuild.status === 'running' && <>
+          <Progress value={rebuild.done} total={rebuild.total > 0 ? rebuild.total : 1} />
+          <Text style={[styles.mono, { color: colors.textVariant }]}>
+            Embedding {formatCount(rebuild.done, 'passage')} of {rebuild.total > 0 ? formatCount(rebuild.total, 'passage') : '…'}
+          </Text>
+        </>}
+        {rebuild.status === 'done' && <Text style={[styles.caption, { color: colors.sealed }]}>
+          {rebuild.embedded > 0 ? `Rebuilt ${formatCount(rebuild.embedded, 'passage')}.` : 'Search embeddings are already up to date.'}
+        </Text>}
+        {rebuild.status === 'error' && <Notice error message={rebuild.message} />}
+        <Button label={rebuild.status === 'running' ? 'Rebuilding…' : 'Rebuild search embeddings'}
+          disabled={!embeddingModel || rebuild.status === 'running'}
+          onPress={() => void startRebuild()} />
+        {rebuild.status === 'running' && <Button quiet label="Cancel" onPress={cancelRebuild} />}
+      </View>
+    </View>
+
     <Button quiet label="Run device benchmark" onPress={() => router.push('/benchmark')} />
   </Page>;
 }
