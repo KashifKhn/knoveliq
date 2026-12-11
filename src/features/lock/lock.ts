@@ -29,5 +29,5 @@ export async function verifyLockPin(pin: string): Promise<boolean> {
 }
 
 export async function disableLock(): Promise<void> {
-  await Promise.all([ENABLED, SALT, HASH].map((key) => deleteItemAsync(key).catch(() => undefined)));
+  await Promise.all([ENABLED, SALT, HASH, 'knoveliq.biometric.enabled'].map((key) => deleteItemAsync(key).catch(() => undefined)));
 }

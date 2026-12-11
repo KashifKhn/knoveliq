@@ -57,7 +57,7 @@ export async function wipeWorkspace(): Promise<void> {
     await db?.closeAsync().catch(() => undefined);
     connection = undefined;
   }
-  for (const ref of [KEY_REF, 'knoveliq.provider.key.active', 'knoveliq.lock.enabled', 'knoveliq.lock.salt', 'knoveliq.lock.hash']) {
+  for (const ref of [KEY_REF, 'knoveliq.provider.key.active', 'knoveliq.lock.enabled', 'knoveliq.lock.salt', 'knoveliq.lock.hash', 'knoveliq.biometric.enabled']) {
     await deleteItemAsync(ref).catch(() => undefined);
   }
   const folder = new Directory(Paths.document, 'SQLite');

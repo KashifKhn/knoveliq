@@ -2,8 +2,9 @@ import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { Button, Dialog, Field, Notice, Page } from '@/components/atelier';
-import { DetailHeader, Tag } from '@/components/shell';
+import { DetailHeader, Tag, Toggle } from '@/components/shell';
 import { disableLock, isLockEnabled, setLockPin, verifyLockPin } from '@/features/lock/lock';
+import { authenticateBiometric, biometricStatus, isBiometricEnabled, setBiometricEnabled, type BiometricStatus } from '@/features/lock/biometrics';
 import { isValidPin } from '@/features/lock/pin';
 import { useTheme } from '@/theme';
 
@@ -19,9 +20,16 @@ export default function AppLock() {
   const [confirm, setConfirm] = useState('');
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState(false);
+  const [biometric, setBiometric] = useState<BiometricStatus | null>(null);
+  const [bioEnabled, setBioEnabled] = useState(false);
+  const [bioBusy, setBioBusy] = useState(false);
 
   const refresh = useCallback(() => {
-    void isLockEnabled().then(setEnabled).catch(() => setEnabled(false));
+    void Promise.all([isLockEnabled(), biometricStatus(), isBiometricEnabled()]).then(([lock, bio, on]) => {
+      setEnabled(lock);
+      setBiometric(bio);
+      setBioEnabled(on);
+    }).catch(() => setEnabled(false));
   }, []);
 
   useFocusEffect(useCallback(() => { refresh(); return () => undefined; }, [refresh]));
@@ -33,6 +41,27 @@ export default function AppLock() {
     setConfirm('');
     setMessage(null);
     setError(false);
+  }
+
+  async function toggleBiometric(next: boolean) {
+    if (!biometric?.available || !biometric.enrolled) return;
+    if (next) {
+      setBioBusy(true);
+      const ok = await authenticateBiometric('Confirm biometric unlock');
+      setBioBusy(false);
+      if (!ok) {
+        setError(true);
+        setMessage('Biometric confirmation was cancelled.');
+        return;
+      }
+      await setBiometricEnabled(true);
+      setBioEnabled(true);
+      setError(false);
+      setMessage(null);
+      return;
+    }
+    await setBiometricEnabled(false);
+    setBioEnabled(false);
   }
 
   async function apply() {
@@ -104,10 +133,22 @@ export default function AppLock() {
     </View>
 
     <View style={[styles.card, { borderColor: colors.outline, backgroundColor: colors.container }]}>
-      <Text style={[styles.cardTitle, { color: colors.text }]}>Biometric unlock</Text>
-      <Text style={[styles.rowDescription, { color: colors.textVariant }]}>
-        Fingerprint and face unlock are not enabled in this build. Use a 4–8 digit PIN.
-      </Text>
+      <View style={styles.bioRow}>
+        <View style={styles.bioMain}>
+          <Text style={[styles.cardTitle, { color: colors.text }]}>Biometric unlock</Text>
+          <Text style={[styles.rowDescription, { color: colors.textVariant }]}>
+            {biometric === null
+              ? 'Checking device support…'
+              : !biometric.available
+                ? 'This device does not support biometric unlock.'
+                : !biometric.enrolled
+                  ? 'No fingerprint or face is enrolled. Add one in Android Settings.'
+                  : `Unlock with ${biometric.label} when the app opens. Your PIN always works as a fallback.`}
+          </Text>
+          {enabled && biometric?.available && biometric.enrolled === false && <Text style={[styles.rowDescription, { color: colors.textVariant }]}>Set a vault PIN first.</Text>}
+        </View>
+        {enabled && biometric?.available && biometric.enrolled && <Toggle value={bioEnabled} onChange={(next) => void toggleBiometric(next)} label="Biometric unlock" disabled={bioBusy} />}
+      </View>
     </View>
 
     <Dialog visible={action !== null} title={title} onClose={() => setAction(null)}>
@@ -132,6 +173,8 @@ const styles = StyleSheet.create({
   rowMain: { flex: 1, minWidth: 0, gap: 2 },
   rowLabel: { fontFamily: 'Manrope_600SemiBold', fontSize: 14, lineHeight: 20, letterSpacing: 0.1 },
   rowDescription: { fontFamily: 'Manrope_400Regular', fontSize: 13, lineHeight: 18 },
+  bioRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
+  bioMain: { flex: 1, minWidth: 0, gap: 2 },
   actions: { flexDirection: 'row', gap: 8, borderTopWidth: StyleSheet.hairlineWidth, paddingTop: 12 },
   cardTitle: { fontFamily: 'Fraunces_500Medium', fontSize: 18, lineHeight: 24 },
   chips: { flexDirection: 'row', gap: 8 },

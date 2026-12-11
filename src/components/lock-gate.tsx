@@ -3,6 +3,7 @@ import { AppState, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Button, Gem, Notice, Page } from './atelier';
 import { Icon } from './shell';
 import { isLockEnabled, verifyLockPin } from '@/features/lock/lock';
+import { authenticateBiometric, biometricStatus, isBiometricEnabled, type BiometricStatus } from '@/features/lock/biometrics';
 import { MAX_PIN, MIN_PIN } from '@/features/lock/pin';
 import { EMPTY_THROTTLE, blockedSeconds, recordFailure } from '@/features/lock/throttle';
 import { useTheme } from '@/theme';
@@ -19,6 +20,9 @@ export function LockGate({ children }: PropsWithChildren) {
   const [busy, setBusy] = useState(false);
   const [throttle, setThrottle] = useState(EMPTY_THROTTLE);
   const [nowTick, setNowTick] = useState(() => Date.now());
+  const [biometric, setBiometric] = useState<BiometricStatus | null>(null);
+  const [biometricEnabled, setBiometricEnabled] = useState(false);
+  const [bioBusy, setBioBusy] = useState(false);
   const wait = blockedSeconds(throttle, nowTick);
 
   useEffect(() => {
@@ -33,10 +37,12 @@ export function LockGate({ children }: PropsWithChildren) {
 
   useEffect(() => {
     let active = true;
-    void isLockEnabled().then((value) => {
+    void Promise.all([isLockEnabled(), biometricStatus(), isBiometricEnabled()]).then(([value, status, bioOn]) => {
       if (!active) return;
       setEnabled(value);
       setLocked(value);
+      setBiometric(status);
+      setBiometricEnabled(bioOn);
     }).catch(() => undefined).finally(() => {
       if (active) setChecking(false);
     });
@@ -52,6 +58,10 @@ export function LockGate({ children }: PropsWithChildren) {
       void isLockEnabled().then((value) => {
         setEnabled(value);
         if (value) setLocked(true);
+      }).catch(() => undefined);
+      void Promise.all([biometricStatus(), isBiometricEnabled()]).then(([status, bioOn]) => {
+        setBiometric(status);
+        setBiometricEnabled(bioOn);
       }).catch(() => undefined);
     });
     return () => subscription.remove();
@@ -92,6 +102,21 @@ export function LockGate({ children }: PropsWithChildren) {
     }
   }
 
+  async function unlockWithBiometric() {
+    if (busy || bioBusy || wait > 0) return;
+    setBioBusy(true);
+    try {
+      if (await authenticateBiometric('Unlock Knoveliq')) {
+        setLocked(false);
+        setPin('');
+        setError(false);
+        setThrottle(EMPTY_THROTTLE);
+      }
+    } finally {
+      setBioBusy(false);
+    }
+  }
+
   const dotCount = Math.max(6, pin.length);
 
   return <Page contentStyle={styles.page}>
@@ -110,6 +135,12 @@ export function LockGate({ children }: PropsWithChildren) {
       {wait > 0
         ? <Notice error message={`Too many attempts. Try again in ${wait}s.`} />
         : error && <Notice error message="That PIN did not match." />}
+      {biometricEnabled && biometric?.available && biometric.enrolled && <Pressable accessibilityRole="button"
+        accessibilityLabel={`Unlock with ${biometric.label}`} disabled={busy || bioBusy || wait > 0} onPress={() => void unlockWithBiometric()}
+        style={[styles.bioButton, { borderColor: colors.outline, opacity: busy || bioBusy || wait > 0 ? 0.5 : 1 }]}>
+        <Icon name="fingerprint" size={20} color={colors.accent} />
+        <Text style={[styles.bioLabel, { color: colors.accent }]}>{bioBusy ? 'Authenticating…' : `Unlock with ${biometric.label}`}</Text>
+      </Pressable>}
     </View>
 
     <View style={styles.keypad}>
@@ -153,6 +184,8 @@ const styles = StyleSheet.create({
   caption: { fontFamily: 'Manrope_400Regular', fontSize: 14, lineHeight: 20, textAlign: 'center' },
   dots: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 2 },
   dot: { width: 9, height: 9, borderRadius: 5, borderWidth: 1 },
+  bioButton: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 48, borderWidth: 1, borderRadius: 16, paddingHorizontal: 16, marginTop: 4 },
+  bioLabel: { fontFamily: 'Manrope_600SemiBold', fontSize: 14, lineHeight: 20 },
   keypad: { width: '100%', maxWidth: 280, alignSelf: 'center', gap: 12 },
   keyRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   key: { width: 72, height: 64, borderRadius: 20, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
