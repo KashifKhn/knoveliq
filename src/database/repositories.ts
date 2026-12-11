@@ -1,6 +1,7 @@
 import { database } from './open';
 import {
   chatBranchSourceQuery,
+  chatBranchMessagesQuery,
   chatListQuery,
   collectionListQuery,
   collectionScopeQuery,
@@ -358,9 +359,7 @@ export const chats = {
         'INSERT INTO chat_scopes (chat_id, document_id, collection_id) SELECT ?, document_id, collection_id FROM chat_scopes WHERE chat_id = ?',
         newId, chatId);
       await db.runAsync(
-        `INSERT INTO messages (chat_id, role, content, state, model, destination, restricted, evidence, created_at)
-         SELECT ?, role, content, state, model, destination, restricted, evidence, created_at
-         FROM messages WHERE chat_id = ? AND id <= ? ORDER BY id`,
+        chatBranchMessagesQuery,
         newId, chatId, upperBound);
     });
     return newId;

@@ -280,6 +280,11 @@ export const personaListQuery = `
 export const chatBranchSourceQuery = `
   SELECT title, mode, model_id AS modelId, persona_id AS personaId FROM chats WHERE id = ?`;
 
+export const chatBranchMessagesQuery = `
+  INSERT INTO messages (chat_id, role, content, state, model, destination, restricted, evidence, retrieved, created_at)
+  SELECT ?, role, content, state, model, destination, restricted, evidence, retrieved, created_at
+  FROM messages WHERE chat_id = ? AND id <= ? ORDER BY id`;
+
 export const searchDocuments = `
   SELECT rowid AS id, name, snippet(document_search, -1, '', '', '…', 20) AS excerpt
   FROM document_search WHERE document_search MATCH ? ORDER BY rank, rowid DESC LIMIT 50
