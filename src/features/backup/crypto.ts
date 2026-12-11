@@ -93,17 +93,21 @@ export async function decryptBackup(serialized: string, passphrase: string): Pro
   }
 }
 
+function isHex(value: unknown, length: number): boolean {
+  return typeof value === 'string' && value.length === length && /^[a-f0-9]+$/i.test(value);
+}
+
 function isEnvelope(value: unknown): value is Envelope {
   if (typeof value !== 'object' || value === null) return false;
   const candidate = value as Record<string, unknown>;
   if (candidate.magic !== MAGIC || candidate.cipher !== 'xchacha20poly1305') return false;
-  if (typeof candidate.nonce !== 'string' || typeof candidate.data !== 'string') return false;
+  if (!isHex(candidate.nonce, 48) || typeof candidate.data !== 'string') return false;
   const kdf = candidate.kdf;
   if (typeof kdf !== 'object' || kdf === null) return false;
   const parameters = kdf as Record<string, unknown>;
   return parameters.name === 'scrypt'
-    && typeof parameters.salt === 'string'
-    && typeof parameters.N === 'number' && parameters.N >= 2 ** 12 && parameters.N <= 2 ** 18
-    && typeof parameters.r === 'number' && parameters.r >= 1 && parameters.r <= 32
-    && typeof parameters.p === 'number' && parameters.p >= 1 && parameters.p <= 4;
+    && isHex(parameters.salt, 32)
+    && typeof parameters.N === 'number' && Number.isInteger(parameters.N) && parameters.N >= 2 ** 12 && parameters.N <= 2 ** 16 && (parameters.N & (parameters.N - 1)) === 0
+    && typeof parameters.r === 'number' && Number.isInteger(parameters.r) && parameters.r >= 1 && parameters.r <= 8
+    && typeof parameters.p === 'number' && Number.isInteger(parameters.p) && parameters.p >= 1 && parameters.p <= 2;
 }

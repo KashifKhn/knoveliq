@@ -30,3 +30,23 @@ test('non-backup input is rejected', async () => {
   await assert.rejects(() => decryptBackup('not json', 'passphrase-123'));
   await assert.rejects(() => decryptBackup('{"magic":"other"}', 'passphrase-123'));
 });
+
+test('oversized or malformed KDF parameters are rejected before deriving a key', async () => {
+  const original = JSON.parse(await encryptBackup('content', 'passphrase-123', deterministic)) as {
+    nonce: string;
+    data: string;
+    kdf: { name: string; salt: string; N: number; r: number; p: number };
+  };
+
+  const greedy = structuredClone(original);
+  greedy.kdf.N = 2 ** 18;
+  await assert.rejects(() => decryptBackup(JSON.stringify(greedy), 'passphrase-123'));
+
+  const badSalt = structuredClone(original);
+  badSalt.kdf.salt = 'ab';
+  await assert.rejects(() => decryptBackup(JSON.stringify(badSalt), 'passphrase-123'));
+
+  const badNonce = structuredClone(original);
+  badNonce.nonce = '00';
+  await assert.rejects(() => decryptBackup(JSON.stringify(badNonce), 'passphrase-123'));
+});
