@@ -54,7 +54,7 @@ export function prepareRemote(input: {
     history: input.history,
     question: input.question,
     sources: input.evidence.map((entry) => ({
-      text: `[${entry.id}] ${entry.documentName}: ${entry.excerpt}`,
+      text: `${entry.documentName}: ${entry.excerpt}`,
       restricted: input.localOnly.has(entry.documentId),
     })),
     maxTokens: input.maxTokens,

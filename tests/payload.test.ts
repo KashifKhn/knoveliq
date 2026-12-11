@@ -8,8 +8,8 @@ const history: RemoteTurn[] = [
 ];
 
 const sources: RemoteSource[] = [
-  { text: '[S1] public.txt: public fact', restricted: false },
-  { text: '[S2] private.txt: secret', restricted: true },
+  { text: 'public.txt: public fact', restricted: false },
+  { text: 'private.txt: secret', restricted: true },
 ];
 
 test('builds an OpenAI-compatible payload with only permitted material', () => {
@@ -31,6 +31,10 @@ test('builds an OpenAI-compatible payload with only permitted material', () => {
   assert.ok(!JSON.stringify(payload).includes('secret'));
   assert.ok(JSON.stringify(payload).includes('public fact'));
   assert.ok(!JSON.stringify(payload).includes('answer derived from a private file'));
+  const sourceMessage = payload.messages.find((message) => message.content.startsWith('Sources available'));
+  assert.equal(sourceMessage?.content.split('\n')[1], '[S1] public.txt: public fact');
+  assert.ok(!JSON.stringify(payload).includes('[S1] [S1]'));
+  assert.ok(!JSON.stringify(payload).includes('[S2]'));
   assert.equal(request.excluded, 2);
 });
 
