@@ -267,7 +267,10 @@ export default function ChatScreen() {
     </Dialog>
 
     <Dialog visible={modelOpen} title="Local model" onClose={() => setModelOpen(false)}>
-      {session.generationOptions.length === 0 && <Copy muted>No generation model is installed. Download one in Models.</Copy>}
+      {session.generationOptions.length === 0 && <>
+        <Copy muted>No generation model is installed. Download one in Models.</Copy>
+        <Button quiet label="Open Models" onPress={() => { setModelOpen(false); router.push('/models'); }} />
+      </>}
       {session.generationOptions.map((option) => <MenuRow key={option.id}
         label={`${option.id === session.activeGeneration ? '✓ ' : ''}${option.name}`}
         description={option.id}
@@ -394,6 +397,7 @@ function ScopeSheet({ open, chatId, onClose, onSave }: {
   onClose: () => void;
   onSave: (documentIds: number[], collectionIds: number[]) => void;
 }) {
+  const router = useRouter();
   const [collections, setCollections] = useState<CollectionRow[]>([]);
   const [documents, setDocuments] = useState<DocumentStatus[]>([]);
   const [memberships, setMemberships] = useState<Map<number, number[]>>(new Map());
@@ -445,7 +449,10 @@ function ScopeSheet({ open, chatId, onClose, onSave }: {
       {documents.filter((document) => !coveredBySelection(document.id)).map((document) => <MenuRow key={document.id}
         label={`${selectedDocs.includes(document.id) ? '✓ ' : ''}${document.name}`}
         onPress={() => toggle(selectedDocs, setSelectedDocs, document.id)} />)}
-      {collections.length === 0 && documents.length === 0 && <Copy muted>No documents yet. Import a document from the Library, then choose it here.</Copy>}
+      {collections.length === 0 && documents.length === 0 && <>
+        <Copy muted>No documents yet. Import a document from the Library, then choose it here.</Copy>
+        <Button quiet label="Open Library" onPress={() => { onClose(); router.push('/library'); }} />
+      </>}
     </ScrollView>
     <Button label="Save sources" onPress={() => {
       const direct = new Set(selectedDocs);

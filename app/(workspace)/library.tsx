@@ -88,7 +88,8 @@ export default function Library() {
           <Button quiet label="Cancel indexing" onPress={library.cancelIndexing} />
         </View>}
         {documents.length === 0
-          ? <EmptyState title="Your library is empty" body="Import a PDF, TXT or Markdown file to get started. No AI model is needed." />
+          ? <EmptyState title="Your library is empty" body="Import a PDF, TXT or Markdown file to get started. No AI model is needed."
+            actionLabel="Import a file" onAction={() => setAddOpen(true)} />
           : visibleDocuments.map((document) => <Pressable key={document.id} accessibilityRole="button" accessibilityLabel={document.name}
             onPress={() => router.push({ pathname: '/document/[id]', params: { id: String(document.id) } })}
             onLongPress={() => setMenuFor(document)} delayLongPress={400}>
