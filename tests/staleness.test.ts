@@ -37,3 +37,9 @@ test('citations without revision metadata are not flagged', () => {
   const health = analyzeCitations([evidence('S1', 1), evidence('S2', 2)], new Map([[1, 5], [2, 9]]));
   assert.deepEqual(health, { stale: false, staleNames: [], conflicting: false, conflictNames: [] });
 });
+
+test('a source deleted after the answer is reported as stale', () => {
+  const health = analyzeCitations([evidence('S1', 1, 2, 'Removed notes'), evidence('S2', 2, 1)], new Map([[2, 1]]));
+  assert.equal(health.stale, true);
+  assert.deepEqual(health.staleNames, ['Removed notes']);
+});

@@ -16,7 +16,7 @@ export function analyzeCitations(evidence: readonly Evidence[], currentRevisions
   for (const entry of evidence) {
     if (entry.revision === undefined) continue;
     const current = currentRevisions.get(entry.documentId);
-    if (current !== undefined && current !== entry.revision) staleNames.add(entry.documentName);
+    if (current === undefined || current !== entry.revision) staleNames.add(entry.documentName);
     const revisions = byDocument.get(entry.documentId) ?? new Set<number>();
     revisions.add(entry.revision);
     byDocument.set(entry.documentId, revisions);
