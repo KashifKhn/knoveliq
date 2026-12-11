@@ -3,10 +3,10 @@ import { AppState, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Button, Gem, Notice, Page } from './atelier';
 import { Icon } from './shell';
 import { isLockEnabled, verifyLockPin } from '@/features/lock/lock';
+import { MAX_PIN, MIN_PIN } from '@/features/lock/pin';
+import { EMPTY_THROTTLE, blockedSeconds, recordFailure } from '@/features/lock/throttle';
 import { useTheme } from '@/theme';
 
-const MIN_PIN = 4;
-const MAX_PIN = 8;
 const KEYS = [['1', '2', '3'], ['4', '5', '6'], ['7', '8', '9']] as const;
 
 export function LockGate({ children }: PropsWithChildren) {
@@ -17,6 +17,19 @@ export function LockGate({ children }: PropsWithChildren) {
   const [pin, setPin] = useState('');
   const [error, setError] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [throttle, setThrottle] = useState(EMPTY_THROTTLE);
+  const [nowTick, setNowTick] = useState(() => Date.now());
+  const wait = blockedSeconds(throttle, nowTick);
+
+  useEffect(() => {
+    if (!throttle.blockedUntil) return;
+    const timer = setInterval(() => {
+      const now = Date.now();
+      setNowTick(now);
+      if (now >= throttle.blockedUntil) clearInterval(timer);
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [throttle.blockedUntil]);
 
   useEffect(() => {
     let active = true;
@@ -48,28 +61,31 @@ export function LockGate({ children }: PropsWithChildren) {
   if (!enabled || !locked) return children;
 
   function press(digit: string) {
-    if (busy || pin.length >= MAX_PIN) return;
+    if (busy || wait > 0 || pin.length >= MAX_PIN) return;
     setPin((value) => `${value}${digit}`);
     setError(false);
   }
 
   function backspace() {
-    if (busy) return;
+    if (busy || wait > 0) return;
     setPin((value) => value.slice(0, -1));
     setError(false);
   }
 
   async function unlock() {
-    if (busy || pin.length < MIN_PIN) return;
+    if (busy || wait > 0 || pin.length < MIN_PIN) return;
     setBusy(true);
     setError(false);
     try {
       if (await verifyLockPin(pin)) {
         setLocked(false);
         setPin('');
+        setThrottle(EMPTY_THROTTLE);
       } else {
         setError(true);
         setPin('');
+        setThrottle((state) => recordFailure(state, Date.now()));
+        setNowTick(Date.now());
       }
     } finally {
       setBusy(false);
@@ -91,7 +107,9 @@ export function LockGate({ children }: PropsWithChildren) {
           borderColor: index < pin.length ? colors.gold : colors.outline,
         }]} />)}
       </View>
-      {error && <Notice error message="That PIN did not match." />}
+      {wait > 0
+        ? <Notice error message={`Too many attempts. Try again in ${wait}s.`} />
+        : error && <Notice error message="That PIN did not match." />}
     </View>
 
     <View style={styles.keypad}>
@@ -109,7 +127,7 @@ export function LockGate({ children }: PropsWithChildren) {
     </View>
 
     <View style={styles.footer}>
-      <Button label={busy ? 'Unlocking…' : 'Unlock'} disabled={busy || pin.length < MIN_PIN} onPress={() => void unlock()} />
+      <Button label={busy ? 'Unlocking…' : 'Unlock'} disabled={busy || wait > 0 || pin.length < MIN_PIN} onPress={() => void unlock()} />
       <Text style={[styles.note, { color: colors.textVariant }]}>Convenience lock. Your library stays encrypted on this device.</Text>
     </View>
   </Page>;

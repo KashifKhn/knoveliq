@@ -4,6 +4,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { Button, Dialog, Field, Notice, Page } from '@/components/atelier';
 import { DetailHeader, Tag } from '@/components/shell';
 import { disableLock, isLockEnabled, setLockPin, verifyLockPin } from '@/features/lock/lock';
+import { isValidPin } from '@/features/lock/pin';
 import { useTheme } from '@/theme';
 
 type Action = 'set' | 'change' | 'disable';
@@ -51,9 +52,9 @@ export default function AppLock() {
       setAction(null);
       return;
     }
-    if (pin.length < 4) {
+    if (!isValidPin(pin)) {
       setError(true);
-      setMessage('Use at least 4 digits.');
+      setMessage('Use 4 to 8 digits.');
       return;
     }
     if (pin !== confirm.replace(/\D/g, '')) {
