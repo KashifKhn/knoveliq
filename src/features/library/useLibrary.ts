@@ -1,8 +1,8 @@
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 import { workspace, type CollectionRow, type DocumentRow, type DocumentStatus } from '@/database/workspace';
-import { pickDocument, type PickedDocument } from './picker';
-import { isPdf } from './formats';
+import { pickDocuments, type PickedDocument } from './picker';
+import { formatCount } from '@/format';
 import { WorkspaceError } from './text';
 import { prepareKeywordIndex, indexEmbeddings } from '@/rag/indexer';
 import { currentEmbeddingModel } from '@/rag/search';
@@ -10,6 +10,16 @@ import { chunkText } from '@/rag/chunker';
 import { notifyIndexingFinished } from '@/features/notifications/local';
 
 type ImportState = { busy: boolean; message?: string; error?: boolean };
+type ImportStatus = 'ready' | 'importing' | 'imported' | 'duplicate' | 'failed';
+export type ImportItem = {
+  key: string;
+  name: string;
+  document?: PickedDocument;
+  error?: string;
+  status: ImportStatus;
+  passages?: number;
+  resultId?: number;
+};
 
 export function useLibrary(query: string) {
   const [searchResults, setSearchResults] = useState<DocumentRow[] | null>(null);
@@ -17,7 +27,7 @@ export function useLibrary(query: string) {
   const [collections, setCollections] = useState<CollectionRow[] | null>(null);
   const [error, setError] = useState(false);
   const [importState, setImportState] = useState<ImportState>({ busy: false });
-  const [pending, setPending] = useState<PickedDocument | null>(null);
+  const [pending, setPending] = useState<ImportItem[] | null>(null);
   const [indexing, setIndexing] = useState<{ id: number; done: number; total: number } | null>(null);
   const importing = useRef(false);
   const indexingRef = useRef<AbortController | null>(null);
@@ -77,15 +87,36 @@ export function useLibrary(query: string) {
     importing.current = true;
     setImportState({ busy: true });
     try {
-      const picked = await pickDocument();
-      if (!picked) { setImportState({ busy: false }); return; }
-      setPending(picked);
+      const results = await pickDocuments();
+      if (!results) { setImportState({ busy: false }); return; }
+      const stamp = Date.now();
+      const items: ImportItem[] = results.map((result, index) => ({
+        key: `${stamp}-${index}`,
+        name: result.name,
+        document: result.document,
+        error: result.error,
+        status: result.document ? 'ready' : 'failed',
+        passages: result.document ? chunkText(result.document.text).length : undefined,
+      }));
+      setPending(items.length > 0 ? items : null);
       setImportState({ busy: false });
     } catch (error) {
-      setImportState({ busy: false, error: true, message: error instanceof WorkspaceError ? error.message : 'Could not read this file. Check available storage and try again.' });
+      setImportState({ busy: false, error: true, message: error instanceof WorkspaceError ? error.message : 'Could not read these files. Check available storage and try again.' });
     } finally {
       importing.current = false;
     }
+  }
+
+  function updatePending(key: string, patch: Partial<ImportItem>) {
+    setPending((current) => current ? current.map((item) => (item.key === key ? { ...item, ...patch } : item)) : current);
+  }
+
+  function removePending(key: string) {
+    if (importing.current) return;
+    setPending((current) => {
+      const next = (current ?? []).filter((item) => item.key !== key);
+      return next.length > 0 ? next : null;
+    });
   }
 
   function cancelImport() {
@@ -93,26 +124,47 @@ export function useLibrary(query: string) {
     setPending(null);
   }
 
-  async function confirmImport(localOnly: boolean) {
-    const picked = pending;
-    if (!picked || importing.current) return;
+  async function confirmImport(localOnly: boolean, collectionId?: number) {
+    const items = (pending ?? []).filter((item) => item.document && item.status === 'ready');
+    if (items.length === 0 || importing.current) return;
     importing.current = true;
-    setPending(null);
-    setImportState({ busy: true });
+    setImportState({ busy: true, message: `Importing ${formatCount(items.length, 'file')}…` });
+    let imported = 0;
+    let duplicates = 0;
+    let failed = 0;
+    const importedIds: number[] = [];
     try {
-      const documentId = await workspace.importDocument({ ...picked, localOnly });
-      if (documentId) {
-        const total = await prepareKeywordIndex(documentId);
-        void notifyIndexingFinished(picked.name);
-        const kind = isPdf(picked.mime) ? 'PDF' : 'Text';
-        setImportState({ busy: false, message: total > 0 ? `${kind} imported and indexed.` : `${kind} imported.` });
-        if (await currentEmbeddingModel()) void runEmbedding(documentId);
-      } else {
-        setImportState({ busy: false, message: 'This file is already in your library.' });
+      for (const item of items) {
+        if (!item.document) continue;
+        updatePending(item.key, { status: 'importing' });
+        try {
+          const documentId = await workspace.importDocument({ ...item.document, localOnly });
+          if (!documentId) {
+            duplicates += 1;
+            updatePending(item.key, { status: 'duplicate' });
+            continue;
+          }
+          const total = await prepareKeywordIndex(documentId);
+          if (collectionId) await workspace.collections.addDocument(collectionId, documentId).catch(() => undefined);
+          importedIds.push(documentId);
+          imported += 1;
+          updatePending(item.key, { status: 'imported', resultId: documentId, passages: total });
+        } catch (error) {
+          failed += 1;
+          updatePending(item.key, { status: 'failed', error: error instanceof WorkspaceError ? error.message : 'Could not import this file.' });
+        }
       }
       await reload();
-    } catch (error) {
-      setImportState({ busy: false, error: true, message: error instanceof WorkspaceError ? error.message : 'Could not import this file. Check available storage and try again.' });
+      const parts = [`Imported ${formatCount(imported, 'file')}`];
+      if (duplicates > 0) parts.push(`skipped ${formatCount(duplicates, 'duplicate')}`);
+      if (failed > 0) parts.push(`${failed} failed`);
+      setImportState({ busy: false, error: failed > 0, message: parts.join(' · ') });
+      if (imported > 0) {
+        void notifyIndexingFinished(imported === 1 ? items[0]?.name ?? 'File' : `${imported} documents`);
+        if (await currentEmbeddingModel()) {
+          void (async () => { for (const id of importedIds) await runEmbedding(id); })();
+        }
+      }
     } finally {
       importing.current = false;
     }
@@ -179,7 +231,7 @@ export function useLibrary(query: string) {
     pickForReview,
     confirmImport,
     cancelImport,
-    importPreview: pending ? { passages: chunkText(pending.text).length } : null,
+    removePending,
     importState,
     indexing,
     cancelIndexing,

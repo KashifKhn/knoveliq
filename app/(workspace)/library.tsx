@@ -1,9 +1,9 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { Button, Card, Chip, Copy, Dialog, EmptyState, Field, MenuRow, Notice, Page, Progress } from '@/components/atelier';
 import { CollectionTile, Icon, IconButton, PreviewRow, SearchField, SectionRow, SoftChip, Toggle, WorkspaceHeader } from '@/components/shell';
-import { useLibrary } from '@/features/library/useLibrary';
+import { useLibrary, type ImportItem } from '@/features/library/useLibrary';
 import { useTheme } from '@/theme';
 import { formatCount } from '@/format';
 import type { DocumentStatus } from '@/database/workspace';
@@ -22,6 +22,26 @@ function iconOf(mime: string): 'file-pdf-box' | 'language-markdown' | 'file-docu
   return 'file-document-outline';
 }
 
+function reviewMeta(item: ImportItem): string {
+  switch (item.status) {
+    case 'ready': return item.passages ? formatCount(item.passages, 'passage') : 'Ready to import';
+    case 'importing': return 'Importing…';
+    case 'imported': return item.passages ? `Imported · ${formatCount(item.passages, 'passage')}` : 'Imported';
+    case 'duplicate': return 'Already in your library';
+    case 'failed': return item.error ?? 'Could not import this file';
+  }
+}
+
+function reviewIcon(item: ImportItem): 'file-document-outline' | 'clock-outline' | 'check-circle-outline' | 'content-copy' | 'alert-circle-outline' {
+  switch (item.status) {
+    case 'ready': return 'file-document-outline';
+    case 'importing': return 'clock-outline';
+    case 'imported': return 'check-circle-outline';
+    case 'duplicate': return 'content-copy';
+    case 'failed': return 'alert-circle-outline';
+  }
+}
+
 export default function Library() {
   const router = useRouter();
   const params = useLocalSearchParams<{ import?: string }>();
@@ -34,6 +54,7 @@ export default function Library() {
   const [createOpen, setCreateOpen] = useState(false);
   const [collectionName, setCollectionName] = useState('');
   const [collectionPrivate, setCollectionPrivate] = useState(false);
+  const [targetCollection, setTargetCollection] = useState<number | null>(null);
   const library = useLibrary(query);
 
   useEffect(() => {
@@ -45,6 +66,8 @@ export default function Library() {
   const collections = library.collections ?? [];
   const tileWidth = compact ? (width - 40 - 12) / 2 : width - 40;
   const visibleDocuments = documents.slice(0, 4);
+  const pendingItems = library.pending ?? [];
+  const hasReadyImport = pendingItems.some((item) => item.status === 'ready');
 
   return <Page tabs contentStyle={styles.content}>
     <WorkspaceHeader title="Library"
@@ -104,7 +127,7 @@ export default function Library() {
     </>}
 
     <Dialog visible={addOpen} title="Add to library" onClose={() => setAddOpen(false)}>
-      <MenuRow label="Import a file" description="Choose a PDF, TXT or Markdown file from this device."
+      <MenuRow label="Import files" description="Choose one or more PDF, TXT or Markdown files from this device."
         onPress={() => { setAddOpen(false); void library.pickForReview(); }} />
       <MenuRow label="Scan with camera" description="Photograph a page and recognise its text on this device."
         onPress={() => { setAddOpen(false); router.push('/ocr'); }} />
@@ -132,18 +155,37 @@ export default function Library() {
       </>}
     </Dialog>
 
-    <Dialog visible={library.pending !== null} title="Review import" onClose={library.cancelImport}>
+    <Dialog visible={library.pending !== null} title={`Review ${formatCount(pendingItems.length, 'import')}`}
+      onClose={() => { setTargetCollection(null); library.cancelImport(); }}>
       {library.pending && <>
-        <Copy variant="title" numberOfLines={2}>{library.pending.name}</Copy>
-        <View style={styles.row}>
-          <Chip label={kindOf(library.pending.mime)} muted />
-          <Chip label={`${Math.max(1, Math.round(library.pending.bytes.byteLength / 1024))} KB`} muted />
-          {library.importPreview && <Chip label={formatCount(library.importPreview.passages, 'passage')} muted />}
-        </View>
-        <Copy muted>Review before it is stored. Private imports are excluded from every approved remote request.</Copy>
-        <Button label="Import" onPress={() => void library.confirmImport(false)} />
-        <Button quiet label="Import as private" onPress={() => void library.confirmImport(true)} />
-        <Button quiet label="Cancel" onPress={library.cancelImport} />
+        <Copy muted>Exact duplicates are skipped; importing a changed file with the same name keeps a previous revision. Private imports are excluded from every approved remote request.</Copy>
+        <ScrollView style={styles.reviewList} keyboardShouldPersistTaps="handled">
+          {pendingItems.map((item) => <View key={item.key} style={[styles.reviewRow, { borderColor: colors.outline }]}>
+            <Icon name={reviewIcon(item)} size={18}
+              color={item.status === 'imported' ? colors.sealed : item.status === 'failed' ? colors.error : item.status === 'importing' ? colors.warning : colors.textVariant} />
+            <View style={styles.reviewMain}>
+              <Text numberOfLines={1} style={[styles.reviewName, { color: colors.text }]}>{item.name}</Text>
+              <Text numberOfLines={2} style={[styles.reviewMeta, { color: item.status === 'failed' ? colors.error : colors.textVariant }]}>{reviewMeta(item)}</Text>
+            </View>
+            {item.status === 'ready' && <Pressable accessibilityRole="button" accessibilityLabel={`Remove ${item.name}`} onPress={() => library.removePending(item.key)} hitSlop={8}>
+              <Icon name="close" size={18} color={colors.textVariant} />
+            </Pressable>}
+          </View>)}
+        </ScrollView>
+
+        {collections.length > 0 && <>
+          <Text style={[styles.sectionLabel, { color: colors.textVariant }]}>Add to collection (optional)</Text>
+          <View style={styles.chipRow}>
+            <Chip label="No collection" selected={targetCollection === null} onPress={() => setTargetCollection(null)} />
+            {collections.map((collection) => <Chip key={collection.id} label={collection.name} selected={targetCollection === collection.id} onPress={() => setTargetCollection(collection.id)} />)}
+          </View>
+        </>}
+
+        <Button label={library.importState.busy ? 'Importing…' : 'Import'} disabled={library.importState.busy || !hasReadyImport}
+          onPress={() => void library.confirmImport(false, targetCollection ?? undefined)} />
+        <Button quiet label="Import as private" disabled={library.importState.busy || !hasReadyImport}
+          onPress={() => void library.confirmImport(true, targetCollection ?? undefined)} />
+        <Button quiet label={library.importState.busy ? 'Please wait…' : 'Done'} onPress={() => { setTargetCollection(null); library.cancelImport(); }} />
       </>}
     </Dialog>
 
@@ -176,4 +218,11 @@ const styles = StyleSheet.create({
   indexing: { borderWidth: 1, borderRadius: 20, padding: 16, gap: 8 },
   toggleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, minHeight: 48 },
   toggleMain: { flex: 1, minWidth: 0, gap: 2 },
+  reviewList: { maxHeight: 280 },
+  reviewRow: { flexDirection: 'row', alignItems: 'center', gap: 10, borderTopWidth: StyleSheet.hairlineWidth, paddingVertical: 10 },
+  reviewMain: { flex: 1, minWidth: 0, gap: 2 },
+  reviewName: { fontFamily: 'Manrope_600SemiBold', fontSize: 14, lineHeight: 20, letterSpacing: 0.1 },
+  reviewMeta: { fontFamily: 'Manrope_400Regular', fontSize: 12, lineHeight: 16 },
+  sectionLabel: { fontFamily: 'Manrope_600SemiBold', fontSize: 11, lineHeight: 14, letterSpacing: 0.4, textTransform: 'uppercase', marginTop: 4 },
+  chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
 });

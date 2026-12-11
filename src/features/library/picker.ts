@@ -5,22 +5,32 @@ import { decodeText, MAX_TEXT_BYTES, WorkspaceError } from './text';
 import { detectFormat, formatForMime, MAX_PDF_BYTES, MAX_PDF_PAGES, mimeFor, pageMarkedText } from './formats';
 
 export type PickedDocument = { name: string; text: string; bytes: Uint8Array; hash: string; mime: string };
+export type PickedResult = { name: string; document?: PickedDocument; error?: string };
 export type DocumentSource = { uri: string; name: string; size?: number | null; mimeType?: string | null };
 
-export async function pickDocument(): Promise<PickedDocument | null> {
+export async function pickDocuments(): Promise<PickedResult[] | null> {
   let response;
   try {
     response = await getDocumentAsync({
       type: ['text/plain', 'text/markdown', 'application/pdf'],
       copyToCacheDirectory: false,
+      multiple: true,
     });
   } catch {
     throw new WorkspaceError('Could not open the file picker. Try again.');
   }
   if (response.canceled) return null;
-  const asset = response.assets[0];
-  if (!asset) throw new WorkspaceError('No file was returned by the picker. Try again.');
-  return readDocument({ uri: asset.uri, name: asset.name, size: asset.size, mimeType: asset.mimeType });
+  if (response.assets.length === 0) throw new WorkspaceError('No files were returned by the picker. Try again.');
+  const results: PickedResult[] = [];
+  for (const asset of response.assets) {
+    try {
+      const document = await readDocument({ uri: asset.uri, name: asset.name, size: asset.size, mimeType: asset.mimeType });
+      results.push({ name: asset.name, document });
+    } catch (error) {
+      results.push({ name: asset.name, error: error instanceof WorkspaceError ? error.message : 'Could not read this file.' });
+    }
+  }
+  return results;
 }
 
 export async function readDocument(input: DocumentSource): Promise<PickedDocument> {
