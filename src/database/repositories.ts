@@ -2,6 +2,7 @@ import { database } from './open';
 import {
   chatBranchSourceQuery,
   chatBranchMessagesQuery,
+  documentRevisionUpdateQuery,
   chatListQuery,
   collectionListQuery,
   collectionScopeQuery,
@@ -162,8 +163,8 @@ export const documents = {
           'INSERT OR IGNORE INTO document_revisions (document_id, revision, body, original, hash, mime, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
           existing.id, existing.revision, existing.body, existing.original, existing.hash, existing.mime, existing.updatedAt);
         await db.runAsync(
-          'UPDATE documents SET body = ?, original = ?, hash = ?, mime = ?, revision = ?, updated_at = ? WHERE id = ?',
-          input.text, input.bytes, input.hash, input.mime, existing.revision + 1, timestamp, existing.id);
+          documentRevisionUpdateQuery,
+          input.text, input.bytes, input.hash, input.mime, existing.revision + 1, timestamp, input.localOnly ? 1 : 0, existing.id);
       });
       return existing.id;
     }

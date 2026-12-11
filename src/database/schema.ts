@@ -301,6 +301,11 @@ export const searchDocuments = `
   FROM document_search WHERE document_search MATCH ? ORDER BY rank, rowid DESC LIMIT 50
 `;
 
+export const documentRevisionUpdateQuery = `
+  UPDATE documents SET body = ?, original = ?, hash = ?, mime = ?, revision = ?, updated_at = ?,
+    local_only = CASE WHEN ? = 1 THEN 1 ELSE local_only END
+  WHERE id = ?`;
+
 const chunkColumns = 'c.id AS chunkId, c.document_id AS documentId, d.name AS documentName, d.revision AS revision, c.locator AS locator, c.text AS text';
 
 export function searchChunksQuery(match: string, scopeIds: readonly number[]): { sql: string; params: (string | number)[] } {

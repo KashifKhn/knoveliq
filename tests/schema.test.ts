@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
-import { chatListQuery, migrations, restrictedDocumentsQuery, searchChunksQuery } from '../src/database/schema.ts';
+import { chatListQuery, documentRevisionUpdateQuery, migrations, restrictedDocumentsQuery, searchChunksQuery } from '../src/database/schema.ts';
 import { decodeText, keywordQuery } from '../src/features/library/text.ts';
 
 type DB = DatabaseSync;
@@ -35,6 +35,17 @@ test('fresh install applies all migrations and reaches the latest version', () =
   for (const expected of ['documents', 'collections', 'memberships', 'chats', 'chat_scopes', 'messages', 'models', 'providers', 'chunks', 'embeddings', 'bookmarks', 'highlights', 'prompts', 'notes', 'flashcards', 'quiz_items', 'document_revisions']) {
     assert.ok(tables.includes(expected), `missing table ${expected}`);
   }
+  db.close();
+});
+
+test('re-importing a revision can escalate privacy but never downgrades it', () => {
+  const db = open();
+  const doc = addDocument(db, 'privacy.txt', 'body', false);
+  const update = db.prepare(documentRevisionUpdateQuery);
+  update.run('body v2', Uint8Array.of(2), 'h2', 'text/plain', 2, 200, 1, doc);
+  assert.equal((db.prepare('SELECT local_only FROM documents WHERE id = ?').get(doc) as { local_only: number }).local_only, 1);
+  update.run('body v3', Uint8Array.of(3), 'h3', 'text/plain', 3, 300, 0, doc);
+  assert.equal((db.prepare('SELECT local_only FROM documents WHERE id = ?').get(doc) as { local_only: number }).local_only, 1);
   db.close();
 });
 
