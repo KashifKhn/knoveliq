@@ -2,6 +2,7 @@ import { Directory, File, Paths } from 'expo-file-system';
 import { catalogEntry, type CatalogEntry } from './catalog';
 import { models } from '@/database/repositories';
 import { WorkspaceError } from '@/database/open';
+import { recordOutboundEvent } from '@/privacy/gateway';
 
 export type DownloadPhase =
   | { status: 'idle' }
@@ -41,6 +42,7 @@ export async function downloadModel(input: { entry: CatalogEntry; signal: AbortS
   if (final.exists) return;
   tryDelete(partial);
   onPhase({ status: 'downloading', received: 0, total: entry.size });
+  let outcome: 'sent' | 'failed' | null = null;
   try {
     const task = File.createDownloadTask(entry.url, partial, {
       onProgress: ({ bytesWritten, totalBytes }) => onPhase({ status: 'downloading', received: bytesWritten, total: totalBytes > 0 ? totalBytes : entry.size }),
@@ -67,14 +69,19 @@ export async function downloadModel(input: { entry: CatalogEntry; signal: AbortS
       size: final.size ?? entry.size,
       installedAt: Date.now(),
     });
+    outcome = 'sent';
   } catch (error) {
     if (signal.aborted) {
       tryDelete(partial);
       throw new WorkspaceError('The download was canceled.');
     }
+    outcome = 'failed';
     if (error instanceof WorkspaceError) throw error;
     throw new WorkspaceError('The download failed. Check your connection and try again.');
   } finally {
+    if (outcome) {
+      recordOutboundEvent({ destination: entry.url, providerLabel: 'Model download', model: entry.id, digest: entry.sha256, outcome });
+    }
     onPhase({ status: 'idle' });
   }
 }

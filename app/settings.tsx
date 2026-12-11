@@ -12,7 +12,7 @@ import { Paths } from 'expo-file-system';
 import { isLockEnabled } from '@/features/lock/lock';
 
 const MODE_HELP: Record<ExecutionMode, string> = {
-  sealed: 'Everything stays on this device. The app makes no network requests.',
+  sealed: 'Everything stays on this device. No app-initiated network requests; a model download you start is the only exception.',
   cloud: 'Approved requests are sent to a cloud provider you configure. Local-only material is always excluded.',
   home: 'Approved requests are sent to your own server. A private server still receives whatever you approve.',
 };

@@ -34,7 +34,7 @@ export default function About() {
           <Text style={[styles.body, { color: colors.text }]}>No account, no analytics and no default background network.</Text>
         </View>
         <Text style={[styles.body, { color: colors.textVariant }]}>
-          Your library and keys are encrypted on this device. Sealed mode makes no app-initiated requests. Remote answers require approving the exact payload and destination.
+          Your library and keys are encrypted on this device. Sealed mode makes no app-initiated requests except a model download you start. Remote answers require approving the exact payload and destination.
         </Text>
       </View>
     </View>
