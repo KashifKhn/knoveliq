@@ -66,7 +66,7 @@ export default function CollectionScreen() {
 
   return <Page contentStyle={styles.page}>
     <View style={[styles.header, { borderBottomColor: colors.outline }]}>
-      <Pressable accessibilityRole="button" accessibilityLabel="Back to Library" hitSlop={8} onPress={() => (router.canGoBack() ? router.back() : router.replace('/library'))} style={styles.headerIcon}>
+      <Pressable accessibilityRole="button" accessibilityLabel="Back" hitSlop={8} onPress={() => (router.canGoBack() ? router.back() : router.replace('/library'))} style={styles.headerIcon}>
         <Icon name="arrow-left" size={22} color={colors.textVariant} />
       </Pressable>
       <Text accessibilityRole="header" numberOfLines={1} style={[styles.headerTitle, { color: dark ? colors.text : colors.brandDepth }]}>{name ?? 'Collection'}</Text>

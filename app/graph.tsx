@@ -49,7 +49,7 @@ export default function KnowledgeGraph() {
         <Icon name="arrow-left" size={22} color={colors.textVariant} />
       </Pressable>
       <View style={styles.headerMain}>
-        <Text accessibilityRole="header" style={[styles.title, { color: dark ? colors.text : colors.brandDepth }]}>Knowledge graph</Text>
+        <Text accessibilityRole="header" style={[styles.title, { color: dark ? colors.text : colors.brandDepth }]}>Knowledge map</Text>
         <Text style={[styles.mono, { color: colors.textVariant }]}>{map ? `${map.stats.documents} documents · ${map.stats.links} links` : 'Building map…'}</Text>
       </View>
       <Pressable accessibilityRole="button" accessibilityLabel="Manage collections" onPress={() => router.push('/library')} style={styles.headerIcon}>
