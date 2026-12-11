@@ -11,7 +11,7 @@ import { useTheme } from '@/theme';
 export default function EditWorkspacePassphrase() {
   const router = useRouter();
   const { colors } = useTheme();
-  const { state, changeMode, changeWorkspaceIdentity } = useWorkspace();
+  const { state, changeMode, changeWorkspaceIdentity, deleteVault } = useWorkspace();
   const ready = state.status === 'ready';
   const [name, setName] = useState(ready ? state.workspaceName : '');
   const [icon, setIcon] = useState(ready ? state.workspaceIcon : WORKSPACE_ICONS[1]?.value ?? 'book');
@@ -37,9 +37,10 @@ export default function EditWorkspacePassphrase() {
   }
 
   function onDelete() {
-    Alert.alert('Delete this workspace?', 'This permanently erases the encrypted workspace, its documents and chats on this device. It cannot be undone.', [
+    if (state.status !== 'ready') return;
+    Alert.alert('Delete this workspace?', 'This permanently erases this workspace’s encrypted database, documents and chats. Other workspaces are not affected. It cannot be undone.', [
       { text: 'Cancel', style: 'cancel' },
-      { text: 'Continue', style: 'destructive', onPress: () => router.push('/deletedata') },
+      { text: 'Delete', style: 'destructive', onPress: () => { void deleteVault(state.vaultId); } },
     ]);
   }
 
@@ -132,7 +133,7 @@ export default function EditWorkspacePassphrase() {
         <Icon name="delete-outline" size={22} color={colors.error} />
         <View style={styles.modeMain}>
           <Text style={[styles.modeLabel, { color: colors.error }]}>Delete this workspace</Text>
-          <Text style={[styles.modeDescription, { color: colors.textVariant }]}>Permanently erase its documents and chats</Text>
+          <Text style={[styles.modeDescription, { color: colors.textVariant }]}>Permanently erase this vault’s documents and chats</Text>
         </View>
         <Button quiet danger label="Delete" onPress={onDelete} />
       </View>

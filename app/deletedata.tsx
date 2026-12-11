@@ -63,15 +63,15 @@ export default function DeleteData() {
       <View style={[styles.warningIcon, { borderColor: colors.error, backgroundColor: colors.containerLow }]}>
         <Icon name="alert-outline" size={28} color={colors.error} />
       </View>
-      <Text accessibilityRole="header" style={[styles.headline, { color: colors.text }]}>Erase your local vault?</Text>
+      <Text accessibilityRole="header" style={[styles.headline, { color: colors.text }]}>Erase all workspaces?</Text>
       <Text style={[styles.body, { color: colors.textVariant }]}>
-        This permanently removes all encrypted data from this device. There is no cloud copy unless you exported a backup.
+        This permanently removes every encrypted workspace on this device, including each vault’s key. There is no cloud copy unless you exported a backup.
       </Text>
     </View>
 
     <View style={[styles.card, { borderColor: colors.outline, backgroundColor: colors.containerLow }]}>
       <Text style={[styles.cardLabel, { color: colors.text }]}>Will be permanently deleted</Text>
-      <Removal label="Documents & collections" value={`${counts.documents} files · ${counts.collections} ${counts.collections === 1 ? 'collection' : 'collections'}`} />
+      <Removal label="Current workspace (all vaults are erased)" value={`${counts.documents} files · ${counts.collections} ${counts.collections === 1 ? 'collection' : 'collections'}`} />
       <Removal label="Chats & local memory" value={`${counts.chats} chats · ${counts.messages} messages`} />
       <Removal label="Downloaded offline models" value={`${(counts.modelBytes / GB).toFixed(2)} GB`} />
       <Removal label="Saved API keys &amp; vault PIN" value="Erased" danger />

@@ -8,8 +8,6 @@ import { getItemAsync, setItemAsync, WHEN_UNLOCKED_THIS_DEVICE_ONLY } from 'expo
 import { approve, GatewayError, payloadDigest, revokeApproval, sendAuthorizedJson } from '@/privacy/gateway';
 import { useTheme } from '@/theme';
 
-const KEY_REF = 'knoveliq.provider.key.active';
-
 export default function ProviderAdd() {
   const router = useRouter();
   const { colors } = useTheme();
@@ -24,16 +22,25 @@ export default function ProviderAdd() {
   const [error, setError] = useState(false);
   const [testing, setTesting] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [keyRef, setKeyRef] = useState('');
 
   useEffect(() => {
-    if (!editing) return;
-    void workspace.providers.get().then((config) => {
-      if (!config) return;
-      setLabel(config.label);
-      setKind(config.kind);
-      setBaseUrl(config.baseUrl);
-      setModel(config.model);
-    }).catch(() => setError(true));
+    if (editing) {
+      void workspace.providers.get().then((config) => {
+        if (!config) return;
+        setLabel(config.label);
+        setKind(config.kind);
+        setBaseUrl(config.baseUrl);
+        setModel(config.model);
+        setKeyRef(config.apiKeyRef);
+      }).catch(() => setError(true));
+      return;
+    }
+    let active = true;
+    void workspace.vaults.providerKeyRef().then((ref) => {
+      if (active) setKeyRef(ref);
+    }).catch(() => undefined);
+    return () => { active = false; };
   }, [editing]);
 
   const complete = baseUrl.trim().length > 0 && model.trim().length > 0 && (editing || apiKey.trim().length > 0);
@@ -41,8 +48,8 @@ export default function ProviderAdd() {
   async function keyForRequest(): Promise<string> {
     const typed = apiKey.trim();
     if (typed) return typed;
-    if (editing) return (await getItemAsync(KEY_REF)) ?? '';
-    return '';
+    const ref = keyRef || await workspace.vaults.providerKeyRef();
+    return (await getItemAsync(ref)) ?? '';
   }
 
   async function save() {
@@ -51,13 +58,14 @@ export default function ProviderAdd() {
     setError(false);
     setMessage(null);
     try {
-      if (apiKey.trim()) await setItemAsync(KEY_REF, apiKey.trim(), { keychainAccessible: WHEN_UNLOCKED_THIS_DEVICE_ONLY });
+      const ref = keyRef || await workspace.vaults.providerKeyRef();
+      if (apiKey.trim()) await setItemAsync(ref, apiKey.trim(), { keychainAccessible: WHEN_UNLOCKED_THIS_DEVICE_ONLY });
       await workspace.providers.save({
         kind,
         label: label.trim() || (kind === 'cloud' ? 'Cloud provider' : 'Home server'),
         baseUrl: baseUrl.trim().replace(/\/+$/, ''),
         model: model.trim(),
-        apiKeyRef: KEY_REF,
+        apiKeyRef: ref,
       });
       if (router.canGoBack()) router.back();
       else router.replace('/providers');

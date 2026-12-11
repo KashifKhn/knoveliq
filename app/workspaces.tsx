@@ -1,6 +1,6 @@
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Button, Card, Copy, Page, SectionHeader } from '@/components/atelier';
 import { DetailHeader, Icon, Tag } from '@/components/shell';
 import { useWorkspace, type ExecutionMode } from '@/features/workspace/state';
@@ -14,32 +14,36 @@ const MODE_LABEL: Record<ExecutionMode, string> = { sealed: 'Sealed', cloud: 'Op
 export default function Workspaces() {
   const router = useRouter();
   const { colors } = useTheme();
-  const { state } = useWorkspace();
+  const { state, switchVault } = useWorkspace();
   const ready = state.status === 'ready';
-  const [stats, setStats] = useState<{ documents: number; chats: number; collections: number }>({ documents: 0, chats: 0, collections: 0 });
+  const vaults = ready ? state.vaults : [];
+  const activeId = ready ? state.vaultId : '';
+  const active = vaults.find((vault) => vault.id === activeId);
+  const others = vaults.filter((vault) => vault.id !== activeId);
+  const [stats, setStats] = useState({ documents: 0, chats: 0, collections: 0 });
 
   useFocusEffect(useCallback(() => {
-    let active = true;
+    let activeRequest = true;
     void Promise.all([workspace.stats.storage(), workspace.collections.list()]).then(([counts, collections]) => {
-      if (!active) return;
+      if (!activeRequest) return;
       setStats({ documents: counts?.documents ?? 0, chats: counts?.chats ?? 0, collections: collections.length });
     }).catch(() => undefined);
-    return () => { active = false; };
+    return () => { activeRequest = false; };
   }, []));
 
-  const name = ready ? state.workspaceName : 'Personal Study';
-  const icon = workspaceIconName(ready ? state.workspaceIcon : 'book');
+  const name = active?.name ?? 'Personal Study';
+  const icon = workspaceIconName(active?.icon ?? 'book');
   const mode: ExecutionMode = ready ? state.mode : 'sealed';
 
   return <Page contentStyle={styles.page}>
     <DetailHeader title="Workspaces" onBack={() => (router.canGoBack() ? router.back() : router.replace('/settings'))}
-      right={<Text style={[styles.badge, { color: colors.textVariant, borderColor: colors.outline, backgroundColor: colors.container }]}>1 vault</Text>} />
+      right={<Text style={[styles.badge, { color: colors.textVariant, borderColor: colors.outline, backgroundColor: colors.container }]}>{formatCount(vaults.length, 'vault', 'vaults')}</Text>} />
 
     <Card style={styles.summary}>
       <Icon name="database-lock" size={22} color={colors.sealed} />
       <View style={styles.summaryMain}>
         <Copy variant="heading">Isolated local vaults</Copy>
-        <Copy muted>Each workspace keeps its own encrypted SQLCipher database, documents, chats and privacy rules. This build keeps one encrypted vault per install.</Copy>
+        <Copy muted>Each workspace keeps its own encrypted SQLCipher database, key, documents, chats and privacy rules.</Copy>
       </View>
     </Card>
 
@@ -70,16 +74,20 @@ export default function Workspaces() {
     </Card>
 
     <SectionHeader title="Other workspaces" />
-    <Card style={styles.planned}>
-      <View style={styles.plannedRow}>
-        <Icon name="layers-outline" size={22} color={colors.textVariant} />
-        <View style={styles.summaryMain}>
-          <Copy variant="heading">More vaults, coming later</Copy>
-          <Copy muted>Additional isolated vaults and encrypted per-vault passphrases are planned. This device keeps a single encrypted workspace for now, so a switch would duplicate storage rather than create real isolation.</Copy>
+    {others.length === 0
+      ? <Card><Copy muted>Only this vault exists. Create another to keep separate encrypted workspaces on the same device.</Copy></Card>
+      : others.map((vault) => <Pressable key={vault.id} accessibilityRole="button" accessibilityLabel={`Switch to ${vault.name}`}
+        onPress={() => void switchVault(vault.id)}
+        style={({ pressed }) => [styles.otherRow, { borderColor: colors.outline, backgroundColor: colors.containerLow, opacity: pressed ? 0.8 : 1 }]}>
+        <View style={[styles.iconBox, { borderColor: colors.outline, backgroundColor: colors.container }]}>
+          <Icon name={workspaceIconName(vault.icon)} size={22} color={colors.accent} />
         </View>
-        <Tag label="Planned" tone="warning" />
-      </View>
-    </Card>
+        <View style={styles.currentMain}>
+          <Text numberOfLines={1} style={[styles.name, { color: colors.text }]}>{vault.name}</Text>
+          <Text style={[styles.mono, { color: colors.textVariant }]}>Isolated vault</Text>
+        </View>
+        <Text style={[styles.switch, { color: colors.accent }]}>Switch</Text>
+      </Pressable>)}
 
     <Button label="Create new workspace" onPress={() => router.push('/create-workspace')} />
   </Page>;
@@ -92,7 +100,7 @@ const styles = StyleSheet.create({
   summaryMain: { flex: 1, gap: 4 },
   current: { gap: 12 },
   currentTop: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  iconBox: { width: 44, height: 44, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+  iconBox: { width: 44, height: 44, borderRadius: 12, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   currentMain: { flex: 1, minWidth: 0, gap: 4 },
   currentTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   name: { fontFamily: 'Fraunces_500Medium', fontSize: 18, lineHeight: 24, flexShrink: 1 },
@@ -101,6 +109,6 @@ const styles = StyleSheet.create({
   sealedChip: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   small: { fontFamily: 'Manrope_500Medium', fontSize: 11, lineHeight: 14 },
   actions: { flexDirection: 'row', gap: 8, flexShrink: 1 },
-  planned: {},
-  plannedRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 12 },
+  otherRow: { flexDirection: 'row', alignItems: 'center', gap: 12, borderWidth: 1, borderRadius: 20, padding: 16 },
+  switch: { fontFamily: 'Manrope_600SemiBold', fontSize: 13, lineHeight: 18 },
 });

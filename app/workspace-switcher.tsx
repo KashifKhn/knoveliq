@@ -12,22 +12,33 @@ import { useTheme, type ExecutionTone } from '@/theme';
 export default function WorkspaceSwitcher() {
   const router = useRouter();
   const { colors } = useTheme();
-  const { state } = useWorkspace();
+  const { state, switchVault } = useWorkspace();
   const ready = state.status === 'ready';
+  const vaults = ready ? state.vaults : [];
+  const activeId = ready ? state.vaultId : '';
+  const active = vaults.find((vault) => vault.id === activeId);
   const [counts, setCounts] = useState({ documents: 0, chats: 0 });
 
   useFocusEffect(useCallback(() => {
-    let active = true;
+    let current = true;
     void workspace.stats.storage().then((value) => {
-      if (active) setCounts({ documents: value?.documents ?? 0, chats: value?.chats ?? 0 });
+      if (current) setCounts({ documents: value?.documents ?? 0, chats: value?.chats ?? 0 });
     }).catch(() => undefined);
-    return () => { active = false; };
+    return () => { current = false; };
   }, []));
 
-  const name = ready ? state.workspaceName : 'Personal Study';
-  const icon = workspaceIconName(ready ? state.workspaceIcon : 'book');
+  const name = active?.name ?? 'Personal Study';
+  const icon = workspaceIconName(active?.icon ?? 'book');
   const mode: ExecutionMode = ready ? state.mode : 'sealed';
   const tone: ExecutionTone = mode === 'cloud' ? 'open' : mode === 'home' ? 'home' : 'sealed';
+
+  function choose(id: string) {
+    if (id === activeId) {
+      router.back();
+      return;
+    }
+    void switchVault(id);
+  }
 
   return <Page scroll={false} contentStyle={styles.content}>
     <View style={styles.preview} pointerEvents="none">
@@ -59,26 +70,27 @@ export default function WorkspaceSwitcher() {
         </Pressable>
       </View>
 
-      <Pressable accessibilityRole="button" accessibilityLabel={`${name}, active workspace`} onPress={() => router.back()}
-        style={[styles.vaultRow, { backgroundColor: colors.containerLow, borderColor: colors.gold }]}>
-        <View style={[styles.vaultIcon, { backgroundColor: colors.primaryContainer }]}>
-          <Icon name={icon} size={22} color={colors.sealed} />
-        </View>
-        <View style={styles.vaultMain}>
-          <Text numberOfLines={1} style={[styles.vaultName, { color: colors.text }]}>{name}</Text>
-          <Text style={[styles.mono, { color: colors.textVariant }]}>{formatCount(counts.documents, 'doc')} · {formatCount(counts.chats, 'chat')} · {mode === 'sealed' ? 'Sealed' : mode === 'home' ? 'Home' : 'Open'}</Text>
-        </View>
-        <Icon name="check-circle" size={22} color={colors.sealed} />
-      </Pressable>
-
-      <View style={[styles.planned, { borderColor: colors.outline, backgroundColor: colors.containerLow }]}>
-        <Icon name="layers-outline" size={20} color={colors.textVariant} />
-        <View style={styles.vaultMain}>
-          <Copy variant="label">More isolated vaults</Copy>
-          <Copy variant="labelSm" muted>One encrypted vault per install in this build; additional vaults and passphrases are planned.</Copy>
-        </View>
-        <Tag label="Planned" tone="warning" />
+      <View style={styles.vaultList}>
+        {vaults.map((vault) => {
+          const isActive = vault.id === activeId;
+          return <Pressable key={vault.id} accessibilityRole="button" accessibilityLabel={`${vault.name}${isActive ? ', active workspace' : ', switch'}`}
+            onPress={() => choose(vault.id)}
+            style={[styles.vaultRow, { backgroundColor: colors.containerLow, borderColor: isActive ? colors.gold : colors.outline }]}>
+            <View style={[styles.vaultIcon, { backgroundColor: isActive ? colors.primaryContainer : colors.container, borderColor: isActive ? 'transparent' : colors.outline }]}>
+              <Icon name={workspaceIconName(vault.icon)} size={22} color={isActive ? colors.sealed : colors.accent} />
+            </View>
+            <View style={styles.vaultMain}>
+              <Text numberOfLines={1} style={[styles.vaultName, { color: colors.text }]}>{vault.name}</Text>
+              <Text style={[styles.mono, { color: colors.textVariant }]}>
+                {isActive ? `${formatCount(counts.documents, 'doc')} · ${formatCount(counts.chats, 'chat')} · ${mode === 'sealed' ? 'Sealed' : mode === 'home' ? 'Home' : 'Open'}` : 'Isolated vault'}
+              </Text>
+            </View>
+            {isActive ? <Icon name="check-circle" size={22} color={colors.sealed} /> : <Text style={[styles.switch, { color: colors.accent }]}>Switch</Text>}
+          </Pressable>;
+        })}
       </View>
+
+      {vaults.length === 0 && <Tag label="No workspaces" tone="warning" />}
 
       <Button label="Create new workspace" onPress={() => router.replace('/create-workspace')} />
     </View>
@@ -100,10 +112,11 @@ const styles = StyleSheet.create({
   sheetHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
   title: { fontFamily: 'Fraunces_500Medium', fontSize: 22, lineHeight: 28 },
   manage: { fontFamily: 'Manrope_600SemiBold', fontSize: 14, lineHeight: 20 },
+  vaultList: { gap: 8 },
   vaultRow: { flexDirection: 'row', alignItems: 'center', gap: 12, borderWidth: 1, borderRadius: 20, padding: 16 },
-  vaultIcon: { width: 44, height: 44, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+  vaultIcon: { width: 44, height: 44, borderRadius: 12, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   vaultMain: { flex: 1, minWidth: 0, gap: 2 },
   vaultName: { fontFamily: 'Manrope_600SemiBold', fontSize: 14, lineHeight: 20, letterSpacing: 0.1 },
   mono: { fontFamily: 'JetBrainsMono_500Medium', fontSize: 12, lineHeight: 16 },
-  planned: { flexDirection: 'row', alignItems: 'flex-start', gap: 12, borderWidth: 1, borderRadius: 20, padding: 16 },
+  switch: { fontFamily: 'Manrope_600SemiBold', fontSize: 13, lineHeight: 18 },
 });

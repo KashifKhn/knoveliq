@@ -3,19 +3,18 @@ import { deleteItemAsync, getItemAsync, setItemAsync, WHEN_UNLOCKED_THIS_DEVICE_
 import { openDatabaseAsync, type SQLiteDatabase } from 'expo-sqlite';
 import { Directory, File, Paths } from 'expo-file-system';
 import { migrations } from './schema';
+import { activeVault, clearVaults, createVault, deleteVault, switchVault, type VaultMeta } from './vaults';
 
 export class WorkspaceError extends Error {}
 
-const KEY_REF = 'knoveliq.workspace.v1';
-
-async function readKey(): Promise<string> {
-  const stored = await getItemAsync(KEY_REF);
+async function readKey(ref: string): Promise<string> {
+  const stored = await getItemAsync(ref);
   if (stored !== null) {
     if (!/^[a-f0-9]{64}$/.test(stored)) throw new WorkspaceError('The workspace key is invalid.');
     return stored;
   }
   const key = Array.from(await getRandomBytesAsync(32), (byte) => byte.toString(16).padStart(2, '0')).join('');
-  await setItemAsync(KEY_REF, key, { keychainAccessible: WHEN_UNLOCKED_THIS_DEVICE_ONLY });
+  await setItemAsync(ref, key, { keychainAccessible: WHEN_UNLOCKED_THIS_DEVICE_ONLY });
   return key;
 }
 
@@ -29,8 +28,9 @@ export function database(): Promise<SQLiteDatabase> {
 }
 
 async function open(): Promise<SQLiteDatabase> {
-  const key = await readKey();
-  const db = await openDatabaseAsync('workspace.db', { useNewConnection: true });
+  const meta = await activeVault();
+  const key = await readKey(meta.keyRef);
+  const db = await openDatabaseAsync(meta.dbFile, { useNewConnection: true });
   try {
     await db.execAsync(`PRAGMA key = "x'${key}'";`);
     if (!(await db.getFirstAsync<{ cipher_version: string }>('PRAGMA cipher_version'))?.cipher_version) {
@@ -51,13 +51,32 @@ async function open(): Promise<SQLiteDatabase> {
   }
 }
 
+export async function closeWorkspace(): Promise<void> {
+  if (!connection) return;
+  const db = await connection.catch(() => null);
+  connection = undefined;
+  await db?.closeAsync().catch(() => undefined);
+}
+
+export async function createWorkspaceVault(name: string, icon: string): Promise<VaultMeta> {
+  return createVault(name, icon);
+}
+
+export async function switchWorkspaceVault(id: string): Promise<void> {
+  await closeWorkspace();
+  await switchVault(id);
+}
+
+export async function removeWorkspaceVault(id: string): Promise<void> {
+  const active = await activeVault();
+  if (active.id === id) await closeWorkspace();
+  await deleteVault(id);
+}
+
 export async function wipeWorkspace(): Promise<void> {
-  if (connection) {
-    const db = await connection?.catch(() => null);
-    await db?.closeAsync().catch(() => undefined);
-    connection = undefined;
-  }
-  for (const ref of [KEY_REF, 'knoveliq.provider.key.active', 'knoveliq.lock.enabled', 'knoveliq.lock.salt', 'knoveliq.lock.hash', 'knoveliq.biometric.enabled']) {
+  await closeWorkspace();
+  await clearVaults().catch(() => undefined);
+  for (const ref of ['knoveliq.workspace.v1', 'knoveliq.provider.key.active', 'knoveliq.lock.enabled', 'knoveliq.lock.salt', 'knoveliq.lock.hash', 'knoveliq.biometric.enabled']) {
     await deleteItemAsync(ref).catch(() => undefined);
   }
   const folder = new Directory(Paths.document, 'SQLite');

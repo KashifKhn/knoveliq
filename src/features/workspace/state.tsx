@@ -1,11 +1,23 @@
 import { createContext, useContext, useCallback, useEffect, useState, type PropsWithChildren } from 'react';
-import { workspace } from '@/database/workspace';
+import { workspace, type VaultMeta } from '@/database/workspace';
 import { textSizeOptions, themeOptions, type TextSize, type ThemeChoice } from '@/theme';
+import { reconcileModels } from '@/features/models/reconcile';
 import { DEFAULT_WORKSPACE_ICON, DEFAULT_WORKSPACE_NAME } from './identity';
 
 export type ExecutionMode = 'sealed' | 'cloud' | 'home';
 
-type Ready = { onboarded: boolean; theme: ThemeChoice; textSize: TextSize; mode: ExecutionMode; reduceMotion: boolean; generationModel?: string; workspaceName: string; workspaceIcon: string };
+type Ready = {
+  onboarded: boolean;
+  theme: ThemeChoice;
+  textSize: TextSize;
+  mode: ExecutionMode;
+  reduceMotion: boolean;
+  generationModel?: string;
+  workspaceName: string;
+  workspaceIcon: string;
+  vaultId: string;
+  vaults: VaultMeta[];
+};
 type State = { status: 'loading' } | { status: 'error' } | ({ status: 'ready' } & Ready);
 type WorkspaceState = {
   state: State;
@@ -17,6 +29,9 @@ type WorkspaceState = {
   changeReduceMotion: (enabled: boolean) => Promise<void>;
   changeWorkspaceIdentity: (name: string, icon: string) => Promise<void>;
   setGenerationModel: (modelId: string | undefined) => Promise<void>;
+  switchVault: (id: string) => Promise<void>;
+  createVault: (name: string, icon: string, mode: ExecutionMode) => Promise<string>;
+  deleteVault: (id: string) => Promise<void>;
 };
 
 const Context = createContext<WorkspaceState | null>(null);
@@ -28,16 +43,35 @@ export function WorkspaceProvider({ children }: PropsWithChildren) {
   const load = useCallback(async () => {
     setState({ status: 'loading' });
     try {
+      const active = await workspace.vaults.active();
       const preferences = await workspace.preferences();
+      await reconcileModels().catch(() => undefined);
       const theme = themeOptions.find(({ value }) => value === preferences.get('theme'))?.value ?? 'system';
       const textSize = textSizeOptions.find(({ value }) => value === preferences.get('textSize'))?.value ?? 'regular';
       const rawMode = preferences.get('mode');
       const mode = MODES.find((value) => value === rawMode) ?? 'sealed';
       const generationModel = preferences.get('generationModel') ?? undefined;
       const reduceMotion = preferences.get('reduceMotion') === 'yes';
-      const workspaceName = preferences.get('workspaceName')?.trim() || DEFAULT_WORKSPACE_NAME;
-      const workspaceIcon = preferences.get('workspaceIcon') || DEFAULT_WORKSPACE_ICON;
-      setState({ status: 'ready', theme, textSize, mode, reduceMotion, generationModel, workspaceName, workspaceIcon, onboarded: preferences.get('onboarded') === 'yes' });
+      const legacyName = preferences.get('workspaceName')?.trim();
+      const legacyIcon = preferences.get('workspaceIcon');
+      if ((legacyName && legacyName !== active.name) || (legacyIcon && legacyIcon !== active.icon)) {
+        await workspace.vaults.rename(active.id, legacyName || active.name, legacyIcon || active.icon).catch(() => undefined);
+      }
+      const meta = await workspace.vaults.active();
+      const vaults = await workspace.vaults.list();
+      setState({
+        status: 'ready',
+        theme,
+        textSize,
+        mode,
+        reduceMotion,
+        generationModel,
+        workspaceName: meta.name,
+        workspaceIcon: meta.icon,
+        vaultId: meta.id,
+        vaults,
+        onboarded: preferences.get('onboarded') === 'yes',
+      });
     } catch {
       setState({ status: 'error' });
     }
@@ -75,10 +109,16 @@ export function WorkspaceProvider({ children }: PropsWithChildren) {
   }
 
   async function changeWorkspaceIdentity(name: string, icon: string) {
+    if (state.status !== 'ready') return;
     const workspaceName = name.trim() || DEFAULT_WORKSPACE_NAME;
-    await workspace.savePreference('workspaceName', workspaceName);
-    await workspace.savePreference('workspaceIcon', icon);
-    save({ workspaceName, workspaceIcon: icon });
+    await workspace.vaults.rename(state.vaultId, workspaceName, icon);
+    await workspace.savePreference('workspaceName', workspaceName).catch(() => undefined);
+    await workspace.savePreference('workspaceIcon', icon).catch(() => undefined);
+    save({
+      workspaceName,
+      workspaceIcon: icon,
+      vaults: state.vaults.map((vault) => (vault.id === state.vaultId ? { ...vault, name: workspaceName, icon } : vault)),
+    });
   }
 
   async function setGenerationModel(modelId: string | undefined) {
@@ -87,7 +127,47 @@ export function WorkspaceProvider({ children }: PropsWithChildren) {
     save({ generationModel: modelId });
   }
 
-  return <Context.Provider value={{ state, load, finishOnboarding, changeTheme, changeTextSize, changeMode, changeReduceMotion, changeWorkspaceIdentity, setGenerationModel }}>{children}</Context.Provider>;
+  async function switchVault(id: string) {
+    if (state.status !== 'ready' || id === state.vaultId) return;
+    await workspace.vaults.switch(id);
+    await load();
+  }
+
+  async function createVault(name: string, icon: string, mode: ExecutionMode) {
+    const current = state.status === 'ready' ? state : null;
+    const meta = await workspace.vaults.create(name, icon);
+    await workspace.vaults.switch(meta.id);
+    await workspace.savePreference('onboarded', 'yes');
+    await workspace.savePreference('mode', mode);
+    if (current) {
+      await workspace.savePreference('theme', current.theme);
+      await workspace.savePreference('textSize', current.textSize);
+      await workspace.savePreference('reduceMotion', current.reduceMotion ? 'yes' : 'no');
+      if (current.generationModel) await workspace.savePreference('generationModel', current.generationModel);
+    }
+    await load();
+    return meta.id;
+  }
+
+  async function deleteVault(id: string) {
+    await workspace.vaults.remove(id);
+    await load();
+  }
+
+  return <Context.Provider value={{
+    state,
+    load,
+    finishOnboarding,
+    changeTheme,
+    changeTextSize,
+    changeMode,
+    changeReduceMotion,
+    changeWorkspaceIdentity,
+    setGenerationModel,
+    switchVault,
+    createVault,
+    deleteVault,
+  }}>{children}</Context.Provider>;
 }
 
 export function useWorkspace() {

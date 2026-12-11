@@ -11,7 +11,7 @@ import { useTheme } from '@/theme';
 export default function CreateWorkspace() {
   const router = useRouter();
   const { colors } = useTheme();
-  const { state, changeMode, changeWorkspaceIdentity } = useWorkspace();
+  const { state, createVault } = useWorkspace();
   const ready = state.status === 'ready';
   const [name, setName] = useState('');
   const [icon, setIcon] = useState(WORKSPACE_ICONS[1]?.value ?? 'book');
@@ -33,12 +33,10 @@ export default function CreateWorkspace() {
     }
     setBusy(true);
     try {
-      await changeWorkspaceIdentity(name, icon);
-      await changeMode(mode);
+      await createVault(name, icon, mode);
       if (requireLock && !lockEnabled) router.replace('/set-change-vault-pin');
-      else router.replace('/');
     } catch {
-      setError('Could not set up the workspace.');
+      setError('Could not create the workspace.');
     } finally {
       setBusy(false);
     }
@@ -47,7 +45,7 @@ export default function CreateWorkspace() {
   return <Page contentStyle={styles.page}>
     <DetailHeader title="Create Workspace" onBack={() => (router.canGoBack() ? router.back() : router.replace('/workspaces'))} />
 
-    <Notice message="This build keeps one encrypted vault per install. Creating a workspace sets up and names your current vault; true multi-vault isolation is planned." />
+    <Copy muted>Creates a new isolated vault with its own encrypted database and key. Downloaded models are shared across vaults.</Copy>
 
     <Field label="Workspace name" value={name} onChangeText={(text) => { setName(text); setError(null); }} placeholder="e.g. Client Research" autoCapitalize="sentences" />
 
