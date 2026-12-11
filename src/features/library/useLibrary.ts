@@ -158,9 +158,9 @@ export function useLibrary(query: string) {
     await reload();
   }
 
-  async function createCollection(name: string) {
+  async function createCollection(name: string, localOnly = false) {
     const trimmed = name.trim();
-    if (trimmed) await workspace.collections.create(trimmed.slice(0, 80), false).catch(() => undefined);
+    if (trimmed) await workspace.collections.create(trimmed.slice(0, 80), localOnly).catch(() => undefined);
     await reload();
   }
 

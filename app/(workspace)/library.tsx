@@ -2,7 +2,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { Button, Card, Chip, Copy, Dialog, EmptyState, Field, MenuRow, Notice, Page, Progress } from '@/components/atelier';
-import { CollectionTile, Icon, IconButton, PreviewRow, SearchField, SectionRow, SoftChip, WorkspaceHeader } from '@/components/shell';
+import { CollectionTile, Icon, IconButton, PreviewRow, SearchField, SectionRow, SoftChip, Toggle, WorkspaceHeader } from '@/components/shell';
 import { useLibrary } from '@/features/library/useLibrary';
 import { useTheme } from '@/theme';
 import { formatCount } from '@/format';
@@ -33,6 +33,7 @@ export default function Library() {
   const [menuFor, setMenuFor] = useState<DocumentStatus | null>(null);
   const [createOpen, setCreateOpen] = useState(false);
   const [collectionName, setCollectionName] = useState('');
+  const [collectionPrivate, setCollectionPrivate] = useState(false);
   const library = useLibrary(query);
 
   useEffect(() => {
@@ -148,12 +149,20 @@ export default function Library() {
 
     <Dialog visible={createOpen} title="New collection" onClose={() => setCreateOpen(false)}>
       <Field label="Name" value={collectionName} onChangeText={setCollectionName} placeholder="e.g. Research notes" autoCapitalize="sentences" />
+      <View style={styles.toggleRow}>
+        <View style={styles.toggleMain}>
+          <Copy variant="label">Private collection</Copy>
+          <Copy variant="labelSm" muted>Its documents stay excluded from every approved remote request.</Copy>
+        </View>
+        <Toggle value={collectionPrivate} onChange={setCollectionPrivate} label="Private collection" />
+      </View>
       <Button label="Create" disabled={!collectionName.trim()} onPress={() => {
-        void library.createCollection(collectionName);
+        void library.createCollection(collectionName, collectionPrivate);
         setCollectionName('');
+        setCollectionPrivate(false);
         setCreateOpen(false);
       }} />
-      <Button quiet label="Cancel" onPress={() => { setCollectionName(''); setCreateOpen(false); }} />
+      <Button quiet label="Cancel" onPress={() => { setCollectionName(''); setCollectionPrivate(false); setCreateOpen(false); }} />
     </Dialog>
   </Page>;
 }
@@ -165,4 +174,6 @@ const styles = StyleSheet.create({
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, alignItems: 'center' },
   indexing: { borderWidth: 1, borderRadius: 20, padding: 16, gap: 8 },
+  toggleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, minHeight: 48 },
+  toggleMain: { flex: 1, minWidth: 0, gap: 2 },
 });
