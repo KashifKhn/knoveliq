@@ -19,9 +19,8 @@ export async function currentEmbeddingModel(): Promise<StoredModel | undefined> 
 export async function retrieve(input: { query: string; documentIds: readonly number[]; questionVector?: Float32Array }): Promise<RetrievalResult> {
   const embeddingModel = await currentEmbeddingModel();
   const embeddingModelId = embeddingModel?.id;
-  const keyword = input.query.trim()
-    ? await chunks.keywordSearch(keywordQuery(input.query), [...input.documentIds])
-    : [];
+  const match = keywordQuery(input.query);
+  const keyword = match ? await chunks.keywordSearch(match, [...input.documentIds]) : [];
   let vectorReady = false;
   let vector: VectorHit[] = [];
   if (input.questionVector && embeddingModelId) {
