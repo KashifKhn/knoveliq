@@ -5,7 +5,7 @@ import { File, Paths } from 'expo-file-system';
 import { shareAsync } from 'expo-sharing';
 import * as Clipboard from 'expo-clipboard';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
-import { Button, Copy, Dialog, Field, Gem, MenuRow, Notice, Page } from '@/components/atelier';
+import { Button, Chip, Copy, Dialog, Field, Gem, MenuRow, Notice, Page } from '@/components/atelier';
 import { Markdown } from '@/components/markdown';
 import { Icon, SearchField, type IconName } from '@/components/shell';
 import { useChatSession, type UiMessage } from '@/features/chats/useChatSession';
@@ -281,9 +281,15 @@ export default function ChatScreen() {
 
     <Dialog visible={preview !== null} title={preview?.documentName ?? 'Source'} onClose={() => setPreview(null)}>
       {preview && <>
-        <Text style={[styles.sourceMeta, { color: colors.textVariant }]}>{preview.id} · Revision {preview.revision ?? 1} · Passage {preview.locator}</Text>
+        <View style={styles.previewHeader}>
+          <Chip label={preview.id} selected />
+          <Text numberOfLines={1} style={[styles.previewName, { color: colors.text }]}>{preview.documentName}</Text>
+        </View>
+        <Text style={[styles.sourceMeta, { color: colors.textVariant }]}>Revision {preview.revision ?? 1} · Passage {preview.locator}</Text>
+        <Text style={[styles.sectionLabel, { color: colors.textVariant }]}>Indexed excerpt</Text>
         <Copy selectable>{preview.excerpt}</Copy>
-        <Button label="Open document" onPress={() => {
+        <Notice message="This is the excerpt the answer could see. Open the document to read it in context." />
+        <Button label="Open at this passage" onPress={() => {
           const target = preview;
           setPreview(null);
           openSource(target.documentId, target.locator);
@@ -590,6 +596,8 @@ const styles = StyleSheet.create({
   consentSummaryLabel: { fontFamily: 'Manrope_500Medium', fontSize: 12, lineHeight: 16 },
   consentSummaryValue: { fontFamily: 'Manrope_400Regular', fontSize: 12, lineHeight: 16, flex: 1, textAlign: 'right' },
   sectionLabel: { fontFamily: 'Manrope_600SemiBold', fontSize: 11, lineHeight: 14, letterSpacing: 0.4, textTransform: 'uppercase', marginTop: 4 },
+  previewHeader: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  previewName: { fontFamily: 'Fraunces_500Medium', fontSize: 16, lineHeight: 22, flexShrink: 1 },
   composerWrap: { borderTopWidth: StyleSheet.hairlineWidth, paddingHorizontal: 20, paddingVertical: 12, gap: 8 },
   composer: { flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 56, borderWidth: 1, borderRadius: 18, paddingLeft: 16, paddingRight: 6 },
   input: { flex: 1, minWidth: 0, maxHeight: 120, fontFamily: 'Manrope_400Regular', paddingVertical: 14 },
