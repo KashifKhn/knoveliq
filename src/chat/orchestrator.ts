@@ -1,6 +1,7 @@
 import { embeddingEngine } from '@/engines/llm';
 import { catalogEntry } from '@/models/catalog';
 import { composeSystem, type ChatMode } from './prompt';
+import { resolveGenerationScope } from './scope';
 import { currentEmbeddingModel, retrieve } from '@/rag/search';
 import type { Evidence } from '@/rag/citations';
 import { buildRemoteRequest, type RemoteRequest, type RemoteTurn } from '@/privacy/payload';
@@ -18,9 +19,8 @@ export async function prepareGeneration(input: {
   question: string;
   documentIds: readonly number[];
 }): Promise<GenerationPlan> {
-  if (input.mode === 'general') {
-    return { evidence: [], localOnly: new Set(), abstain: false };
-  }
+  const scope = resolveGenerationScope(input.mode, input.documentIds);
+  if (!scope.search) return { evidence: [], localOnly: new Set(), abstain: scope.abstain };
   let questionVector: Float32Array | undefined;
   const model = await currentEmbeddingModel();
   const entry = model ? catalogEntry(model.id) : undefined;
