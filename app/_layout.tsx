@@ -176,6 +176,13 @@ function Navigation() {
         <Stack.Screen name="resourcemanager" />
         <Stack.Screen name="voicesettings" />
         <Stack.Screen name="devicesync" />
+        <Stack.Screen name="workspaces" />
+        <Stack.Screen name="create-workspace" />
+        <Stack.Screen name="workspace-switcher" />
+        <Stack.Screen name="edit-workspace-passphrase" />
+        <Stack.Screen name="set-change-vault-pin" />
+        <Stack.Screen name="change-vault-pin" />
+        <Stack.Screen name="tour/[id]" />
       </Stack.Protected>
     </Stack> : <Page><Gem /><Heading title="Knoveliq" />
       <Notice error={state.status === 'error'} message={state.status === 'loading' ? 'Opening your workspace…' : 'Could not open encrypted storage. Unlock your phone and try again.'} />

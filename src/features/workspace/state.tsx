@@ -1,10 +1,11 @@
 import { createContext, useContext, useCallback, useEffect, useState, type PropsWithChildren } from 'react';
 import { workspace } from '@/database/workspace';
 import { textSizeOptions, themeOptions, type TextSize, type ThemeChoice } from '@/theme';
+import { DEFAULT_WORKSPACE_ICON, DEFAULT_WORKSPACE_NAME } from './identity';
 
 export type ExecutionMode = 'sealed' | 'cloud' | 'home';
 
-type Ready = { onboarded: boolean; theme: ThemeChoice; textSize: TextSize; mode: ExecutionMode; reduceMotion: boolean; generationModel?: string };
+type Ready = { onboarded: boolean; theme: ThemeChoice; textSize: TextSize; mode: ExecutionMode; reduceMotion: boolean; generationModel?: string; workspaceName: string; workspaceIcon: string };
 type State = { status: 'loading' } | { status: 'error' } | ({ status: 'ready' } & Ready);
 type WorkspaceState = {
   state: State;
@@ -14,6 +15,7 @@ type WorkspaceState = {
   changeTextSize: (size: TextSize) => Promise<void>;
   changeMode: (mode: ExecutionMode) => Promise<void>;
   changeReduceMotion: (enabled: boolean) => Promise<void>;
+  changeWorkspaceIdentity: (name: string, icon: string) => Promise<void>;
   setGenerationModel: (modelId: string | undefined) => Promise<void>;
 };
 
@@ -33,7 +35,9 @@ export function WorkspaceProvider({ children }: PropsWithChildren) {
       const mode = MODES.find((value) => value === rawMode) ?? 'sealed';
       const generationModel = preferences.get('generationModel') ?? undefined;
       const reduceMotion = preferences.get('reduceMotion') === 'yes';
-      setState({ status: 'ready', theme, textSize, mode, reduceMotion, generationModel, onboarded: preferences.get('onboarded') === 'yes' });
+      const workspaceName = preferences.get('workspaceName')?.trim() || DEFAULT_WORKSPACE_NAME;
+      const workspaceIcon = preferences.get('workspaceIcon') || DEFAULT_WORKSPACE_ICON;
+      setState({ status: 'ready', theme, textSize, mode, reduceMotion, generationModel, workspaceName, workspaceIcon, onboarded: preferences.get('onboarded') === 'yes' });
     } catch {
       setState({ status: 'error' });
     }
@@ -70,13 +74,20 @@ export function WorkspaceProvider({ children }: PropsWithChildren) {
     save({ reduceMotion: enabled });
   }
 
+  async function changeWorkspaceIdentity(name: string, icon: string) {
+    const workspaceName = name.trim() || DEFAULT_WORKSPACE_NAME;
+    await workspace.savePreference('workspaceName', workspaceName);
+    await workspace.savePreference('workspaceIcon', icon);
+    save({ workspaceName, workspaceIcon: icon });
+  }
+
   async function setGenerationModel(modelId: string | undefined) {
     if (modelId) await workspace.savePreference('generationModel', modelId);
     else await workspace.savePreference('generationModel', '');
     save({ generationModel: modelId });
   }
 
-  return <Context.Provider value={{ state, load, finishOnboarding, changeTheme, changeTextSize, changeMode, changeReduceMotion, setGenerationModel }}>{children}</Context.Provider>;
+  return <Context.Provider value={{ state, load, finishOnboarding, changeTheme, changeTextSize, changeMode, changeReduceMotion, changeWorkspaceIdentity, setGenerationModel }}>{children}</Context.Provider>;
 }
 
 export function useWorkspace() {

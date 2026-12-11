@@ -86,7 +86,7 @@ export default function AppLock() {
         <Tag label={enabled ? 'Enabled' : 'Off'} tone={enabled ? 'sealed' : 'warning'} />
       </View>
       <View style={[styles.actions, { borderTopColor: colors.outline }]}>
-        <Button quiet label={enabled ? 'Change PIN' : 'Set PIN'} onPress={() => open(enabled ? 'change' : 'set')} />
+        <Button quiet label={enabled ? 'Change PIN' : 'Set PIN'} onPress={() => router.push(enabled ? '/change-vault-pin' : '/set-change-vault-pin')} />
         {enabled && <Button quiet danger label="Disable lock" onPress={() => open('disable')} />}
       </View>
     </View>

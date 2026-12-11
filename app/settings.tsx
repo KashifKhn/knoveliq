@@ -126,6 +126,7 @@ export default function Settings() {
       <Text accessibilityRole="header" style={[styles.sectionHeading, { color: colors.text }]}>About & legal</Text>
       <View style={[styles.card, { borderColor: colors.outline, backgroundColor: colors.containerLow }]}>
         <SettingsRow label="Help & FAQ" onPress={() => router.push('/help')} />
+        <SettingsRow label="Product tour" onPress={() => router.push('/tour/home')} />
         <SettingsRow label="About Us" onPress={() => router.push('/about-us')} />
         <SettingsRow label="Privacy Policy" onPress={() => router.push('/privacy-policy')} />
         <SettingsRow label="Terms & Conditions" onPress={() => router.push('/terms')} />
@@ -136,6 +137,8 @@ export default function Settings() {
     <View style={styles.section}>
       <Text accessibilityRole="header" style={[styles.sectionHeading, { color: colors.text }]}>Workspace</Text>
       <View style={[styles.card, { borderColor: colors.outline, backgroundColor: colors.containerLow }]}>
+        <SettingsRow label="Workspaces" value={state.status === 'ready' ? state.workspaceName : 'Personal Study'} onPress={() => router.push('/workspaces')} />
+        <SettingsRow label="Vault PIN" value={lockEnabled ? 'On' : 'Off'} onPress={() => router.push('/set-change-vault-pin')} />
         <SettingsRow label="Execution mode" value={MODE_LABEL[mode]} onPress={() => setModeOpen(true)} />
         {mode !== 'sealed' && <SettingsRow label="Remote provider" value={provider?.label ?? 'Not configured'} onPress={() => router.push('/providers')} />}
         <SettingsRow label="Device sync" value="Planned" onPress={() => router.push('/devicesync')} last />

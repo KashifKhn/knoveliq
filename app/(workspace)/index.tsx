@@ -1,9 +1,10 @@
 import { useRouter, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Copy, Dialog, Gem, MenuRow, Page } from '@/components/atelier';
-import { AskBar, Carousel, CollectionTile, IconButton, ModePill, PreviewRow, QuickCard, SectionRow, StatusStrip, type IconName } from '@/components/shell';
+import { AskBar, Carousel, CollectionTile, Icon, IconButton, ModePill, PreviewRow, QuickCard, SectionRow, StatusStrip, type IconName } from '@/components/shell';
 import { useWorkspace } from '@/features/workspace/state';
+import { workspaceIconName } from '@/features/workspace/identity';
 import { workspace } from '@/database/workspace';
 import type { ChatRow, CollectionRow } from '@/database/workspace';
 import { catalogEntry } from '@/models/catalog';
@@ -95,6 +96,12 @@ export default function Home() {
           <ModePill mode={tone} onPress={() => setModeOpen(true)} />
         </View>
         <Text accessibilityRole="header" style={[styles.greeting, { color: dark ? colors.text : colors.brandDepth }]}>{greeting()}</Text>
+        {state.status === 'ready' && <Pressable accessibilityRole="button" accessibilityLabel={`Workspace ${state.workspaceName}. Switch workspace`}
+          onPress={() => router.push('/workspace-switcher')} style={styles.workspaceChip}>
+          <Icon name={workspaceIconName(state.workspaceIcon)} size={15} color={colors.accent} />
+          <Text numberOfLines={1} style={[styles.workspaceName, { color: colors.textVariant }]}>{state.workspaceName}</Text>
+          <Icon name="chevron-down" size={16} color={colors.textVariant} />
+        </Pressable>}
       </View>
       <IconButton name="cog-outline" label="Settings" onPress={() => router.push('/settings')} />
     </View>
@@ -151,6 +158,8 @@ const styles = StyleSheet.create({
   headerMain: { flex: 1, gap: 8 },
   sealRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   greeting: { fontFamily: 'Fraunces_500Medium', fontSize: 32, lineHeight: 40, letterSpacing: -0.5 },
+  workspaceChip: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', gap: 4, paddingVertical: 2 },
+  workspaceName: { fontFamily: 'Manrope_500Medium', fontSize: 13, lineHeight: 18, maxWidth: 220 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
   section: { gap: 12 },
 });
