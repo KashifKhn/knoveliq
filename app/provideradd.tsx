@@ -4,7 +4,7 @@ import { Alert, KeyboardAvoidingView, Pressable, StyleSheet, Text, View } from '
 import { Button, Field, Notice, Page } from '@/components/atelier';
 import { DetailHeader } from '@/components/shell';
 import { workspace } from '@/database/workspace';
-import { getItemAsync, setItemAsync } from 'expo-secure-store';
+import { getItemAsync, setItemAsync, WHEN_UNLOCKED_THIS_DEVICE_ONLY } from 'expo-secure-store';
 import { approve, GatewayError, payloadDigest, revokeApproval, sendAuthorizedJson } from '@/privacy/gateway';
 import { useTheme } from '@/theme';
 
@@ -51,7 +51,7 @@ export default function ProviderAdd() {
     setError(false);
     setMessage(null);
     try {
-      if (apiKey.trim()) await setItemAsync(KEY_REF, apiKey.trim());
+      if (apiKey.trim()) await setItemAsync(KEY_REF, apiKey.trim(), { keychainAccessible: WHEN_UNLOCKED_THIS_DEVICE_ONLY });
       await workspace.providers.save({
         kind,
         label: label.trim() || (kind === 'cloud' ? 'Cloud provider' : 'Home server'),
