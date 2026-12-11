@@ -168,8 +168,8 @@ export default function Settings() {
       {(['sealed', 'cloud', 'home'] as ExecutionMode[]).map((value) => <MenuRow key={value}
         label={`${mode === value ? '✓ ' : ''}${MODE_LABEL[value]}`} description={MODE_HELP[value]}
         onPress={() => { void changeMode(value); setModeOpen(false); }} />)}
-      {mode !== 'sealed' && <MenuRow label="Manage providers"
-        onPress={() => { setModeOpen(false); router.push('/providers'); }} />}
+      <MenuRow label="Manage providers"
+        onPress={() => { setModeOpen(false); router.push('/providers'); }} />
       <Button quiet label="Close" onPress={() => setModeOpen(false)} />
     </Dialog>
   </Page>;

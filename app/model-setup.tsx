@@ -90,7 +90,7 @@ export default function ModelSetup() {
       </Pressable>
     </View>}
 
-    <Button quiet label="Skip for now and use online AI" onPress={() => router.push('/settings')} />
+    <Button quiet label="Skip for now and use online AI" onPress={() => router.push('/settings?mode=1')} />
   </Page>;
 }
 

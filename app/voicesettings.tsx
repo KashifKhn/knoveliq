@@ -32,7 +32,7 @@ export default function VoiceSettings() {
           No speech model is installed. Install Whisper Tiny English from Models to transcribe WAV audio on this device.
         </Text>}
       <View style={styles.split}>
-        {speech && <Button quiet label="Open Voice" onPress={() => router.push('/voice')} />}
+        {speech && <Button quiet label="Open Voice" onPress={() => router.dismissTo('/voice')} />}
         <Button quiet label="Open Models" onPress={() => router.push('/models')} />
       </View>
     </View>
@@ -42,7 +42,7 @@ export default function VoiceSettings() {
       <Text style={[styles.body, { color: colors.textVariant }]}>
         Voice mode transcribes a 16 kHz mono WAV with whisper.cpp and keeps the audio on this device. Transcripts can be edited, saved as notes, or sent into a chat.
       </Text>
-      <Pressable accessibilityRole="button" onPress={() => router.push('/voice')} style={styles.linkRow}>
+      <Pressable accessibilityRole="button" onPress={() => router.dismissTo('/voice')} style={styles.linkRow}>
         <Text style={[styles.link, { color: colors.accent }]}>Open voice transcription</Text>
         <Icon name="chevron-right" size={18} color={colors.textVariant} />
       </Pressable>

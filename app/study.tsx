@@ -89,7 +89,7 @@ export default function Study() {
         subtitle={prompt.body} onPress={() => router.push('/prompt-library')} />)}
     </View>}
 
-    <Button quiet label="Settings" onPress={() => router.push('/settings')} />
+    <Button quiet label="Settings" onPress={() => router.dismissTo('/settings')} />
   </Page>;
 }
 
