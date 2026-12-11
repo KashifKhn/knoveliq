@@ -23,3 +23,17 @@ test('revoking removes the pending approval', () => {
   revokeApproval();
   assert.equal(consumeApproval('https://api.example.com/v1/chat/completions', 'abc'), false);
 });
+
+test('an expired approval is rejected and cleared', () => {
+  revokeApproval();
+  approve({ destination: 'https://api.example.com/v1/chat/completions', digest: 'abc', expiresAt: Date.now() - 1 });
+  assert.equal(consumeApproval('https://api.example.com/v1/chat/completions', 'abc'), false);
+  assert.equal(consumeApproval('https://api.example.com/v1/chat/completions', 'abc'), false);
+});
+
+test('a future expiry still authorizes one send', () => {
+  revokeApproval();
+  approve({ destination: 'https://api.example.com/v1/chat/completions', digest: 'abc', expiresAt: Date.now() + 60000 });
+  assert.equal(consumeApproval('https://api.example.com/v1/chat/completions', 'abc'), true);
+  assert.equal(consumeApproval('https://api.example.com/v1/chat/completions', 'abc'), false);
+});

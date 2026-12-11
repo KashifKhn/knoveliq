@@ -18,6 +18,12 @@ const FILTERS: readonly { value: Filter; label: string }[] = [
 ];
 
 const MODE_TONE: Record<string, ExecutionTone> = { documents: 'sealed', mixed: 'open', general: 'home' };
+
+const STARTERS: readonly { label: string; prompt: string }[] = [
+  { label: 'Explain a hard concept', prompt: 'Explain a difficult concept in simple terms and give one concrete example.' },
+  { label: 'Draft a study plan', prompt: 'Create a short, practical study plan for a topic I am learning.' },
+  { label: 'Compare two options', prompt: 'Compare two options and list the trade-offs for each.' },
+];
 const ACTION_WIDTH = 48;
 const SWIPE_DISTANCE = ACTION_WIDTH * 3;
 
@@ -45,6 +51,11 @@ export default function Chats() {
   const [menuFor, setMenuFor] = useState<ChatRow | null>(null);
   const [renameFor, setRenameFor] = useState<ChatRow | null>(null);
   const [renameDraft, setRenameDraft] = useState('');
+
+  function startWith(prompt: string) {
+    setSheetOpen(false);
+    void start('general', false).then((path) => path && router.push(`${path}&draft=${encodeURIComponent(prompt)}`));
+  }
 
   const visible = useMemo(() => (chats ?? []).filter((chat) => {
     if (filter === 'archived') return chat.archived;
@@ -91,6 +102,9 @@ export default function Chats() {
         onPress={() => { setSheetOpen(false); void start('mixed', false).then((path) => path && router.push(path)); }} />
       <MenuRow label="Temporary chat" description="Never stored; cleared when it ends."
         onPress={() => { setSheetOpen(false); void start('general', true).then((path) => path && router.push(path)); }} />
+      <Copy variant="label" muted>Starter prompts</Copy>
+      {STARTERS.map((starter) => <MenuRow key={starter.label} label={starter.label} description={starter.prompt}
+        onPress={() => startWith(starter.prompt)} />)}
     </Dialog>
 
     <Dialog visible={menuFor !== null} title={menuFor?.title ?? 'Chat'} onClose={() => setMenuFor(null)}>
