@@ -292,15 +292,22 @@ export default function ChatScreen() {
       <Button quiet label="Close" onPress={() => setPreview(null)} />
     </Dialog>
 
-    <Dialog visible={modelOpen} title="Local model" onClose={() => setModelOpen(false)}>
-      {session.generationOptions.length === 0 && <>
-        <Copy muted>No generation model is installed. Download one in Models.</Copy>
-        <Button quiet label="Open Models" onPress={() => { setModelOpen(false); router.push('/models'); }} />
-      </>}
+    <Dialog visible={modelOpen} title="Answer model" onClose={() => setModelOpen(false)}>
+      <Copy variant="labelSm" muted>Choose where the next answer runs. Retrieval always stays on this device.</Copy>
+      <Text style={[styles.sectionLabel, { color: colors.textVariant }]}>On this device</Text>
+      {session.generationOptions.length === 0 && <Copy muted>No generation model is installed. Download one in Models.</Copy>}
       {session.generationOptions.map((option) => <MenuRow key={option.id}
-        label={`${option.id === session.activeGeneration ? '✓ ' : ''}${option.name}`}
+        label={`${session.destination === 'local' && option.id === session.activeGeneration ? '✓ ' : ''}${option.name}`}
         description={option.id}
-        onPress={() => { void session.chooseGeneration(option.id); setModelOpen(false); }} />)}
+        onPress={() => { void session.chooseGeneration(option.id); session.setDestination('local'); setModelOpen(false); }} />)}
+      {session.providerLabel && <>
+        <Text style={[styles.sectionLabel, { color: colors.textVariant }]}>External provider</Text>
+        <MenuRow label={`${session.destination === 'provider' ? '✓ ' : ''}${session.providerLabel}`}
+          description="Send the next approved request to this provider; local-only material stays excluded."
+          onPress={() => { session.setDestination('provider'); setModelOpen(false); }} />
+      </>}
+      <Button quiet label="Manage models" onPress={() => { setModelOpen(false); router.push('/models'); }} />
+      {session.providerLabel && <Button quiet label="Manage providers" onPress={() => { setModelOpen(false); router.push('/providers'); }} />}
       <Button quiet label="Close" onPress={() => setModelOpen(false)} />
     </Dialog>
 
@@ -582,6 +589,7 @@ const styles = StyleSheet.create({
   consentSummaryRow: { flexDirection: 'row', justifyContent: 'space-between', gap: 12 },
   consentSummaryLabel: { fontFamily: 'Manrope_500Medium', fontSize: 12, lineHeight: 16 },
   consentSummaryValue: { fontFamily: 'Manrope_400Regular', fontSize: 12, lineHeight: 16, flex: 1, textAlign: 'right' },
+  sectionLabel: { fontFamily: 'Manrope_600SemiBold', fontSize: 11, lineHeight: 14, letterSpacing: 0.4, textTransform: 'uppercase', marginTop: 4 },
   composerWrap: { borderTopWidth: StyleSheet.hairlineWidth, paddingHorizontal: 20, paddingVertical: 12, gap: 8 },
   composer: { flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 56, borderWidth: 1, borderRadius: 18, paddingLeft: 16, paddingRight: 6 },
   input: { flex: 1, minWidth: 0, maxHeight: 120, fontFamily: 'Manrope_400Regular', paddingVertical: 14 },
