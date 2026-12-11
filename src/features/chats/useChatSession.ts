@@ -6,6 +6,7 @@ import { catalogEntry } from '@/models/catalog';
 import { llmEngine, type EngineModel } from '@/engines/llm';
 import { buildPrompt, abstainMessage, type ChatMode, type PromptTurn } from '@/chat/prompt';
 import { selectHistory, type HistoryTurn } from '@/chat/history';
+import { chooseGenerationModel } from './model-selection';
 import { prepareGeneration, prepareRemote } from '@/chat/orchestrator';
 import { applyCitations, type Evidence } from '@/rag/citations';
 import { approve, isSealed, payloadDigest, revokeApproval } from '@/privacy/gateway';
@@ -82,11 +83,13 @@ export function useChatSession() {
   useEffect(() => {
     let active = true;
     (async () => {
+      let chatModelId: string | null | undefined;
       if (!temporary && /^\d+$/.test(chatIdParam)) {
         const id = Number(chatIdParam);
         const row = await workspace.chats.get(id).catch(() => null);
         if (active) setChat(row ? { id, title: row.title, mode: row.mode } : null);
         if (row) {
+          chatModelId = row.modelId;
           const count = await workspace.chats.scopeSummary(id).catch(() => 0);
           if (active) setScopeCount(count);
           if (row.personaId) {
@@ -108,11 +111,11 @@ export function useChatSession() {
         if (active && provider) setProviderLabel(provider.label);
       }
       const installed = await workspace.models.list().catch(() => []);
-      const preferredEntry = workspaceState.status === 'ready' && workspaceState.generationModel
-        ? catalogEntry(workspaceState.generationModel)
-        : undefined;
-      const chosen = installed.find((row) => row.id === preferredEntry?.id)
-        ?? installed.find((row) => row.purpose === 'generation');
+      const chosen = chooseGenerationModel(
+        installed,
+        chatModelId,
+        workspaceState.status === 'ready' ? workspaceState.generationModel : undefined,
+      );
       const chosenCatalog = chosen ? catalogEntry(chosen.id) : undefined;
       if (active && chosen && chosenCatalog) {
         setGenerationEntry({ id: chosen.id, path: chosen.path, context: chosenCatalog.context, template: chosenCatalog.template });
