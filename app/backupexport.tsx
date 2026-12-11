@@ -102,7 +102,7 @@ export default function BackupExport() {
   }
 
   function confirmRestore() {
-    Alert.alert('Replace current content?', 'Restoring replaces your current documents, chats, bookmarks and study items. Installed models and provider settings are kept.', [
+    Alert.alert('Replace current content?', 'Restoring replaces your current documents, revision history, chats, memories, personas, bookmarks and study items. Installed models and provider settings are kept.', [
       { text: 'Cancel', style: 'cancel' },
       { text: 'Restore', style: 'destructive', onPress: () => void doRestore() },
     ]);
@@ -169,10 +169,10 @@ export default function BackupExport() {
           <Icon name="shield-lock-outline" size={22} color={colors.sealed} />
           <Text style={[styles.cardTitle, { color: colors.text }]}>Encrypted archive</Text>
         </View>
-        <Tag label="AES-256" />
+        <Tag label="XChaCha20-Poly1305" />
       </View>
       <Text style={[styles.body, { color: colors.textVariant }]}>
-        Package your documents, collections, chats and local memories into a passphrase-locked .knoveliq file.
+        Package your documents, revision history, collections, chats, memories, personas and study items into a passphrase-locked .knoveliq file.
       </Text>
       <Button label={busy && mode === 'backup' ? 'Working…' : 'Create encrypted backup'} disabled={busy} onPress={openBackup} />
     </View>
