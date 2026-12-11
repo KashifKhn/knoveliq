@@ -109,6 +109,18 @@ test('chunk keyword search respects scope filters and FTS matches', () => {
   db.close();
 });
 
+test('updating a chunk keeps the keyword index in sync', () => {
+  const db = open();
+  const doc = addDocument(db, 'sync.txt', 'body');
+  addChunks(db, doc, ['original quasar term']);
+  assert.ok(db.prepare(searchChunksQuery(keywordQuery('quasar'), [doc]).sql).get(keywordQuery('quasar'), doc));
+  const chunkId = (db.prepare('SELECT id FROM chunks WHERE document_id = ?').get(doc) as { id: number }).id;
+  db.prepare('UPDATE chunks SET text = ? WHERE id = ?').run('replaced nebula term', chunkId);
+  assert.equal(db.prepare(searchChunksQuery(keywordQuery('quasar'), [doc]).sql).get(keywordQuery('quasar'), doc), undefined);
+  assert.ok(db.prepare(searchChunksQuery(keywordQuery('nebula'), [doc]).sql).get(keywordQuery('nebula'), doc));
+  db.close();
+});
+
 test('embedding vectors round-trip through blobs and dedupe per chunk', () => {
   const db = open();
   const doc = addDocument(db, 'v.txt', 'vector');
@@ -342,16 +354,16 @@ test('v7 databases rebuild document search and keep it in sync on updates', () =
 test('v12 databases backfill document revision timestamps', () => {
   const db = new DatabaseSync(':memory:');
   db.exec('PRAGMA foreign_keys = ON;');
-  for (let index = 0; index < migrations.length - 1; index++) db.exec(migrations[index]!);
+  for (let index = 0; index < 12; index++) db.exec(migrations[index]!);
   const doc = addDocument(db, 'timestamps.txt', 'body');
   db.prepare('INSERT INTO document_revisions (document_id, revision, body, original, hash, mime, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)')
     .run(doc, 1, 'body', Uint8Array.of(1), 'h1', 'text/plain', 1000);
   db.prepare('INSERT INTO document_revisions (document_id, revision, body, original, hash, mime, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)')
     .run(doc, 2, 'body', Uint8Array.of(2), 'h2', 'text/plain', 2000);
-  db.exec(migrations[migrations.length - 1]!);
+  db.exec(migrations[12]!);
   const row = db.prepare('SELECT created_at, updated_at FROM documents WHERE id = ?').get(doc) as { created_at: number; updated_at: number };
   assert.equal(row.created_at, 1000);
   assert.equal(row.updated_at, 2000);
-  assert.equal((db.prepare('PRAGMA user_version').get() as { user_version: number }).user_version, migrations.length);
+  assert.equal((db.prepare('PRAGMA user_version').get() as { user_version: number }).user_version, 13);
   db.close();
 });

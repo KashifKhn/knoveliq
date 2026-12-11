@@ -265,7 +265,18 @@ export const revisionTimestampsSchema = `
   COMMIT;
 `;
 
-export const migrations: readonly string[] = [workspaceSchema, collectionsSchema, documentFormatSchema, chatOrganizationSchema, bookmarksSchema, studySchema, revisionsSchema, documentSearchSyncSchema, auditSchema, personasSchema, memorySchema, retrievedSourcesSchema, revisionTimestampsSchema];
+export const chunkSearchSyncSchema = `
+  BEGIN IMMEDIATE;
+  CREATE TRIGGER chunks_update AFTER UPDATE ON chunks BEGIN
+    INSERT INTO chunk_search(chunk_search, rowid, text) VALUES ('delete', old.id, old.text);
+    INSERT INTO chunk_search(rowid, text) VALUES (new.id, new.text);
+  END;
+  INSERT INTO chunk_search(chunk_search) VALUES ('rebuild');
+  PRAGMA user_version = 14;
+  COMMIT;
+`;
+
+export const migrations: readonly string[] = [workspaceSchema, collectionsSchema, documentFormatSchema, chatOrganizationSchema, bookmarksSchema, studySchema, revisionsSchema, documentSearchSyncSchema, auditSchema, personasSchema, memorySchema, retrievedSourcesSchema, revisionTimestampsSchema, chunkSearchSyncSchema];
 
 export const memoryListQuery = `
   SELECT id, body, created_at AS createdAt FROM memories ORDER BY created_at DESC`;
