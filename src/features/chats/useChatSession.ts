@@ -20,6 +20,7 @@ export type UiMessage = Omit<MessageRow, 'id' | 'createdAt'> & { key: string; db
 type Destination = 'local' | 'provider';
 
 type Consent = {
+  assistantKey: string;
   endpoint: string;
   body: string;
   providerLabel: string;
@@ -330,7 +331,7 @@ export function useChatSession() {
           return;
         }
         patchMessage(assistantKey, { content: 'Waiting for your approval before anything is sent.', state: 'stopped', destination: request.endpoint, model: provider.model });
-        setConsent({ endpoint: request.endpoint, body: request.body, providerLabel: provider.label, providerModel: provider.model, evidence: plan.evidence, localOnly: plan.localOnly });
+        setConsent({ assistantKey, endpoint: request.endpoint, body: request.body, providerLabel: provider.label, providerModel: provider.model, evidence: plan.evidence, localOnly: plan.localOnly });
         return;
       }
       await runLocal({ question: trimmed, prior, plan, assistantKey });
@@ -351,8 +352,8 @@ export function useChatSession() {
     setConsent(null);
     streamingRef.current = true;
     setStreaming(true);
-    const assistantKey = `a${Date.now()}`;
-    appendMessage(blankMessage(assistantKey, 'assistant'));
+    const assistantKey = pending.assistantKey;
+    patchMessage(assistantKey, { content: '', state: 'complete', destination: pending.endpoint, model: pending.providerModel });
     try {
       const provider = await workspace.providers.get();
       if (!provider) throw new Error('No provider is configured.');
@@ -362,7 +363,6 @@ export function useChatSession() {
       approve({ destination: pending.endpoint, digest });
       const controller = new AbortController();
       abortRef.current = controller;
-      patchMessage(assistantKey, { destination: pending.endpoint, model: pending.providerModel });
       beginStream(assistantKey);
       let content = '';
       try {
@@ -409,19 +409,20 @@ export function useChatSession() {
       setStreaming(false);
       abortRef.current = null;
     }
-  }, [appendMessage, beginStream, consent, endStream, patchMessage, persistFinal]);
+  }, [beginStream, consent, endStream, patchMessage, persistFinal]);
 
   const keepOffline = useCallback(() => {
+    const pending = consent;
     setConsent(null);
     revokeApproval();
-    const message = appendMessage({
-      ...blankMessage(`a${Date.now()}`, 'assistant'),
-      content: 'Kept offline. Nothing was sent to any provider.',
-      state: 'stopped',
-      destination: 'local',
-    });
-    void persistFinal({ role: 'assistant', content: message.content, state: 'stopped', model: null, destination: 'local', restricted: false, evidence: [], retrieved: [] });
-  }, [appendMessage, persistFinal]);
+    const content = 'Kept offline. Nothing was sent to any provider.';
+    if (pending && messagesRef.current.some((message) => message.key === pending.assistantKey)) {
+      patchMessage(pending.assistantKey, { content, state: 'stopped', destination: 'local', model: null });
+    } else {
+      appendMessage({ ...blankMessage(`a${Date.now()}`, 'assistant'), content, state: 'stopped', destination: 'local' });
+    }
+    void persistFinal({ role: 'assistant', content, state: 'stopped', model: null, destination: 'local', restricted: false, evidence: [], retrieved: [] });
+  }, [appendMessage, consent, patchMessage, persistFinal]);
 
   const stop = useCallback(() => {
     abortRef.current?.abort();
@@ -433,8 +434,10 @@ export function useChatSession() {
     const lastUser = lastUserIndex >= 0 ? current[lastUserIndex] : undefined;
     if (!lastUser || streamingRef.current) return;
     if (current.length > lastUserIndex + 1) {
-      const tailId = current[current.length - 1]?.dbId;
-      if (!temporary && tailId) await workspace.messages.deleteFrom(chat?.id ?? 0, tailId).catch(() => undefined);
+      const tailIds = current.slice(lastUserIndex + 1)
+        .map((message) => message.dbId)
+        .filter((id): id is number => typeof id === 'number');
+      if (!temporary && tailIds.length > 0) await workspace.messages.deleteFrom(chat?.id ?? 0, Math.min(...tailIds)).catch(() => undefined);
       setMessages(current.slice(0, lastUserIndex + 1));
     }
     await send(lastUser.content);
