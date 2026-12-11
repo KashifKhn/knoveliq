@@ -3,6 +3,8 @@ import {
   chatBranchSourceQuery,
   chatBranchMessagesQuery,
   documentRevisionUpdateQuery,
+  embeddingsUpsertQuery,
+  missingEmbeddingsQuery,
   chatListQuery,
   collectionListQuery,
   collectionScopeQuery,
@@ -589,6 +591,9 @@ export const chunks = {
       'SELECT COUNT(*) AS count FROM embeddings e JOIN chunks c ON c.id = e.chunk_id WHERE c.document_id = ? AND e.model_id = ?', documentId, modelId);
     return row?.count ?? 0;
   },
+  async missingEmbeddings(modelId: string) {
+    return (await database()).getAllAsync<{ chunkId: number; text: string }>(missingEmbeddingsQuery, modelId);
+  },
   async keywordSearch(match: string, scopeIds: readonly number[]) {
     const { sql, params } = searchChunksQuery(match, scopeIds);
     return (await database()).getAllAsync<{ chunkId: number; documentId: number; documentName: string; revision: number; locator: number; text: string }>(sql, ...params);
@@ -602,9 +607,7 @@ export const chunks = {
 export const embeddings = {
   async upsert(chunkId: number, modelId: string, dim: number, vector: Float32Array) {
     const bytes = new Uint8Array(vector.buffer, vector.byteOffset, vector.byteLength);
-    await (await database()).runAsync(
-      'INSERT INTO embeddings (chunk_id, model_id, dim, vector) VALUES (?, ?, ?, ?) ON CONFLICT(chunk_id) DO UPDATE SET model_id=excluded.model_id, dim=excluded.dim, vector=excluded.vector',
-      chunkId, modelId, dim, bytes);
+    await (await database()).runAsync(embeddingsUpsertQuery, chunkId, modelId, dim, bytes);
   },
   async load(modelId: string, dim: number, scopeIds: readonly number[]) {
     const filter = scopeIds.length === 0 ? '' : ` AND c.document_id IN (${scopeIds.map(() => '?').join(', ')})`;

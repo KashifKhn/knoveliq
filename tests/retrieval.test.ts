@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { cosine, fuse, normalize, scopeClause, type KeywordHit, type VectorHit } from '../src/rag/retrieval.ts';
+import { cosine, fuse, normalize, pickEmbeddingModel, scopeClause, type KeywordHit, type VectorHit } from '../src/rag/retrieval.ts';
 
 test('fuse combines keyword and vector hits with reciprocal rank fusion', () => {
   const keyword: KeywordHit[] = [
@@ -48,4 +48,14 @@ test('normalize produces unit-length vectors and survives zero vectors', () => {
 test('scopeClause builds IN clauses with placeholders', () => {
   assert.equal(scopeClause([1, 2, 3]), 'c.document_id IN (?, ?, ?)');
   assert.equal(scopeClause([]), '0');
+});
+
+test('the newest installed embedding model is chosen deterministically', () => {
+  const installed = [
+    { id: 'bge', purpose: 'embedding', installedAt: 100 },
+    { id: 'generation', purpose: 'generation', installedAt: 500 },
+    { id: 'e5', purpose: 'embedding', installedAt: 200 },
+  ];
+  assert.equal(pickEmbeddingModel(installed)?.id, 'e5');
+  assert.equal(pickEmbeddingModel([{ id: 'generation', purpose: 'generation', installedAt: 1 }]), undefined);
 });

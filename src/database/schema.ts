@@ -276,7 +276,24 @@ export const chunkSearchSyncSchema = `
   COMMIT;
 `;
 
-export const migrations: readonly string[] = [workspaceSchema, collectionsSchema, documentFormatSchema, chatOrganizationSchema, bookmarksSchema, studySchema, revisionsSchema, documentSearchSyncSchema, auditSchema, personasSchema, memorySchema, retrievedSourcesSchema, revisionTimestampsSchema, chunkSearchSyncSchema];
+export const embeddingVersionSchema = `
+  BEGIN IMMEDIATE;
+  CREATE TABLE embeddings_v15 (
+    chunk_id INTEGER NOT NULL REFERENCES chunks(id) ON DELETE CASCADE,
+    model_id TEXT NOT NULL,
+    dim INTEGER NOT NULL,
+    vector BLOB NOT NULL,
+    PRIMARY KEY (chunk_id, model_id)
+  );
+  INSERT INTO embeddings_v15 (chunk_id, model_id, dim, vector) SELECT chunk_id, model_id, dim, vector FROM embeddings;
+  DROP TABLE embeddings;
+  ALTER TABLE embeddings_v15 RENAME TO embeddings;
+  CREATE INDEX embeddings_model ON embeddings(model_id);
+  PRAGMA user_version = 15;
+  COMMIT;
+`;
+
+export const migrations: readonly string[] = [workspaceSchema, collectionsSchema, documentFormatSchema, chatOrganizationSchema, bookmarksSchema, studySchema, revisionsSchema, documentSearchSyncSchema, auditSchema, personasSchema, memorySchema, retrievedSourcesSchema, revisionTimestampsSchema, chunkSearchSyncSchema, embeddingVersionSchema];
 
 export const memoryListQuery = `
   SELECT id, body, created_at AS createdAt FROM memories ORDER BY created_at DESC`;
@@ -331,6 +348,15 @@ export const embeddingsQuery = `
   SELECT e.chunk_id AS chunkId, e.vector AS vector, c.document_id AS documentId
   FROM embeddings e JOIN chunks c ON c.id = e.chunk_id
   WHERE e.model_id = ? AND e.dim = ?`;
+
+export const embeddingsUpsertQuery = `
+  INSERT INTO embeddings (chunk_id, model_id, dim, vector) VALUES (?, ?, ?, ?)
+  ON CONFLICT(chunk_id, model_id) DO UPDATE SET dim = excluded.dim, vector = excluded.vector`;
+
+export const missingEmbeddingsQuery = `
+  SELECT c.id AS chunkId, c.text AS text
+  FROM chunks c LEFT JOIN embeddings e ON e.chunk_id = c.id AND e.model_id = ?
+  WHERE e.chunk_id IS NULL ORDER BY c.id`;
 
 export const documentStatusQuery = `
   SELECT d.id, d.name, d.mime, d.revision, d.local_only AS localOnly,

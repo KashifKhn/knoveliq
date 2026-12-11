@@ -49,3 +49,34 @@ export async function indexEmbeddings(input: { documentId: number; signal?: Abor
     releaseGate(owner);
   }
 }
+
+export async function reindexEmbeddings(input: { signal?: AbortSignal; onProgress?: (progress: IndexProgress) => void } = {}): Promise<IndexOutcome> {
+  const model = await currentEmbeddingModel();
+  if (!model) return { keywordReady: true, embedded: 0 };
+  const entry = catalogEntry(model.id);
+  if (!entry?.embeddingDim) return { keywordReady: true, embedded: 0 };
+  const rows = await chunks.missingEmbeddings(model.id);
+  if (rows.length === 0) return { keywordReady: true, embedded: 0 };
+  const owner = `reindex:${model.id}`;
+  await acquireGate(owner, input.signal);
+  try {
+    await embeddingEngine.ensureLoaded({ id: model.id, path: model.path, context: entry.context });
+    let done = 0;
+    for (let start = 0; start < rows.length; start += BATCH) {
+      if (input.signal?.aborted) throw new Error('Indexing was canceled.');
+      const batch = rows.slice(start, start + BATCH);
+      const vectors = await embeddingEngine.embed(batch.map((row) => row.text));
+      for (let index = 0; index < batch.length; index++) {
+        const vector = vectors[index];
+        const row = batch[index];
+        if (vector && row) await embeddings.upsert(row.chunkId, model.id, entry.embeddingDim, vector);
+      }
+      done += batch.length;
+      input.onProgress?.({ done, total: rows.length });
+    }
+    return { keywordReady: true, embedded: done };
+  } finally {
+    await embeddingEngine.unload().catch(() => undefined);
+    releaseGate(owner);
+  }
+}

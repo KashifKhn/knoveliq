@@ -1,7 +1,7 @@
 import { keywordQuery } from '@/features/library/text';
 import { chunks, documents, embeddings, models, type StoredModel } from '@/database/repositories';
 import { catalogEntry } from '@/models/catalog';
-import { cosine, fuse, type VectorHit } from './retrieval';
+import { cosine, fuse, pickEmbeddingModel, type VectorHit } from './retrieval';
 import type { Evidence } from './citations';
 
 const VECTOR_LIMIT = 12;
@@ -12,8 +12,7 @@ const MIN_SIMILARITY = 0.32;
 export type RetrievalResult = { evidence: Evidence[]; vectorReady: boolean; localOnly: Set<number> };
 
 export async function currentEmbeddingModel(): Promise<StoredModel | undefined> {
-  const installed = await models.list();
-  return installed.find((row) => row.purpose === 'embedding');
+  return pickEmbeddingModel(await models.list());
 }
 
 export async function retrieve(input: { query: string; documentIds: readonly number[]; questionVector?: Float32Array }): Promise<RetrievalResult> {

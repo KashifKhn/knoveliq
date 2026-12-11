@@ -1,5 +1,5 @@
 import { database } from '@/database/open';
-import { prepareKeywordIndex } from '@/rag/indexer';
+import { prepareKeywordIndex, reindexEmbeddings } from '@/rag/indexer';
 import { fromBase64, toBase64 } from './crypto';
 import {
   isBackup,
@@ -139,6 +139,7 @@ export async function restoreBackup(data: BackupData): Promise<RestoreSummary> {
   });
 
   for (const document of tables.documents) await prepareKeywordIndex(document.id).catch(() => undefined);
+  void reindexEmbeddings({}).catch(() => undefined);
 
   return {
     documents: tables.documents.length,

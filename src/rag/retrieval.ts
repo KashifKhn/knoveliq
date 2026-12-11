@@ -43,3 +43,9 @@ export function normalize(vector: Float32Array): Float32Array {
 export function scopeClause(ids: readonly number[]): string {
   return ids.length === 0 ? '0' : `c.document_id IN (${ids.map(() => '?').join(', ')})`;
 }
+
+export function pickEmbeddingModel<T extends { id: string; purpose: string; installedAt: number }>(installed: readonly T[]): T | undefined {
+  return installed
+    .filter((row) => row.purpose === 'embedding')
+    .sort((a, b) => b.installedAt - a.installedAt || a.id.localeCompare(b.id))[0];
+}

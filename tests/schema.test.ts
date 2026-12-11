@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
-import { chatListQuery, documentRevisionUpdateQuery, migrations, restrictedDocumentsQuery, searchChunksQuery } from '../src/database/schema.ts';
+import { chatListQuery, documentRevisionUpdateQuery, embeddingsUpsertQuery, migrations, missingEmbeddingsQuery, restrictedDocumentsQuery, searchChunksQuery } from '../src/database/schema.ts';
 import { decodeText, keywordQuery } from '../src/features/library/text.ts';
 
 type DB = DatabaseSync;
@@ -132,20 +132,45 @@ test('updating a chunk keeps the keyword index in sync', () => {
   db.close();
 });
 
-test('embedding vectors round-trip through blobs and dedupe per chunk', () => {
+test('v14 embeddings upgrade to versioned per-model storage without losing data', () => {
+  const db = new DatabaseSync(':memory:');
+  db.exec('PRAGMA foreign_keys = ON;');
+  for (let index = 0; index < 14; index++) db.exec(migrations[index]!);
+  const doc = addDocument(db, 'old-vectors.txt', 'vector body');
+  addChunks(db, doc, ['only chunk']);
+  const chunkId = (db.prepare('SELECT id FROM chunks').get() as { id: number }).id;
+  const bytes = new Uint8Array(new Float32Array([1, 2]).buffer);
+  db.prepare('INSERT INTO embeddings (chunk_id, model_id, dim, vector) VALUES (?, ?, ?, ?)').run(chunkId, 'bge', 2, bytes);
+  db.exec(migrations[14]!);
+  assert.equal((db.prepare('SELECT COUNT(*) AS c FROM embeddings').get() as { c: number }).c, 1);
+  db.prepare(embeddingsUpsertQuery).run(chunkId, 'other', 2, bytes);
+  assert.equal((db.prepare('SELECT COUNT(*) AS c FROM embeddings').get() as { c: number }).c, 2);
+  assert.equal((db.prepare('PRAGMA user_version').get() as { user_version: number }).user_version, migrations.length);
+  db.close();
+});
+
+test('embedding vectors are versioned per model and dedupe per chunk', () => {
   const db = open();
   const doc = addDocument(db, 'v.txt', 'vector');
   addChunks(db, doc, ['chunk one', 'chunk two']);
-  const chunks = db.prepare('SELECT id FROM chunks ORDER BY seq').all() as { id: number }[];
+  const chunkRows = db.prepare('SELECT id FROM chunks ORDER BY seq').all() as { id: number }[];
   const vector = new Float32Array([1, 2, 3, 4]);
   const bytes = new Uint8Array(vector.buffer, vector.byteOffset, vector.byteLength);
-  const upsert = db.prepare('INSERT INTO embeddings (chunk_id, model_id, dim, vector) VALUES (?, ?, ?, ?) ON CONFLICT(chunk_id) DO UPDATE SET vector=excluded.vector');
-  upsert.run(chunks[0]!.id, 'bge', 4, bytes);
-  upsert.run(chunks[0]!.id, 'bge', 4, bytes);
-  const rows = db.prepare('SELECT chunk_id, vector FROM embeddings').all() as { chunk_id: number; vector: Uint8Array }[];
-  assert.equal(rows.length, 1);
-  const restored = new Float32Array(new Uint8Array(rows[0]!.vector).buffer, 0, 4);
+  const upsert = db.prepare(embeddingsUpsertQuery);
+  upsert.run(chunkRows[0]!.id, 'bge', 4, bytes);
+  upsert.run(chunkRows[0]!.id, 'bge', 4, bytes);
+  upsert.run(chunkRows[0]!.id, 'other', 4, bytes);
+  const rows = db.prepare('SELECT chunk_id, model_id FROM embeddings ORDER BY model_id').all() as { chunk_id: number; model_id: string }[];
+  assert.deepEqual(rows.map((row) => row.model_id), ['bge', 'other']);
+
+  const restored = new Float32Array(new Uint8Array((db.prepare('SELECT vector FROM embeddings WHERE model_id = ?').get('bge') as { vector: Uint8Array }).vector).buffer, 0, 4);
   assert.deepEqual([...restored], [1, 2, 3, 4]);
+
+  const missing = db.prepare(missingEmbeddingsQuery).all('bge') as { chunkId: number }[];
+  assert.deepEqual(missing.map((row) => row.chunkId), [chunkRows[1]!.id]);
+
+  db.prepare('DELETE FROM chunks WHERE id = ?').run(chunkRows[0]!.id);
+  assert.equal((db.prepare('SELECT COUNT(*) AS c FROM embeddings').get() as { c: number }).c, 0);
   db.close();
 });
 

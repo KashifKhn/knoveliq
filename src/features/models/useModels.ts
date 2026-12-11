@@ -3,6 +3,7 @@ import { useCallback, useRef, useState } from 'react';
 import { workspace } from '@/database/workspace';
 import { modelCatalog, type CatalogEntry } from '@/models/catalog';
 import { downloadModel, installedFile, isInstalled, modelsDiskBytes, removeModel, type DownloadPhase } from '@/models/downloader';
+import { reindexEmbeddings } from '@/rag/indexer';
 import { useWorkspace } from '@/features/workspace/state';
 import { notifyModelDownloaded, notifyStorageThreshold } from '@/features/notifications/local';
 
@@ -54,6 +55,7 @@ export function useModels() {
         const afterBytes = await modelsDiskBytes().catch(() => beforeBytes);
         void notifyModelDownloaded(entry.name);
         void notifyStorageThreshold({ beforeBytes, afterBytes });
+        if (entry.purpose === 'embedding') void reindexEmbeddings({}).catch(() => undefined);
       }
     } catch (error) {
       setError(error instanceof Error ? error.message : 'The download failed.');
