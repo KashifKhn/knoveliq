@@ -11,6 +11,7 @@ import { useEffect, useRef } from 'react';
 import { Alert } from 'react-native';
 import { ShareIntentProvider, useShareIntentContext } from 'expo-share-intent';
 import { Button, Gem, Heading, Notice, Page } from '@/components/atelier';
+import { BootSplash } from '@/components/splash';
 import { AppErrorBoundary } from '@/components/error-boundary';
 import { LockGate } from '@/components/lock-gate';
 import { importSharedFile } from '@/features/library/share';
@@ -24,7 +25,7 @@ import { AtelierTheme, textScaleFor, useTheme } from '@/theme';
 
 export default function RootLayout() {
   const [loaded, error] = useFonts({ Fraunces_500Medium, JetBrainsMono_400Regular, JetBrainsMono_500Medium, Manrope_400Regular, Manrope_500Medium, Manrope_600SemiBold });
-  if (!loaded && !error) return null;
+  if (!loaded && !error) return <BootSplash />;
   return <ShareIntentProvider><WorkspaceProvider><Root /></WorkspaceProvider></ShareIntentProvider>;
 }
 

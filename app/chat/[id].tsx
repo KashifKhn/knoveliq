@@ -7,7 +7,7 @@ import * as Clipboard from 'expo-clipboard';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { Button, Copy, Dialog, Field, Gem, MenuRow, Notice, Page } from '@/components/atelier';
 import { Markdown } from '@/components/markdown';
-import { Icon, type IconName } from '@/components/shell';
+import { Icon, SearchField, type IconName } from '@/components/shell';
 import { useChatSession, type UiMessage } from '@/features/chats/useChatSession';
 import { useCitationHealth } from '@/features/chats/useCitationHealth';
 import { useWorkspace } from '@/features/workspace/state';
@@ -72,6 +72,25 @@ export default function ChatScreen() {
     }
   }, [session.chat, session.messages, session.mode]);
 
+  const exportMarkdown = useCallback(async () => {
+    if (!session.chat) return;
+    setExportError(false);
+    try {
+      const lines = [`# ${session.chat.title}`, '', `Mode: ${session.mode}`, `Exported: ${new Date().toISOString()}`, ''];
+      for (const message of session.messages) {
+        lines.push(message.role === 'user' ? '## You' : '## Knoveliq', '', message.content.trim(), '');
+        if (message.role === 'assistant' && message.evidence.length > 0) {
+          lines.push(`Sources: ${message.evidence.map((entry) => `${entry.id} ${entry.documentName}${entry.locator ? ` (p. ${entry.locator})` : ''}`).join('; ')}`, '');
+        }
+      }
+      const file = new File(Paths.cache, `knoveliq-chat-${session.chat.id}-${Date.now()}.md`);
+      await file.write(lines.join('\n'));
+      await shareAsync(file.uri, { mimeType: 'text/markdown' });
+    } catch {
+      setExportError(true);
+    }
+  }, [session.chat, session.messages, session.mode]);
+
   const submit = useCallback(() => {
     const text = draft;
     setDraft('');
@@ -98,6 +117,7 @@ export default function ChatScreen() {
   const answeringLabel = session.destination === 'provider' && session.providerLabel ? session.providerLabel : activeModelName;
   const reduceMotion = state.status === 'ready' && state.reduceMotion;
   const sourceLabel = `${session.scopeCount} ${session.scopeCount === 1 ? 'source' : 'sources'}`;
+  const chatPinned = session.chat.pinned;
 
   return <KeyboardAvoidingView style={styles.keyboard} behavior="padding">
     <Page scroll={false} contentStyle={styles.root}>
@@ -211,7 +231,13 @@ export default function ChatScreen() {
         onPress={() => { session.setDestination(session.destination === 'provider' ? 'local' : 'provider'); setOptionsOpen(false); }} />}
       <MenuRow label={session.persona ? `Persona · ${session.persona.name}` : 'Choose persona'} onPress={() => { setOptionsOpen(false); setPersonaOpen(true); }} />
       {session.memoryCount > 0 && <MenuRow label={`Saved memory · ${session.memoryCount}`} onPress={() => { setOptionsOpen(false); router.push('/memory'); }} />}
-      <MenuRow label="Export chat" onPress={() => { setOptionsOpen(false); void exportChat(); }} />
+      {!session.temporary && <MenuRow label={chatPinned ? 'Unpin chat' : 'Pin chat'}
+        description={chatPinned ? 'Remove from the pinned list.' : 'Keep this chat at the top of Chats.'}
+        onPress={() => { void session.setPinned(!chatPinned); setOptionsOpen(false); }} />}
+      {!session.temporary && <MenuRow label="Archive chat" description="Move this chat out of the active list."
+        onPress={() => { setOptionsOpen(false); void session.archiveChat(); }} />}
+      <MenuRow label="Export chat as Markdown" onPress={() => { setOptionsOpen(false); void exportMarkdown(); }} />
+      <MenuRow label="Export chat as JSON" onPress={() => { setOptionsOpen(false); void exportChat(); }} />
       {!session.temporary && <MenuRow label="Delete chat" danger onPress={() => { setOptionsOpen(false); void session.deleteChat(); }} />}
     </Dialog>
 
@@ -372,6 +398,21 @@ function MessageRow({ message, health, answeringLabel, streaming, onMenu, onPrev
   </View>;
 }
 
+function summarizePayload(body: string): { question: string; turns: number; passages: number } | null {
+  try {
+    const parsed = JSON.parse(body) as { messages?: { role?: string; content?: string }[] };
+    const messages = Array.isArray(parsed.messages) ? parsed.messages : [];
+    const userTurns = messages.filter((message) => message.role === 'user');
+    const question = userTurns[userTurns.length - 1]?.content ?? '';
+    const turns = messages.filter((message) => message.role === 'user' || message.role === 'assistant').length - (question ? 1 : 0);
+    const sourceMessage = messages.find((message) => message.role === 'system' && (message.content ?? '').startsWith('Sources available'));
+    const passages = sourceMessage ? ((sourceMessage.content ?? '').match(/\[S\d+\]/g)?.length ?? 0) : 0;
+    return { question, turns: Math.max(0, turns), passages };
+  } catch {
+    return null;
+  }
+}
+
 function ConsentCard({ consent, expanded, onToggle, onApprove, onKeepOffline }: {
   consent: NonNullable<ReturnType<typeof useChatSession>['consent']>;
   expanded: boolean;
@@ -379,11 +420,32 @@ function ConsentCard({ consent, expanded, onToggle, onApprove, onKeepOffline }: 
   onApprove: () => void;
   onKeepOffline: () => void;
 }) {
+  const { colors } = useTheme();
+  const summary = summarizePayload(consent.body);
+  const turnLabel = summary ? `${summary.turns} ${summary.turns === 1 ? 'earlier turn' : 'earlier turns'}` : '—';
+  const passageLabel = summary ? `${summary.passages} ${summary.passages === 1 ? 'passage' : 'passages'}` : '—';
   return <View style={styles.consent}>
     <Copy variant="heading">Send this request?</Copy>
     <Copy muted>Provider: {consent.providerLabel} · Model: {consent.providerModel}</Copy>
     <Copy variant="mono" selectable>{consent.endpoint}</Copy>
-    <Copy muted>The provider may retain the approved request. This approval covers exactly the payload shown and nothing else.</Copy>
+
+    {summary && <View style={[styles.consentSummary, { borderColor: colors.outline, backgroundColor: colors.container }]}>
+      <Text style={[styles.consentSummaryTitle, { color: colors.textVariant }]}>What leaves this device</Text>
+      <View style={styles.consentSummaryRow}>
+        <Text style={[styles.consentSummaryLabel, { color: colors.textVariant }]}>Question</Text>
+        <Text numberOfLines={2} style={[styles.consentSummaryValue, { color: colors.text }]}>{summary.question || '—'}</Text>
+      </View>
+      <View style={styles.consentSummaryRow}>
+        <Text style={[styles.consentSummaryLabel, { color: colors.textVariant }]}>Conversation</Text>
+        <Text style={[styles.consentSummaryValue, { color: colors.text }]}>{turnLabel}</Text>
+      </View>
+      <View style={styles.consentSummaryRow}>
+        <Text style={[styles.consentSummaryLabel, { color: colors.textVariant }]}>Document passages</Text>
+        <Text style={[styles.consentSummaryValue, { color: colors.text }]}>{passageLabel}</Text>
+      </View>
+    </View>}
+
+    <Copy muted>Local-only material is excluded. The provider may retain the approved request; this approval covers exactly the payload shown and nothing else.</Copy>
     <Button quiet label={expanded ? 'Hide exact payload' : 'Inspect exact payload'} onPress={onToggle} />
     {expanded && <Copy variant="mono" selectable>{consent.body}</Copy>}
     <Button label="Send this request" onPress={onApprove} />
@@ -403,9 +465,11 @@ function ScopeSheet({ open, chatId, onClose, onSave }: {
   const [memberships, setMemberships] = useState<Map<number, number[]>>(new Map());
   const [selectedDocs, setSelectedDocs] = useState<number[]>([]);
   const [selectedCols, setSelectedCols] = useState<number[]>([]);
+  const [query, setQuery] = useState('');
 
   useEffect(() => {
     if (!open || chatId === 0) return;
+    setQuery('');
     let active = true;
     void (async () => {
       const [cols, docs, links, scope] = await Promise.all([
@@ -440,25 +504,34 @@ function ScopeSheet({ open, chatId, onClose, onSave }: {
     return false;
   };
 
+  const normalized = query.trim().toLowerCase();
+  const matches = (value: string) => !normalized || value.toLowerCase().includes(normalized);
+  const visibleCollections = collections.filter((collection) => matches(collection.name));
+  const visibleDocuments = documents.filter((document) => !coveredBySelection(document.id) && matches(document.name));
+  const direct = new Set(selectedDocs);
+  for (const colId of selectedCols) for (const id of memberships.get(colId) ?? []) direct.add(id);
+  const selectedCount = direct.size;
+
   return <Dialog visible={open} title="Choose sources" onClose={onClose}>
-    <ScrollView style={styles.scopeList}>
-      {collections.map((collection) => <MenuRow key={collection.id}
+    <SearchField value={query} onChangeText={setQuery} placeholder="Search sources" />
+    <ScrollView style={styles.scopeList} keyboardShouldPersistTaps="handled">
+      {visibleCollections.map((collection) => <MenuRow key={collection.id}
         label={`${selectedCols.includes(collection.id) ? '✓ ' : ''}${collection.name}`}
-        description={`${collection.documents} documents`}
+        description={`${collection.documents} documents${collection.localOnly ? ' · Local-only' : ''}`}
         onPress={() => toggle(selectedCols, setSelectedCols, collection.id)} />)}
-      {documents.filter((document) => !coveredBySelection(document.id)).map((document) => <MenuRow key={document.id}
+      {visibleDocuments.map((document) => <MenuRow key={document.id}
         label={`${selectedDocs.includes(document.id) ? '✓ ' : ''}${document.name}`}
+        description={document.localOnly ? 'Local-only' : undefined}
         onPress={() => toggle(selectedDocs, setSelectedDocs, document.id)} />)}
       {collections.length === 0 && documents.length === 0 && <>
         <Copy muted>No documents yet. Import a document from the Library, then choose it here.</Copy>
         <Button quiet label="Open Library" onPress={() => { onClose(); router.push('/library'); }} />
       </>}
+      {collections.length + documents.length > 0 && visibleCollections.length === 0 && visibleDocuments.length === 0 &&
+        <Copy muted>{`No sources match “${query.trim()}”.`}</Copy>}
     </ScrollView>
-    <Button label="Save sources" onPress={() => {
-      const direct = new Set(selectedDocs);
-      for (const colId of selectedCols) for (const id of memberships.get(colId) ?? []) direct.add(id);
-      onSave([...direct], selectedCols);
-    }} />
+    <Button label={selectedCount > 0 ? `Save ${selectedCount} ${selectedCount === 1 ? 'source' : 'sources'}` : 'Save sources'}
+      onPress={() => onSave([...direct], selectedCols)} />
     <Button quiet label="Cancel" onPress={onClose} />
   </Dialog>;
 }
@@ -504,6 +577,11 @@ const styles = StyleSheet.create({
   stopButton: { flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 36, paddingHorizontal: 12, borderRadius: 9999, borderWidth: 1 },
   stopLabel: { fontFamily: 'Manrope_500Medium', fontSize: 13, lineHeight: 18, letterSpacing: 0.1 },
   consent: { marginHorizontal: 20, marginBottom: 8, gap: 8 },
+  consentSummary: { borderWidth: 1, borderRadius: 14, padding: 12, gap: 6 },
+  consentSummaryTitle: { fontFamily: 'Manrope_600SemiBold', fontSize: 11, lineHeight: 14, letterSpacing: 0.4, textTransform: 'uppercase' },
+  consentSummaryRow: { flexDirection: 'row', justifyContent: 'space-between', gap: 12 },
+  consentSummaryLabel: { fontFamily: 'Manrope_500Medium', fontSize: 12, lineHeight: 16 },
+  consentSummaryValue: { fontFamily: 'Manrope_400Regular', fontSize: 12, lineHeight: 16, flex: 1, textAlign: 'right' },
   composerWrap: { borderTopWidth: StyleSheet.hairlineWidth, paddingHorizontal: 20, paddingVertical: 12, gap: 8 },
   composer: { flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 56, borderWidth: 1, borderRadius: 18, paddingLeft: 16, paddingRight: 6 },
   input: { flex: 1, minWidth: 0, maxHeight: 120, fontFamily: 'Manrope_400Regular', paddingVertical: 14 },

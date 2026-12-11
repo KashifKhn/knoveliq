@@ -54,7 +54,7 @@ export function useChatSession() {
   const temporary = chatIdParam.startsWith('temp');
   const routeMode = (params.mode === 'documents' || params.mode === 'mixed' ? params.mode : 'general') as ChatMode;
 
-  const [chat, setChat] = useState<{ id: number; title: string; mode: ChatMode } | null | undefined>(temporary ? { id: 0, title: 'Temporary chat', mode: routeMode } : undefined);
+  const [chat, setChat] = useState<{ id: number; title: string; mode: ChatMode; pinned: boolean } | null | undefined>(temporary ? { id: 0, title: 'Temporary chat', mode: routeMode, pinned: false } : undefined);
   const [messages, setMessages] = useState<UiMessage[]>([]);
   const [streaming, setStreaming] = useState(false);
   const [destination, setDestination] = useState<Destination>('local');
@@ -89,7 +89,7 @@ export function useChatSession() {
       if (!temporary && /^\d+$/.test(chatIdParam)) {
         const id = Number(chatIdParam);
         const row = await workspace.chats.get(id).catch(() => null);
-        if (active) setChat(row ? { id, title: row.title, mode: row.mode } : null);
+        if (active) setChat(row ? { id, title: row.title, mode: row.mode, pinned: row.pinned } : null);
         if (row) {
           chatModelId = row.modelId;
           const count = await workspace.chats.scopeSummary(id).catch(() => 0);
@@ -466,6 +466,19 @@ export function useChatSession() {
     setChat({ ...chat, title: trimmed });
   }, [chat, temporary]);
 
+  const setPinned = useCallback(async (pinned: boolean) => {
+    if (temporary || !chat || chat.id === 0) return;
+    await workspace.chats.setPinned(chat.id, pinned).catch(() => undefined);
+    setChat({ ...chat, pinned });
+  }, [chat, temporary]);
+
+  const archiveChat = useCallback(async () => {
+    if (temporary || !chat || chat.id === 0) return;
+    await workspace.chats.setArchived(chat.id, true).catch(() => undefined);
+    if (router.canGoBack()) router.back();
+    else router.replace('/chats');
+  }, [chat, router, temporary]);
+
   const chooseGeneration = useCallback(async (modelId: string) => {
     const installed = await workspace.models.list().catch(() => []);
     const chosen = installed.find((row) => row.id === modelId && row.purpose === 'generation');
@@ -528,6 +541,8 @@ export function useChatSession() {
     editMessage,
     deleteChat,
     renameChat,
+    setPinned,
+    archiveChat,
     setScope,
     scopeCount,
     providerLabel,

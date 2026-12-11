@@ -334,8 +334,9 @@ export const chats = {
     return rows.map((row) => ({ ...row, pinned: row.pinned === 1, archived: row.archived === 1 }));
   },
   async get(id: number) {
-    return (await database()).getFirstAsync<{ id: number; title: string; mode: 'general' | 'documents' | 'mixed'; modelId: string | null; personaId: number | null }>(
-      'SELECT id, title, mode, model_id AS modelId, persona_id AS personaId FROM chats WHERE id = ?', id);
+    const row = await (await database()).getFirstAsync<{ id: number; title: string; mode: 'general' | 'documents' | 'mixed'; modelId: string | null; personaId: number | null; pinned: number; archived: number }>(
+      'SELECT id, title, mode, model_id AS modelId, persona_id AS personaId, pinned, archived FROM chats WHERE id = ?', id);
+    return row ? { ...row, pinned: row.pinned === 1, archived: row.archived === 1 } : row;
   },
   async touch(id: number, title?: string) {
     if (title) await (await database()).runAsync('UPDATE chats SET updated_at = ?, title = ? WHERE id = ?', now(), title, id);
