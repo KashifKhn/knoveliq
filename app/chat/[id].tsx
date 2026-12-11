@@ -118,6 +118,7 @@ export default function ChatScreen() {
   const reduceMotion = state.status === 'ready' && state.reduceMotion;
   const sourceLabel = `${session.scopeCount} ${session.scopeCount === 1 ? 'source' : 'sources'}`;
   const chatPinned = session.chat.pinned;
+  const chatId = session.chat.id;
 
   return <KeyboardAvoidingView style={styles.keyboard} behavior="padding">
     <Page scroll={false} contentStyle={styles.root}>
@@ -231,6 +232,7 @@ export default function ChatScreen() {
         onPress={() => { session.setDestination(session.destination === 'provider' ? 'local' : 'provider'); setOptionsOpen(false); }} />}
       <MenuRow label={session.persona ? `Persona · ${session.persona.name}` : 'Choose persona'} onPress={() => { setOptionsOpen(false); setPersonaOpen(true); }} />
       {session.memoryCount > 0 && <MenuRow label={`Saved memory · ${session.memoryCount}`} onPress={() => { setOptionsOpen(false); router.push('/memory'); }} />}
+      <MenuRow label="Conversation branches" description="Switch between forks of this chat or start a new one." onPress={() => { setOptionsOpen(false); router.push(`/chat-branches?id=${chatId}`); }} />
       {!session.temporary && <MenuRow label={chatPinned ? 'Unpin chat' : 'Pin chat'}
         description={chatPinned ? 'Remove from the pinned list.' : 'Keep this chat at the top of Chats.'}
         onPress={() => { void session.setPinned(!chatPinned); setOptionsOpen(false); }} />}

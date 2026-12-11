@@ -2,6 +2,8 @@ import { database } from './open';
 import {
   chatBranchSourceQuery,
   chatBranchMessagesQuery,
+  chatBranchFamilyQuery,
+  chatForkMessageQuery,
   documentRevisionUpdateQuery,
   embeddingsUpsertQuery,
   missingEmbeddingsQuery,
@@ -58,6 +60,23 @@ export type ChatRow = {
   lastMessage: string | null;
   pinned: boolean;
   archived: boolean;
+};
+export type BranchRow = {
+  id: number;
+  title: string;
+  mode: string;
+  modelId: string | null;
+  updatedAt: number;
+  sourceMessageId: number | null;
+  messageCount: number;
+  lastMessage: string | null;
+};
+export type BranchFamily = {
+  rootId: number;
+  rootTitle: string;
+  forkMessageId: number | null;
+  forkExcerpt: string | null;
+  branches: BranchRow[];
 };
 export type OutboundOutcome = 'sent' | 'denied' | 'failed' | 'sealed';
 export type OutboundRow = {
@@ -334,8 +353,8 @@ export const chats = {
     return rows.map((row) => ({ ...row, pinned: row.pinned === 1, archived: row.archived === 1 }));
   },
   async get(id: number) {
-    const row = await (await database()).getFirstAsync<{ id: number; title: string; mode: 'general' | 'documents' | 'mixed'; modelId: string | null; personaId: number | null; pinned: number; archived: number }>(
-      'SELECT id, title, mode, model_id AS modelId, persona_id AS personaId, pinned, archived FROM chats WHERE id = ?', id);
+    const row = await (await database()).getFirstAsync<{ id: number; title: string; mode: 'general' | 'documents' | 'mixed'; modelId: string | null; personaId: number | null; pinned: number; archived: number; sourceChatId: number | null; sourceMessageId: number | null }>(
+      'SELECT id, title, mode, model_id AS modelId, persona_id AS personaId, pinned, archived, source_chat_id AS sourceChatId, source_message_id AS sourceMessageId FROM chats WHERE id = ?', id);
     return row ? { ...row, pinned: row.pinned === 1, archived: row.archived === 1 } : row;
   },
   async touch(id: number, title?: string) {
@@ -356,8 +375,8 @@ export const chats = {
     let newId = 0;
     await db.withTransactionAsync(async () => {
       const result = await db.runAsync(
-        'INSERT INTO chats (title, mode, model_id, persona_id, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)',
-        title, source.mode, source.modelId, source.personaId, now(), now());
+        'INSERT INTO chats (title, mode, model_id, persona_id, source_chat_id, source_message_id, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+        title, source.mode, source.modelId, source.personaId, chatId, upToMessageId, now(), now());
       newId = Number(result.lastInsertRowId);
       await db.runAsync(
         'INSERT INTO chat_scopes (chat_id, document_id, collection_id) SELECT ?, document_id, collection_id FROM chat_scopes WHERE chat_id = ?',
@@ -368,6 +387,24 @@ export const chats = {
     });
     return newId;
   },
+  async family(chatId: number): Promise<BranchFamily | null> {
+    const db = await database();
+    const current = await db.getFirstAsync<{ id: number; sourceChatId: number | null; sourceMessageId: number | null }>(
+      'SELECT id, source_chat_id AS sourceChatId, source_message_id AS sourceMessageId FROM chats WHERE id = ?', chatId);
+    if (!current) return null;
+    const rootId = current.sourceChatId ?? current.id;
+    const root = await db.getFirstAsync<{ title: string }>('SELECT title FROM chats WHERE id = ?', rootId);
+    const branches = await db.getAllAsync<BranchRow>(chatBranchFamilyQuery, rootId, rootId);
+    const forkMessageId = current.sourceMessageId ?? branches.find((branch) => branch.sourceMessageId !== null)?.sourceMessageId ?? null;
+    const fork = forkMessageId ? await db.getFirstAsync<{ content: string }>(chatForkMessageQuery, forkMessageId) : null;
+    return {
+      rootId,
+      rootTitle: root?.title ?? 'Conversation',
+      forkMessageId,
+      forkExcerpt: fork ? fork.content.slice(0, 180) : null,
+      branches,
+    };
+  },
   async setPinned(id: number, pinned: boolean) {
     await (await database()).runAsync('UPDATE chats SET pinned = ? WHERE id = ?', pinned ? 1 : 0, id);
   },
@@ -375,7 +412,11 @@ export const chats = {
     await (await database()).runAsync('UPDATE chats SET archived = ? WHERE id = ?', archived ? 1 : 0, id);
   },
   async delete(id: number) {
-    await (await database()).runAsync('DELETE FROM chats WHERE id = ?', id);
+    const db = await database();
+    await db.withTransactionAsync(async () => {
+      await db.runAsync('UPDATE chats SET source_chat_id = NULL, source_message_id = NULL WHERE source_chat_id = ?', id);
+      await db.runAsync('DELETE FROM chats WHERE id = ?', id);
+    });
   },
   async setScope(chatId: number, documentIds: readonly number[], collectionIds: readonly number[]) {
     const db = await database();

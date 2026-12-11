@@ -293,7 +293,15 @@ export const embeddingVersionSchema = `
   COMMIT;
 `;
 
-export const migrations: readonly string[] = [workspaceSchema, collectionsSchema, documentFormatSchema, chatOrganizationSchema, bookmarksSchema, studySchema, revisionsSchema, documentSearchSyncSchema, auditSchema, personasSchema, memorySchema, retrievedSourcesSchema, revisionTimestampsSchema, chunkSearchSyncSchema, embeddingVersionSchema];
+export const chatBranchSchema = `
+  BEGIN IMMEDIATE;
+  ALTER TABLE chats ADD COLUMN source_chat_id INTEGER;
+  ALTER TABLE chats ADD COLUMN source_message_id INTEGER;
+  PRAGMA user_version = 16;
+  COMMIT;
+`;
+
+export const migrations: readonly string[] = [workspaceSchema, collectionsSchema, documentFormatSchema, chatOrganizationSchema, bookmarksSchema, studySchema, revisionsSchema, documentSearchSyncSchema, auditSchema, personasSchema, memorySchema, retrievedSourcesSchema, revisionTimestampsSchema, chunkSearchSyncSchema, embeddingVersionSchema, chatBranchSchema];
 
 export const memoryListQuery = `
   SELECT id, body, created_at AS createdAt FROM memories ORDER BY created_at DESC`;
@@ -307,6 +315,16 @@ export const personaListQuery = `
 
 export const chatBranchSourceQuery = `
   SELECT title, mode, model_id AS modelId, persona_id AS personaId FROM chats WHERE id = ?`;
+
+export const chatBranchFamilyQuery = `
+  SELECT c.id, c.title, c.mode, c.model_id AS modelId, c.updated_at AS updatedAt, c.source_message_id AS sourceMessageId,
+    (SELECT COUNT(*) FROM messages m WHERE m.chat_id = c.id) AS messageCount,
+    (SELECT content FROM messages m WHERE m.chat_id = c.id ORDER BY m.id DESC LIMIT 1) AS lastMessage
+  FROM chats c WHERE c.id = ? OR c.source_chat_id = ?
+  ORDER BY c.id`;
+
+export const chatForkMessageQuery = `
+  SELECT content FROM messages WHERE id = ?`;
 
 export const chatBranchMessagesQuery = `
   INSERT INTO messages (chat_id, role, content, state, model, destination, restricted, evidence, retrieved, created_at)

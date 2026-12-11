@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
-import { chatListQuery, documentRevisionUpdateQuery, embeddingsUpsertQuery, migrations, missingEmbeddingsQuery, restrictedDocumentsQuery, searchChunksQuery } from '../src/database/schema.ts';
+import { chatBranchFamilyQuery, chatForkMessageQuery, chatListQuery, documentRevisionUpdateQuery, embeddingsUpsertQuery, migrations, missingEmbeddingsQuery, restrictedDocumentsQuery, searchChunksQuery } from '../src/database/schema.ts';
 import { decodeText, keywordQuery } from '../src/features/library/text.ts';
 
 type DB = DatabaseSync;
@@ -145,7 +145,7 @@ test('v14 embeddings upgrade to versioned per-model storage without losing data'
   assert.equal((db.prepare('SELECT COUNT(*) AS c FROM embeddings').get() as { c: number }).c, 1);
   db.prepare(embeddingsUpsertQuery).run(chunkId, 'other', 2, bytes);
   assert.equal((db.prepare('SELECT COUNT(*) AS c FROM embeddings').get() as { c: number }).c, 2);
-  assert.equal((db.prepare('PRAGMA user_version').get() as { user_version: number }).user_version, migrations.length);
+  assert.equal((db.prepare('PRAGMA user_version').get() as { user_version: number }).user_version, 15);
   db.close();
 });
 
@@ -401,5 +401,20 @@ test('v12 databases backfill document revision timestamps', () => {
   assert.equal(row.created_at, 1000);
   assert.equal(row.updated_at, 2000);
   assert.equal((db.prepare('PRAGMA user_version').get() as { user_version: number }).user_version, 13);
+  db.close();
+});
+
+test('v16 branch columns record the fork and the family query returns root plus branches', () => {
+  const db = open();
+  const root = Number(db.prepare('INSERT INTO chats (title, mode, created_at, updated_at) VALUES (?, ?, ?, ?)').run('Root chat', 'general', 1, 1).lastInsertRowid);
+  const message = Number(db.prepare('INSERT INTO messages (chat_id, role, content, state, created_at) VALUES (?, ?, ?, ?, ?)').run(root, 'user', 'Fork here', 'complete', 2).lastInsertRowid);
+  const branch = Number(db.prepare('INSERT INTO chats (title, mode, source_chat_id, source_message_id, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)').run('Root chat · branch', 'general', root, message, 3, 3).lastInsertRowid);
+  const columns = (db.prepare('PRAGMA table_info(chats)').all() as { name: string }[]).map((row) => row.name);
+  assert.ok(columns.includes('source_chat_id'));
+  assert.ok(columns.includes('source_message_id'));
+  const rows = db.prepare(chatBranchFamilyQuery).all(root, root) as { id: number; sourceMessageId: number | null }[];
+  assert.deepEqual(rows.map((row) => row.id), [root, branch]);
+  assert.equal(rows[1]?.sourceMessageId, message);
+  assert.equal((db.prepare(chatForkMessageQuery).get(message) as { content: string }).content, 'Fork here');
   db.close();
 });

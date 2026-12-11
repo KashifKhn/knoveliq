@@ -129,6 +129,7 @@ function Navigation() {
       <Stack.Protected guard={state.onboarded}>
         <Stack.Screen name="(workspace)" />
         <Stack.Screen name="chat/[id]" />
+        <Stack.Screen name="chat-branches" />
         <Stack.Screen name="collection/[id]" />
         <Stack.Screen name="document/[id]" />
         <Stack.Screen name="study" />
