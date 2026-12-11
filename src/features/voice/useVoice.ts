@@ -3,6 +3,7 @@ import { useCallback, useRef, useState } from 'react';
 import { getDocumentAsync } from 'expo-document-picker';
 import { workspace } from '@/database/workspace';
 import { catalogEntry } from '@/models/catalog';
+import { discardCachedFile } from '@/features/media-cache';
 import { VoiceError, transcribeWav } from './transcribe';
 
 type SpeechModel = { id: string; name: string; path: string };
@@ -41,11 +42,13 @@ export function useVoice() {
   const pick = useCallback(async () => {
     if (!model || state.status === 'picking' || state.status === 'transcribing') return;
     setState({ status: 'picking' });
+    let uri: string | undefined;
     try {
       const response = await getDocumentAsync({ type: ['audio/wav', 'audio/x-wav', 'audio/*'], copyToCacheDirectory: true });
       if (response.canceled) { setState({ status: 'idle' }); return; }
       const asset = response.assets[0];
       if (!asset) { setState({ status: 'error', message: 'No audio file was returned.' }); return; }
+      uri = asset.uri;
       const fileName = asset.name || 'Audio file';
       setState({ status: 'transcribing', fileName });
       const controller = new AbortController();
@@ -56,6 +59,7 @@ export function useVoice() {
       setState({ status: 'error', message: error instanceof VoiceError ? error.message : 'Could not transcribe this audio.' });
     } finally {
       controllerRef.current = null;
+      discardCachedFile(uri);
     }
   }, [model, state.status]);
 
