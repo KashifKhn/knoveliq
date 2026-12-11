@@ -1,4 +1,5 @@
 import { embeddingEngine } from '@/engines/llm';
+import { acquireGate, releaseGate } from '@/resources/gate';
 import { catalogEntry } from '@/models/catalog';
 import { composeSystem, type ChatMode } from './prompt';
 import { resolveGenerationScope } from './scope';
@@ -7,6 +8,8 @@ import type { Evidence } from '@/rag/citations';
 import { buildRemoteRequest, type RemoteRequest, type RemoteTurn } from '@/privacy/payload';
 
 export type { ChatMode };
+
+let querySequence = 0;
 
 export type GenerationPlan = {
   evidence: Evidence[];
@@ -25,9 +28,15 @@ export async function prepareGeneration(input: {
   const model = await currentEmbeddingModel();
   const entry = model ? catalogEntry(model.id) : undefined;
   if (model && entry?.embeddingDim) {
-    await embeddingEngine.ensureLoaded({ id: model.id, path: model.path, context: entry.context });
-    const vectors = await embeddingEngine.embed([input.question]);
-    questionVector = vectors[0];
+    const owner = `query:${++querySequence}`;
+    await acquireGate(owner);
+    try {
+      await embeddingEngine.ensureLoaded({ id: model.id, path: model.path, context: entry.context });
+      const vectors = await embeddingEngine.embed([input.question]);
+      questionVector = vectors[0];
+    } finally {
+      releaseGate(owner);
+    }
   }
   const result = await retrieve({ query: input.question, documentIds: [...input.documentIds], questionVector });
   const abstain = input.mode === 'documents' && result.evidence.length === 0;

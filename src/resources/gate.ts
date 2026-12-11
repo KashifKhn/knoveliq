@@ -6,6 +6,8 @@ let holder: string | null = null;
 const waiters: Waiter[] = [];
 
 export async function acquireGate(owner: string, signal?: AbortSignal): Promise<void> {
+  if (signal?.aborted) throw new GateError('The job was canceled before it started.');
+  if (holder === owner) throw new GateError('This job already holds the AI resource.');
   if (holder === null) {
     holder = owner;
     return;
