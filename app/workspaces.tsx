@@ -6,6 +6,7 @@ import { DetailHeader, Icon, Tag } from '@/components/shell';
 import { useWorkspace, type ExecutionMode } from '@/features/workspace/state';
 import { workspaceIconName } from '@/features/workspace/identity';
 import { workspace } from '@/database/workspace';
+import { formatCount } from '@/format';
 import { useTheme } from '@/theme';
 
 const MODE_LABEL: Record<ExecutionMode, string> = { sealed: 'Sealed', cloud: 'Open', home: 'Home network' };
@@ -53,7 +54,7 @@ export default function Workspaces() {
             <Text numberOfLines={1} style={[styles.name, { color: colors.text }]}>{name}</Text>
             <Tag label="Active" />
           </View>
-          <Text style={[styles.mono, { color: colors.textVariant }]}>{stats.documents} docs · {stats.chats} chats · {stats.collections} collections</Text>
+          <Text style={[styles.mono, { color: colors.textVariant }]}>{formatCount(stats.documents, 'doc')} · {formatCount(stats.chats, 'chat')} · {formatCount(stats.collections, 'collection')}</Text>
         </View>
       </View>
       <View style={[styles.currentFooter, { borderTopColor: colors.outline }]}>

@@ -6,6 +6,7 @@ import { Icon, ModePill, Tag } from '@/components/shell';
 import { useWorkspace, type ExecutionMode } from '@/features/workspace/state';
 import { workspaceIconName } from '@/features/workspace/identity';
 import { workspace } from '@/database/workspace';
+import { formatCount } from '@/format';
 import { useTheme, type ExecutionTone } from '@/theme';
 
 export default function WorkspaceSwitcher() {
@@ -65,7 +66,7 @@ export default function WorkspaceSwitcher() {
         </View>
         <View style={styles.vaultMain}>
           <Text numberOfLines={1} style={[styles.vaultName, { color: colors.text }]}>{name}</Text>
-          <Text style={[styles.mono, { color: colors.textVariant }]}>{counts.documents} docs · {counts.chats} chats · {mode === 'sealed' ? 'Sealed' : mode === 'home' ? 'Home' : 'Open'}</Text>
+          <Text style={[styles.mono, { color: colors.textVariant }]}>{formatCount(counts.documents, 'doc')} · {formatCount(counts.chats, 'chat')} · {mode === 'sealed' ? 'Sealed' : mode === 'home' ? 'Home' : 'Open'}</Text>
         </View>
         <Icon name="check-circle" size={22} color={colors.sealed} />
       </Pressable>
