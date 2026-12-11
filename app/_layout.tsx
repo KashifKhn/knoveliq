@@ -18,6 +18,7 @@ import { discardStaleOriginals } from '@/features/library/original';
 import { initializeLocalNotifications, syncScheduledNotificationsFromPreferences } from '@/features/notifications/local';
 import { useWorkspace, WorkspaceProvider } from '@/features/workspace/state';
 import { workspace } from '@/database/workspace';
+import { releaseAllEngines } from '@/engines/llm';
 import { configureGateway, setOutboundRecorder } from '@/privacy/gateway';
 import { AtelierTheme, textScaleFor, useTheme } from '@/theme';
 
@@ -91,6 +92,24 @@ function Root() {
 function Navigation() {
   const { state, load } = useWorkspace();
   const { colors, dark } = useTheme();
+
+  function resetWorkspace() {
+    Alert.alert('Reset this device?', 'This permanently deletes the encrypted workspace, its keys and downloaded models on this device. It cannot be undone.', [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Reset',
+        style: 'destructive',
+        onPress: () => {
+          void (async () => {
+            await releaseAllEngines().catch(() => undefined);
+            await workspace.wipe().catch(() => undefined);
+            await load();
+          })();
+        },
+      },
+    ]);
+  }
+
   return <>
     <StatusBar style={dark ? 'light' : 'dark'} />
     <ShareIntentBridge />
@@ -161,6 +180,7 @@ function Navigation() {
     </Stack> : <Page><Gem /><Heading title="Knoveliq" />
       <Notice error={state.status === 'error'} message={state.status === 'loading' ? 'Opening your workspace…' : 'Could not open encrypted storage. Unlock your phone and try again.'} />
       {state.status === 'error' && <Button label="Try again" onPress={() => { void load(); }} />}
+      {state.status === 'error' && <Button quiet danger label="Reset workspace" onPress={resetWorkspace} />}
     </Page>}
   </>;
 }
