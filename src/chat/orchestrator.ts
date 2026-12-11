@@ -54,6 +54,8 @@ export function prepareRemote(input: {
   system?: string;
   memory?: readonly string[];
   maxTokens?: number;
+  temperature?: number;
+  topP?: number;
 }): RemoteRequest {
   const system = composeSystem(input.mode, input.system, input.memory);
   return buildRemoteRequest({
@@ -67,5 +69,7 @@ export function prepareRemote(input: {
       restricted: input.localOnly.has(entry.documentId),
     })),
     maxTokens: input.maxTokens,
+    temperature: input.temperature,
+    topP: input.topP,
   });
 }

@@ -317,6 +317,8 @@ export function useChatSession() {
           system: personaRef.current,
           memory: memoryRef.current,
           maxTokens: generationSettings.current.maxTokens,
+          temperature: generationSettings.current.temperature,
+          topP: generationSettings.current.topP,
         });
         if (!request.ok) {
           patchMessage(assistantKey, { content: request.reason, state: 'failed' });

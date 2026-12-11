@@ -56,3 +56,17 @@ test('sends without a source block when none are provided', () => {
   assert.ok(request.ok);
   assert.equal(JSON.parse(request.body).messages.length, 2);
 });
+
+test('forwards temperature and top_p only when provided', () => {
+  const request = buildRemoteRequest({ endpoint: 'https://x/v1', model: 'm', system: 's', history: [], question: 'q', temperature: 0.4, topP: 0.8 });
+  assert.ok(request.ok);
+  const payload = JSON.parse(request.body) as { temperature?: number; top_p?: number };
+  assert.equal(payload.temperature, 0.4);
+  assert.equal(payload.top_p, 0.8);
+
+  const plain = buildRemoteRequest({ endpoint: 'https://x/v1', model: 'm', system: 's', history: [], question: 'q' });
+  assert.ok(plain.ok);
+  const bare = JSON.parse(plain.body) as Record<string, unknown>;
+  assert.equal('temperature' in bare, false);
+  assert.equal('top_p' in bare, false);
+});
