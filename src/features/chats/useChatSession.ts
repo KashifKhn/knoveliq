@@ -6,6 +6,7 @@ import { catalogEntry } from '@/models/catalog';
 import { llmEngine, type EngineModel } from '@/engines/llm';
 import { buildPrompt, abstainMessage, type ChatMode, type PromptTurn } from '@/chat/prompt';
 import { selectHistory, type HistoryTurn } from '@/chat/history';
+import { contextCharBudget, fitEvidence, fitHistory } from '@/chat/budget';
 import { chooseGenerationModel } from './model-selection';
 import { prepareGeneration, prepareRemote } from '@/chat/orchestrator';
 import { applyCitations, type Evidence } from '@/rag/citations';
@@ -232,11 +233,14 @@ export function useChatSession() {
       });
       return;
     }
+    const budget = contextCharBudget(entry.context, generationSettings.current.maxTokens);
+    const history = fitHistory(input.prior, Math.floor(budget * 0.35));
+    const evidence = fitEvidence(input.plan.evidence, Math.floor(budget * 0.6));
     const spec = buildPrompt(entry.template, {
       mode: modeRef.current,
-      history: input.prior,
+      history,
       question: input.question,
-      evidence: input.plan.evidence,
+      evidence,
       system: personaRef.current,
       memory: memoryRef.current,
     });
@@ -254,7 +258,7 @@ export function useChatSession() {
         onToken: (token) => { pendingRef.current += token; },
       });
       const streamed = contentRef.current.length > text.length ? contentRef.current : text;
-      const cited = applyCitations(streamed, input.plan.evidence, input.plan.localOnly);
+      const cited = applyCitations(streamed, evidence, input.plan.localOnly);
       const state: MessageRow['state'] = controller.signal.aborted ? 'stopped' : 'complete';
       patchMessage(input.assistantKey, {
         content: cited.content,
@@ -263,10 +267,10 @@ export function useChatSession() {
         destination: 'local',
         restricted: cited.restricted,
         evidence: cited.used,
-        retrieved: input.plan.evidence,
+        retrieved: evidence,
         unverified: cited.unverified,
       });
-      void persistFinal({ role: 'assistant', content: cited.content, state, model: entry.id, destination: 'local', restricted: cited.restricted, evidence: cited.used, retrieved: input.plan.evidence });
+      void persistFinal({ role: 'assistant', content: cited.content, state, model: entry.id, destination: 'local', restricted: cited.restricted, evidence: cited.used, retrieved: evidence });
     } catch (error) {
       patchMessage(input.assistantKey, {
         state: 'failed',
