@@ -1,5 +1,9 @@
 import { digest, CryptoDigestAlgorithm } from 'expo-crypto';
 import { fetch } from 'expo/fetch';
+import { consumeApproval } from './approval';
+
+export { approve, revokeApproval } from './approval';
+export type { Approval } from './approval';
 
 export class GatewayError extends Error {
   readonly code: 'sealed' | 'unauthorized' | 'network';
@@ -8,8 +12,6 @@ export class GatewayError extends Error {
     this.code = code;
   }
 }
-
-export type Approval = { destination: string; digest: string };
 
 export type OutboundOutcome = 'sent' | 'denied' | 'failed' | 'sealed';
 export type OutboundRecord = {
@@ -22,7 +24,6 @@ export type OutboundRecord = {
 };
 
 let sealed = true;
-let approval: Approval | null = null;
 let recorder: ((record: OutboundRecord) => void) | undefined;
 
 export function setOutboundRecorder(next: ((record: OutboundRecord) => void) | undefined) {
@@ -45,14 +46,6 @@ export function isSealed() {
   return sealed;
 }
 
-export function approve(input: { destination: string; body: string; digest: string }) {
-  approval = { destination: input.destination, digest: input.digest };
-}
-
-export function revokeApproval() {
-  approval = null;
-}
-
 export async function payloadDigest(body: string): Promise<string> {
   const bytes = new Uint8Array(await digest(CryptoDigestAlgorithm.SHA256, new TextEncoder().encode(body)));
   return Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('');
@@ -64,7 +57,7 @@ export async function sendAuthorizedJson(input: { url: string; body: string; hea
     throw new GatewayError('sealed', 'Sealed mode keeps everything on this device. Nothing was sent.');
   }
   const digest = await payloadDigest(input.body);
-  if (!approval || approval.destination !== input.url || approval.digest !== digest) {
+  if (!consumeApproval(input.url, digest)) {
     recordOutbound({ destination: input.url, outcome: 'denied', digest, ...input.meta });
     throw new GatewayError('unauthorized', 'This exact request was not approved for sending.');
   }

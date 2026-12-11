@@ -350,7 +350,7 @@ export function useChatSession() {
       const apiKey = await getItemAsync(provider.apiKeyRef);
       if (apiKey === null) throw new Error('The provider API key is missing. Re-enter it in Settings.');
       const digest = await payloadDigest(pending.body);
-      approve({ destination: pending.endpoint, body: pending.body, digest });
+      approve({ destination: pending.endpoint, digest });
       const controller = new AbortController();
       abortRef.current = controller;
       patchMessage(assistantKey, { destination: pending.endpoint, model: pending.providerModel });

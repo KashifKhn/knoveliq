@@ -88,7 +88,7 @@ export default function ProviderAdd() {
     setMessage(null);
     try {
       const digest = await payloadDigest(body);
-      approve({ destination: endpoint, body, digest });
+      approve({ destination: endpoint, digest });
       const response = await sendAuthorizedJson({
         url: endpoint,
         body,
