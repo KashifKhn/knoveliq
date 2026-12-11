@@ -196,6 +196,7 @@ export function useChatSession() {
     if (id) {
       patchMessage(message.key, { dbId: id });
       await workspace.chats.touch(chat.id, title).catch(() => undefined);
+      setChat((current) => (current && current.id === chat.id ? { ...current, title } : current));
     }
   }, [chat, patchMessage, temporary]);
 
@@ -515,14 +516,16 @@ export function useChatSession() {
     setScopeCount(await workspace.chats.scopeSummary(chat.id).catch(() => 0));
   }, [chat, temporary]);
 
+  const activeChatId = chat?.id ?? 0;
+
   useEffect(() => {
-    if (temporary || !chat || chat.id === 0) return;
+    if (temporary || activeChatId === 0) return;
     let active = true;
-    void workspace.chats.messages(chat.id).then((rows) => {
+    void workspace.chats.messages(activeChatId).then((rows) => {
       if (active) setMessages(rows.map(fromRow));
     }).catch(() => undefined);
     return () => { active = false; };
-  }, [chat, temporary]);
+  }, [activeChatId, temporary]);
 
   return {
     temporary,
