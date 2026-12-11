@@ -5,6 +5,7 @@ import { workspace, type MessageRow } from '@/database/workspace';
 import { catalogEntry } from '@/models/catalog';
 import { llmEngine, type EngineModel } from '@/engines/llm';
 import { buildPrompt, abstainMessage, type ChatMode, type PromptTurn } from '@/chat/prompt';
+import { selectHistory, type HistoryTurn } from '@/chat/history';
 import { prepareGeneration, prepareRemote } from '@/chat/orchestrator';
 import { applyCitations, type Evidence } from '@/rag/citations';
 import { approve, isSealed, payloadDigest, revokeApproval } from '@/privacy/gateway';
@@ -172,12 +173,7 @@ export function useChatSession() {
     activeKeyRef.current = null;
   }, []);
 
-  const history = useCallback((): PromptTurn[] => {
-    return messagesRef.current
-      .filter((message) => message.state !== 'failed' && message.content.trim().length > 0)
-      .slice(-HISTORY_LIMIT)
-      .map((message) => ({ role: message.role, content: message.content }));
-  }, []);
+  const history = useCallback((): HistoryTurn[] => selectHistory(messagesRef.current, HISTORY_LIMIT), []);
 
   const persistUser = useCallback(async (message: UiMessage, title: string) => {
     if (temporary || !chat || chat.id === 0) return;
@@ -312,7 +308,7 @@ export function useChatSession() {
           model: provider.model,
           mode: modeRef.current,
           question: trimmed,
-          history: prior.map((turn) => ({ ...turn, restricted: false })),
+          history: prior,
           evidence: plan.evidence,
           localOnly: plan.localOnly,
           system: personaRef.current,
