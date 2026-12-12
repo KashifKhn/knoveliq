@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState, type PropsWithChildren, type ReactNode } from 'react';
 import { Animated, Easing, KeyboardAvoidingView, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type StyleProp, type TextProps, type ViewStyle } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import Svg, { Defs, LinearGradient, Path, Polygon, Rect, Stop } from 'react-native-svg';
+import Svg, { Defs, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
 import { modeColor, radii, spacing, useTheme, type ExecutionTone } from '@/theme';
+
+const LOGO = require('../../assets/images/logo.png');
 
 const type = {
   display: { fontFamily: 'Fraunces_500Medium', fontSize: 32, lineHeight: 40 },
@@ -257,26 +259,19 @@ export function Gem({ pulse = false, size = 60 }: { pulse?: boolean; size?: numb
   useEffect(() => {
     if (!pulse) { shimmer.setValue(0); return; }
     const loop = Animated.loop(Animated.sequence([
-      Animated.timing(shimmer, { toValue: 1, duration: 1200, easing: Easing.inOut(Easing.ease), useNativeDriver: true }),
-      Animated.timing(shimmer, { toValue: 0, duration: 1200, easing: Easing.inOut(Easing.ease), useNativeDriver: true }),
+      Animated.timing(shimmer, { toValue: 1, duration: 1400, easing: Easing.inOut(Easing.ease), useNativeDriver: true }),
+      Animated.timing(shimmer, { toValue: 0, duration: 1400, easing: Easing.inOut(Easing.ease), useNativeDriver: true }),
     ]));
     loop.start();
     return () => loop.stop();
   }, [pulse, shimmer]);
-  return <View style={{ width: size, height: size }} accessible={false}>
-    <Svg width={size} height={size} viewBox="0 0 28 28">
-      <Defs><LinearGradient id="aurum" x1="0%" y1="0%" x2="100%" y2="100%"><Stop offset="0" stopColor="#E8C987" /><Stop offset="0.52" stopColor="#C79A3B" /><Stop offset="1" stopColor="#8A5C0E" /></LinearGradient></Defs>
-      <Polygon points="14,2 24,9 21,24 14,27 7,24 4,9" fill="url(#aurum)" />
-      <Polygon points="14,2 24,9 14,13 4,9" fill="#E8C987" opacity={0.45} />
-      <Polygon points="14,13 24,9 21,24 14,27" fill="#1A1206" opacity={0.18} />
-    </Svg>
-    <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { opacity: shimmer.interpolate({ inputRange: [0, 1], outputRange: [0, 0.5] }) }]}>
-      <Svg width={size} height={size} viewBox="0 0 28 28">
-        <Polygon points="14,2 24,9 14,13 4,9" fill="#FFF6DA" />
-        <Polygon points="14,13 24,9 21,24 14,27" fill="#FFF6DA" opacity={0.5} />
-      </Svg>
-    </Animated.View>
-  </View>;
+  return <Animated.Image source={LOGO} resizeMode="contain" accessible={false}
+    style={{
+      width: size,
+      height: size,
+      opacity: pulse ? shimmer.interpolate({ inputRange: [0, 1], outputRange: [1, 0.82] }) : 1,
+      transform: [{ scale: pulse ? shimmer.interpolate({ inputRange: [0, 1], outputRange: [1, 1.05] }) : 1 }],
+    }} />;
 }
 
 export function Segmented({ options, value, onChange }: { options: readonly { value: string; label: string }[]; value: string; onChange: (value: string) => void }) {

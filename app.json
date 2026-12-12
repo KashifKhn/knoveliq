@@ -8,10 +8,16 @@
       "android",
       "ios"
     ],
+    "icon": "./assets/images/icon.png",
     "userInterfaceStyle": "automatic",
     "android": {
       "package": "app.knoveliq.mobile",
-      "allowBackup": false
+      "allowBackup": false,
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/images/adaptive-icon.png",
+        "backgroundImage": "./assets/images/adaptive-icon-background.png",
+        "monochromeImage": "./assets/images/adaptive-icon-monochrome.png"
+      }
     },
     "ios": {
       "bundleIdentifier": "app.knoveliq.mobile"
@@ -45,6 +51,18 @@
         }
       ],
       "react-native-blob-util",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/images/logo.png",
+          "imageWidth": 180,
+          "backgroundColor": "#FAF6EF",
+          "dark": {
+            "image": "./assets/images/logo.png",
+            "backgroundColor": "#0D0A12"
+          }
+        }
+      ],
       [
         "expo-image-picker",
         {
