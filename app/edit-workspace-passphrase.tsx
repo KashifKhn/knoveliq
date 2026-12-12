@@ -5,7 +5,8 @@ import { Button, Card, Copy, Field, Notice, Page, SectionHeader } from '@/compon
 import { DetailHeader, Icon, Toggle } from '@/components/shell';
 import { useWorkspace, type ExecutionMode } from '@/features/workspace/state';
 import { WORKSPACE_ICONS } from '@/features/workspace/identity';
-import { disableLock, isLockEnabled } from '@/features/lock/lock';
+import { isLockEnabled } from '@/features/lock/lock';
+import { PILOT_NOTICE, PROVIDER_REQUESTS_ENABLED, VAULT_DELETION_FROZEN } from '@/pilot';
 import { useTheme } from '@/theme';
 
 export default function EditWorkspacePassphrase() {
@@ -16,7 +17,7 @@ export default function EditWorkspacePassphrase() {
   const vaultId = ready ? state.vaultId : null;
   const [name, setName] = useState(ready ? state.workspaceName : '');
   const [icon, setIcon] = useState(ready ? state.workspaceIcon : WORKSPACE_ICONS[1]?.value ?? 'book');
-  const [mode, setMode] = useState<ExecutionMode>(ready ? state.mode : 'sealed');
+  const [mode, setMode] = useState<ExecutionMode>(ready ? (PROVIDER_REQUESTS_ENABLED ? state.mode : 'sealed') : 'sealed');
   const [lockEnabled, setLockEnabled] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -31,14 +32,7 @@ export default function EditWorkspacePassphrase() {
   useFocusEffect(useCallback(() => { refresh(); return () => undefined; }, [refresh]));
 
   function onToggleLock(next: boolean) {
-    if (next) {
-      router.push('/set-change-vault-pin');
-      return;
-    }
-    Alert.alert('Disable the vault PIN?', 'The app will open without asking for a PIN. Your storage stays encrypted either way.', [
-      { text: 'Cancel', style: 'cancel' },
-      { text: 'Disable', style: 'destructive', onPress: () => { if (vaultId) void disableLock(vaultId).then(refresh); } },
-    ]);
+    router.push(next ? '/set-change-vault-pin' : '/applock');
   }
 
   function onDelete() {
@@ -72,6 +66,8 @@ export default function EditWorkspacePassphrase() {
   return <Page contentStyle={styles.page}>
     <DetailHeader title="Edit Workspace" onBack={back} right={<Text style={[styles.badge, { color: colors.sealed, backgroundColor: colors.primaryContainer, borderColor: colors.gold }]}>{mode === 'sealed' ? 'Sealed' : 'Open'}</Text>} />
 
+    {(!PROVIDER_REQUESTS_ENABLED || VAULT_DELETION_FROZEN) && <Notice message={PILOT_NOTICE} />}
+
     <Field label="Workspace name" value={name} onChangeText={(text) => { setName(text); setError(null); }} placeholder="e.g. Client Research" autoCapitalize="sentences" />
 
     <View style={styles.group}>
@@ -88,7 +84,7 @@ export default function EditWorkspacePassphrase() {
       </View>
     </View>
 
-    <View style={styles.group}>
+    {PROVIDER_REQUESTS_ENABLED && <View style={styles.group}>
       <Copy variant="label" muted>Default privacy mode</Copy>
       {([['sealed', 'Sealed (on-device only)', 'Block all external providers in this vault.'],
         ['cloud', 'Allow approved providers', 'Permit Open mode with exact-payload preview.']] as const).map(([value, label, description]) => {
@@ -103,14 +99,14 @@ export default function EditWorkspacePassphrase() {
           <Text style={[styles.radio, { color: selected ? colors.sealed : colors.textMuted }]}>{selected ? '◉' : '○'}</Text>
         </Pressable>;
       })}
-    </View>
+    </View>}
 
     <Card style={styles.lockCard}>
       <View style={styles.lockRow}>
         <Icon name="fingerprint" size={22} color={colors.accent} />
         <View style={styles.modeMain}>
           <Text style={[styles.modeLabel, { color: colors.text }]}>Require vault PIN</Text>
-          <Text style={[styles.modeDescription, { color: colors.textVariant }]}>Ask for this vault’s PIN when the app opens</Text>
+          <Text style={[styles.modeDescription, { color: colors.textVariant }]}>Managed in App Lock; changing it requires the current PIN.</Text>
         </View>
         <Toggle value={lockEnabled} onChange={onToggleLock} label="Require vault PIN" />
       </View>
@@ -133,7 +129,7 @@ export default function EditWorkspacePassphrase() {
     {error && <Notice error message={error} />}
     <Button disabled={busy} label="Save workspace changes" onPress={() => void onSave()} />
 
-    <Card style={styles.danger}>
+    {!VAULT_DELETION_FROZEN && <Card style={styles.danger}>
       <View style={styles.lockRow}>
         <Icon name="delete-outline" size={22} color={colors.error} />
         <View style={styles.modeMain}>
@@ -142,7 +138,7 @@ export default function EditWorkspacePassphrase() {
         </View>
         <Button quiet danger label="Delete" onPress={onDelete} />
       </View>
-    </Card>
+    </Card>}
   </Page>;
 }
 

@@ -17,6 +17,8 @@ export function LockGate({ children }: PropsWithChildren) {
   const vaultId = state.status === 'ready' ? state.vaultId : null;
   const workspaceName = state.status === 'ready' ? state.workspaceName : 'your workspace';
   const [checking, setChecking] = useState(true);
+  const [fault, setFault] = useState(false);
+  const [retry, setRetry] = useState(0);
   const [enabled, setEnabled] = useState(false);
   const [locked, setLocked] = useState(false);
   const [pin, setPin] = useState('');
@@ -43,6 +45,7 @@ export function LockGate({ children }: PropsWithChildren) {
     if (!vaultId) return;
     let active = true;
     setChecking(true);
+    setFault(false);
     setEnabled(false);
     setLocked(false);
     setPin('');
@@ -54,11 +57,16 @@ export function LockGate({ children }: PropsWithChildren) {
       setLocked(value);
       setBiometric(status);
       setBiometricEnabled(bioOn);
-    }).catch(() => undefined).finally(() => {
+    }).catch(() => {
+      if (!active) return;
+      setEnabled(true);
+      setLocked(true);
+      setFault(true);
+    }).finally(() => {
       if (active) setChecking(false);
     });
     return () => { active = false; };
-  }, [vaultId]);
+  }, [vaultId, retry]);
 
   useEffect(() => {
     const subscription = AppState.addEventListener('change', (state) => {
@@ -68,9 +76,14 @@ export function LockGate({ children }: PropsWithChildren) {
       }
       if (!vaultId) return;
       void isLockEnabled(vaultId).then((value) => {
+        setFault(false);
         setEnabled(value);
         if (value) setLocked(true);
-      }).catch(() => undefined);
+      }).catch(() => {
+        setEnabled(true);
+        setLocked(true);
+        setFault(true);
+      });
       void Promise.all([biometricStatus(), isBiometricEnabled(vaultId)]).then(([status, bioOn]) => {
         setBiometric(status);
         setBiometricEnabled(bioOn);
@@ -80,6 +93,19 @@ export function LockGate({ children }: PropsWithChildren) {
   }, [enabled, vaultId]);
 
   if (!vaultId) return children;
+  if (fault) return <Page contentStyle={styles.page}>
+    <View style={styles.top}>
+      <Gem size={44} />
+      <View style={styles.heading}>
+        <Text accessibilityRole="header" style={[styles.title, { color: colors.text }]}>Lock could not be verified</Text>
+        <Text style={[styles.caption, { color: colors.textVariant }]}>No workspace data is shown until the vault lock can be checked.</Text>
+      </View>
+    </View>
+    <View style={styles.footer}>
+      <Notice error message="The lock state could not be read. Try again; if this persists, restart the app." />
+      <Button label="Try again" onPress={() => { setFault(false); setChecking(true); setRetry((value) => value + 1); }} />
+    </View>
+  </Page>;
   if (checking) return null;
   if (!enabled || !locked) return children;
 
@@ -110,6 +136,8 @@ export function LockGate({ children }: PropsWithChildren) {
         setThrottle((state) => recordFailure(state, Date.now()));
         setNowTick(Date.now());
       }
+    } catch {
+      setFault(true);
     } finally {
       setBusy(false);
     }

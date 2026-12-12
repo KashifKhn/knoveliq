@@ -1,10 +1,10 @@
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { Alert, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { Button, Card, Copy, Notice, Page, SectionHeader } from '@/components/atelier';
 import { DetailHeader, Tag } from '@/components/shell';
 import { PinPad } from '@/components/pin-keypad';
-import { disableLock, isLockEnabled, setLockPin } from '@/features/lock/lock';
+import { isLockEnabled, setLockPin } from '@/features/lock/lock';
 import { useWorkspace } from '@/features/workspace/state';
 import { useTheme } from '@/theme';
 
@@ -90,13 +90,6 @@ export default function SetChangeVaultPin() {
     void save(value);
   }
 
-  function onDisable() {
-    Alert.alert('Disable the vault PIN?', 'The app will open without asking for a PIN. Your storage stays encrypted either way.', [
-      { text: 'Cancel', style: 'cancel' },
-      { text: 'Disable', style: 'destructive', onPress: () => { if (vaultId) void disableLock(vaultId).then(refresh); } },
-    ]);
-  }
-
   const back = () => (router.canGoBack() ? router.back() : router.replace('/applock'));
   const confirming = step === 'confirm';
 
@@ -114,7 +107,7 @@ export default function SetChangeVaultPin() {
             <Copy muted style={{ textAlign: 'center' }}>Change it with the keypad flow, or disable the lock. Your library remains encrypted either way.</Copy>
           </Card>
           <Button label="Change vault PIN" onPress={() => router.push('/change-vault-pin')} />
-          <Button quiet label="Disable PIN lock" onPress={onDisable} />
+          <Button quiet label="Manage PIN lock" onPress={() => router.push('/applock')} />
         </>
         : <>
           <View style={styles.steps}>
