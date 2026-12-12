@@ -27,7 +27,8 @@ export default function CreateWorkspace() {
     setBusy(true);
     try {
       await createVault(name, icon, mode);
-      if (requireLock) router.replace('/set-change-vault-pin');
+      if (requireLock) setTimeout(() => router.replace('/set-change-vault-pin'), 250);
+      else router.replace('/');
     } catch {
       setError('Could not create the workspace.');
     } finally {

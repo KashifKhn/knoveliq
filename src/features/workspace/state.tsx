@@ -134,18 +134,26 @@ export function WorkspaceProvider({ children }: PropsWithChildren) {
   }
 
   async function createVault(name: string, icon: string, mode: ExecutionMode) {
-    const current = state.status === 'ready' ? state : null;
+    if (state.status !== 'ready') throw new Error('The workspace is still opening.');
+    const current = state;
     const meta = await workspace.vaults.create(name, icon);
     await workspace.vaults.switch(meta.id);
     await workspace.savePreference('onboarded', 'yes');
     await workspace.savePreference('mode', mode);
-    if (current) {
-      await workspace.savePreference('theme', current.theme);
-      await workspace.savePreference('textSize', current.textSize);
-      await workspace.savePreference('reduceMotion', current.reduceMotion ? 'yes' : 'no');
-      if (current.generationModel) await workspace.savePreference('generationModel', current.generationModel);
-    }
-    await load();
+    await workspace.savePreference('theme', current.theme);
+    await workspace.savePreference('textSize', current.textSize);
+    await workspace.savePreference('reduceMotion', current.reduceMotion ? 'yes' : 'no');
+    if (current.generationModel) await workspace.savePreference('generationModel', current.generationModel);
+    await reconcileModels().catch(() => undefined);
+    setState({
+      ...current,
+      onboarded: true,
+      mode,
+      workspaceName: meta.name,
+      workspaceIcon: meta.icon,
+      vaultId: meta.id,
+      vaults: [...current.vaults, meta],
+    });
     return meta.id;
   }
 
