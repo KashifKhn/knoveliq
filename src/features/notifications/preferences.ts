@@ -44,5 +44,5 @@ export async function saveNotificationPreference(key: NotificationPreferenceKey,
 }
 
 export function anyNotificationEnabled(values: NotificationPreferences): boolean {
-  return Object.values(values).some(Boolean);
+  return Object.entries(values).some(([key, value]) => key !== 'hidePreviews' && value);
 }
