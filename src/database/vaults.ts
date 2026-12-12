@@ -1,6 +1,7 @@
 import { getRandomBytesAsync } from 'expo-crypto';
 import { deleteItemAsync, getItemAsync, setItemAsync, WHEN_UNLOCKED_THIS_DEVICE_ONLY } from 'expo-secure-store';
 import { Directory, File, Paths } from 'expo-file-system';
+import { vaultSecretKeys } from './vault-keys';
 import {
   activeVault as pickActive,
   addVault,
@@ -84,6 +85,7 @@ export async function renameVault(id: string, name: string, icon: string): Promi
 async function deleteVaultFiles(meta: VaultMeta): Promise<void> {
   await deleteItemAsync(meta.keyRef).catch(() => undefined);
   await deleteItemAsync(providerKeyRef(meta.id)).catch(() => undefined);
+  for (const ref of vaultSecretKeys(meta.id)) await deleteItemAsync(ref).catch(() => undefined);
   const folder = new Directory(Paths.document, 'SQLite');
   for (const name of [meta.dbFile, `${meta.dbFile}-wal`, `${meta.dbFile}-shm`]) {
     const file = new File(folder, name);

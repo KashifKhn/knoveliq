@@ -5,6 +5,7 @@ import { Button, Card, Copy, Notice, Page, SectionHeader } from '@/components/at
 import { DetailHeader, Tag } from '@/components/shell';
 import { PinPad } from '@/components/pin-keypad';
 import { disableLock, isLockEnabled, setLockPin } from '@/features/lock/lock';
+import { useWorkspace } from '@/features/workspace/state';
 import { useTheme } from '@/theme';
 
 const DEFAULT_LENGTH = 6;
@@ -12,6 +13,8 @@ const DEFAULT_LENGTH = 6;
 export default function SetChangeVaultPin() {
   const router = useRouter();
   const { colors } = useTheme();
+  const { state } = useWorkspace();
+  const vaultId = state.status === 'ready' ? state.vaultId : null;
   const [enabled, setEnabled] = useState<boolean | null>(null);
   const [step, setStep] = useState<'new' | 'confirm'>('new');
   const [length, setLength] = useState(DEFAULT_LENGTH);
@@ -21,8 +24,12 @@ export default function SetChangeVaultPin() {
   const [busy, setBusy] = useState(false);
 
   const refresh = useCallback(() => {
-    void isLockEnabled().then(setEnabled).catch(() => setEnabled(false));
-  }, []);
+    if (!vaultId) {
+      setEnabled(false);
+      return;
+    }
+    void isLockEnabled(vaultId).then(setEnabled).catch(() => setEnabled(false));
+  }, [vaultId]);
   useFocusEffect(useCallback(() => { refresh(); return () => undefined; }, [refresh]));
 
   function reset() {
@@ -49,9 +56,10 @@ export default function SetChangeVaultPin() {
   }
 
   async function save(pin: string) {
+    if (!vaultId) return;
     setBusy(true);
     try {
-      await setLockPin(pin);
+      await setLockPin(vaultId, pin);
       router.replace('/applock');
     } catch {
       setError('Could not save the PIN on this device.');
@@ -85,7 +93,7 @@ export default function SetChangeVaultPin() {
   function onDisable() {
     Alert.alert('Disable the vault PIN?', 'The app will open without asking for a PIN. Your storage stays encrypted either way.', [
       { text: 'Cancel', style: 'cancel' },
-      { text: 'Disable', style: 'destructive', onPress: () => { void disableLock().then(refresh); } },
+      { text: 'Disable', style: 'destructive', onPress: () => { if (vaultId) void disableLock(vaultId).then(refresh); } },
     ]);
   }
 
@@ -134,7 +142,7 @@ export default function SetChangeVaultPin() {
 
     <SectionHeader title="About this lock" />
     <Copy muted style={styles.help}>
-      The vault PIN is a convenience lock over already-encrypted SQLCipher storage. It re-arms when the app leaves the foreground, including system pickers. Biometric unlock is not enabled in this build.
+      The vault PIN is a convenience lock over already-encrypted SQLCipher storage. It protects only this workspace and re-arms when the app leaves the foreground. Biometric unlock can be enabled after the PIN is set.
     </Copy>
   </Page>;
 }

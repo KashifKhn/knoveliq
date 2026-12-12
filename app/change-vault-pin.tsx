@@ -5,6 +5,7 @@ import { Button, Card, Copy, Notice, Page } from '@/components/atelier';
 import { DetailHeader, Tag } from '@/components/shell';
 import { PinPad } from '@/components/pin-keypad';
 import { isLockEnabled, setLockPin, verifyLockPin } from '@/features/lock/lock';
+import { useWorkspace } from '@/features/workspace/state';
 import { useTheme } from '@/theme';
 
 const DEFAULT_LENGTH = 6;
@@ -13,6 +14,8 @@ type Step = 'current' | 'new' | 'confirm';
 export default function ChangeVaultPin() {
   const router = useRouter();
   const { colors } = useTheme();
+  const { state } = useWorkspace();
+  const vaultId = state.status === 'ready' ? state.vaultId : null;
   const [enabled, setEnabled] = useState<boolean | null>(null);
   const [step, setStep] = useState<Step>('current');
   const [length, setLength] = useState(DEFAULT_LENGTH);
@@ -22,8 +25,12 @@ export default function ChangeVaultPin() {
   const [busy, setBusy] = useState(false);
 
   const refresh = useCallback(() => {
-    void isLockEnabled().then(setEnabled).catch(() => setEnabled(false));
-  }, []);
+    if (!vaultId) {
+      setEnabled(false);
+      return;
+    }
+    void isLockEnabled(vaultId).then(setEnabled).catch(() => setEnabled(false));
+  }, [vaultId]);
   useFocusEffect(useCallback(() => { refresh(); return () => undefined; }, [refresh]));
 
   function onLength(next: number) {
@@ -48,8 +55,9 @@ export default function ChangeVaultPin() {
         setError('Enter your current PIN (at least 4 digits).');
         return;
       }
+      if (!vaultId) return;
       setBusy(true);
-      const ok = await verifyLockPin(value).catch(() => false);
+      const ok = await verifyLockPin(vaultId, value).catch(() => false);
       setBusy(false);
       if (!ok) {
         setValue('');
@@ -80,9 +88,10 @@ export default function ChangeVaultPin() {
       setError('The PINs did not match. Start again.');
       return;
     }
+    if (!vaultId) return;
     setBusy(true);
     try {
-      await setLockPin(value);
+      await setLockPin(vaultId, value);
       router.replace('/applock');
     } catch {
       setError('Could not save the PIN on this device.');

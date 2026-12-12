@@ -23,6 +23,7 @@ export default function Privacy() {
   const router = useRouter();
   const { colors } = useTheme();
   const { state } = useWorkspace();
+  const vaultId = state.status === 'ready' ? state.vaultId : null;
   const [entries, setEntries] = useState<OutboundRow[]>([]);
   const [localOnly, setLocalOnly] = useState(0);
   const [lockOn, setLockOn] = useState(false);
@@ -34,7 +35,7 @@ export default function Privacy() {
       const [rows, collections, lock] = await Promise.all([
         workspace.audit.list(120),
         workspace.collections.list().catch(() => []),
-        isLockEnabled().catch(() => false),
+        vaultId ? isLockEnabled(vaultId).catch(() => false) : Promise.resolve(false),
       ]);
       setEntries(rows);
       setLocalOnly(collections.filter((collection) => collection.localOnly).length);
@@ -43,7 +44,7 @@ export default function Privacy() {
     } catch {
       setError(true);
     }
-  }, []);
+  }, [vaultId]);
 
   useFocusEffect(useCallback(() => { void refresh(); }, [refresh]));
 

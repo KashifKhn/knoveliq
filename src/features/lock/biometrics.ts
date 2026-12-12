@@ -1,7 +1,7 @@
 import * as LocalAuthentication from 'expo-local-authentication';
 import { deleteItemAsync, getItemAsync, setItemAsync, WHEN_UNLOCKED_THIS_DEVICE_ONLY } from 'expo-secure-store';
+import { vaultBiometricKey } from '@/database/vault-keys';
 
-const ENABLED = 'knoveliq.biometric.enabled';
 const OPTIONS = { keychainAccessible: WHEN_UNLOCKED_THIS_DEVICE_ONLY };
 
 export type BiometricStatus = { available: boolean; enrolled: boolean; label: string };
@@ -24,13 +24,13 @@ export async function biometricStatus(): Promise<BiometricStatus> {
   }
 }
 
-export async function isBiometricEnabled(): Promise<boolean> {
-  return (await getItemAsync(ENABLED).catch(() => null)) === 'yes';
+export async function isBiometricEnabled(vaultId: string): Promise<boolean> {
+  return (await getItemAsync(vaultBiometricKey(vaultId)).catch(() => null)) === 'yes';
 }
 
-export async function setBiometricEnabled(enabled: boolean): Promise<void> {
-  if (enabled) await setItemAsync(ENABLED, 'yes', OPTIONS);
-  else await deleteItemAsync(ENABLED).catch(() => undefined);
+export async function setBiometricEnabled(vaultId: string, enabled: boolean): Promise<void> {
+  if (enabled) await setItemAsync(vaultBiometricKey(vaultId), 'yes', OPTIONS);
+  else await deleteItemAsync(vaultBiometricKey(vaultId)).catch(() => undefined);
 }
 
 export async function authenticateBiometric(reason: string): Promise<boolean> {

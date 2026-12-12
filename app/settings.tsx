@@ -39,6 +39,7 @@ const GB = 1024 * 1024 * 1024;
 
 export default function Settings() {
   const { state, changeMode } = useWorkspace();
+  const vaultId = state.status === 'ready' ? state.vaultId : null;
   const router = useRouter();
   const params = useLocalSearchParams<{ mode?: string }>();
   const { colors } = useTheme();
@@ -54,7 +55,7 @@ export default function Settings() {
         workspace.stats.storage().catch(() => null),
         modelsDiskBytes().catch(() => 0),
         workspace.providers.get().catch(() => undefined),
-        isLockEnabled().catch(() => false),
+        vaultId ? isLockEnabled(vaultId).catch(() => false) : Promise.resolve(false),
       ]);
       if (counts) setStorage({ ...counts, modelBytes });
       setProvider(config ?? null);
@@ -66,7 +67,7 @@ export default function Settings() {
     } catch {
       setDisk(null);
     }
-  }, []);
+  }, [vaultId]);
 
   useFocusEffect(useCallback(() => { reload(); return () => undefined; }, [reload]));
 

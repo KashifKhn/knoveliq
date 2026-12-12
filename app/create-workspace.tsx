@@ -1,11 +1,10 @@
-import { useFocusEffect, useRouter } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { useRouter } from 'expo-router';
+import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Button, Card, Copy, Field, Notice, Page } from '@/components/atelier';
 import { DetailHeader, Icon, Toggle } from '@/components/shell';
 import { useWorkspace, type ExecutionMode } from '@/features/workspace/state';
 import { WORKSPACE_ICONS } from '@/features/workspace/identity';
-import { isLockEnabled } from '@/features/lock/lock';
 import { useTheme } from '@/theme';
 
 export default function CreateWorkspace() {
@@ -17,14 +16,8 @@ export default function CreateWorkspace() {
   const [icon, setIcon] = useState(WORKSPACE_ICONS[1]?.value ?? 'book');
   const [mode, setMode] = useState<ExecutionMode>(ready ? state.mode : 'sealed');
   const [requireLock, setRequireLock] = useState(true);
-  const [lockEnabled, setLockEnabled] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-
-  useFocusEffect(useCallback(() => {
-    void isLockEnabled().then(setLockEnabled).catch(() => setLockEnabled(false));
-    return () => undefined;
-  }, []));
 
   async function onCreate() {
     if (!name.trim()) {
@@ -34,7 +27,7 @@ export default function CreateWorkspace() {
     setBusy(true);
     try {
       await createVault(name, icon, mode);
-      if (requireLock && !lockEnabled) router.replace('/set-change-vault-pin');
+      if (requireLock) router.replace('/set-change-vault-pin');
     } catch {
       setError('Could not create the workspace.');
     } finally {
@@ -86,7 +79,7 @@ export default function CreateWorkspace() {
         <Icon name="fingerprint" size={22} color={colors.accent} />
         <View style={styles.modeMain}>
           <Text style={[styles.modeLabel, { color: colors.text }]}>Require a vault PIN</Text>
-          <Text style={[styles.modeDescription, { color: colors.textVariant }]}>{lockEnabled ? 'A PIN is already set for this vault.' : 'Set a 4, 6, or 8 digit PIN after creating.'}</Text>
+          <Text style={[styles.modeDescription, { color: colors.textVariant }]}>Set a 4, 6, or 8 digit PIN for this new vault after creating.</Text>
         </View>
         <Toggle value={requireLock} onChange={setRequireLock} label="Require a vault PIN" />
       </View>

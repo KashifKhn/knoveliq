@@ -6,6 +6,7 @@ import { DetailHeader, Tag, Toggle } from '@/components/shell';
 import { disableLock, isLockEnabled, setLockPin, verifyLockPin } from '@/features/lock/lock';
 import { authenticateBiometric, biometricStatus, isBiometricEnabled, setBiometricEnabled, type BiometricStatus } from '@/features/lock/biometrics';
 import { isValidPin } from '@/features/lock/pin';
+import { useWorkspace } from '@/features/workspace/state';
 import { useTheme } from '@/theme';
 
 type Action = 'set' | 'change' | 'disable';
@@ -13,6 +14,9 @@ type Action = 'set' | 'change' | 'disable';
 export default function AppLock() {
   const router = useRouter();
   const { colors } = useTheme();
+  const { state } = useWorkspace();
+  const vaultId = state.status === 'ready' ? state.vaultId : null;
+  const workspaceName = state.status === 'ready' ? state.workspaceName : 'this workspace';
   const [enabled, setEnabled] = useState(false);
   const [action, setAction] = useState<Action | null>(null);
   const [current, setCurrent] = useState('');
@@ -25,12 +29,16 @@ export default function AppLock() {
   const [bioBusy, setBioBusy] = useState(false);
 
   const refresh = useCallback(() => {
-    void Promise.all([isLockEnabled(), biometricStatus(), isBiometricEnabled()]).then(([lock, bio, on]) => {
+    if (!vaultId) {
+      setEnabled(false);
+      return;
+    }
+    void Promise.all([isLockEnabled(vaultId), biometricStatus(), isBiometricEnabled(vaultId)]).then(([lock, bio, on]) => {
       setEnabled(lock);
       setBiometric(bio);
       setBioEnabled(on);
     }).catch(() => setEnabled(false));
-  }, []);
+  }, [vaultId]);
 
   useFocusEffect(useCallback(() => { refresh(); return () => undefined; }, [refresh]));
 
@@ -44,7 +52,7 @@ export default function AppLock() {
   }
 
   async function toggleBiometric(next: boolean) {
-    if (!biometric?.available || !biometric.enrolled) return;
+    if (!vaultId || !biometric?.available || !biometric.enrolled) return;
     if (next) {
       setBioBusy(true);
       const ok = await authenticateBiometric('Confirm biometric unlock');
@@ -54,29 +62,29 @@ export default function AppLock() {
         setMessage('Biometric confirmation was cancelled.');
         return;
       }
-      await setBiometricEnabled(true);
+      await setBiometricEnabled(vaultId, true);
       setBioEnabled(true);
       setError(false);
       setMessage(null);
       return;
     }
-    await setBiometricEnabled(false);
+    await setBiometricEnabled(vaultId, false);
     setBioEnabled(false);
   }
 
   async function apply() {
-    if (!action) return;
+    if (!action || !vaultId) return;
     const pin = next.replace(/\D/g, '');
     const currentPin = current.replace(/\D/g, '');
     if (action === 'disable' || action === 'change') {
-      if (!(await verifyLockPin(currentPin))) {
+      if (!(await verifyLockPin(vaultId, currentPin))) {
         setError(true);
         setMessage('That PIN did not match.');
         return;
       }
     }
     if (action === 'disable') {
-      await disableLock();
+      await disableLock(vaultId);
       setEnabled(false);
       setAction(null);
       return;
@@ -91,7 +99,7 @@ export default function AppLock() {
       setMessage('The PINs do not match.');
       return;
     }
-    await setLockPin(pin);
+    await setLockPin(vaultId, pin);
     setEnabled(true);
     setAction(null);
   }
@@ -100,6 +108,8 @@ export default function AppLock() {
 
   return <Page contentStyle={styles.page}>
     <DetailHeader title="App Lock" onBack={() => (router.canGoBack() ? router.back() : router.replace('/settings'))} />
+
+    <Text style={[styles.rowDescription, { color: colors.textVariant }]}>This PIN protects the active workspace: {workspaceName}.</Text>
 
     <View style={[styles.card, { borderColor: colors.outline, backgroundColor: colors.containerLow }]}>
       <View style={styles.row}>

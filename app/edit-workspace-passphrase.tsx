@@ -13,6 +13,7 @@ export default function EditWorkspacePassphrase() {
   const { colors } = useTheme();
   const { state, changeMode, changeWorkspaceIdentity, deleteVault } = useWorkspace();
   const ready = state.status === 'ready';
+  const vaultId = ready ? state.vaultId : null;
   const [name, setName] = useState(ready ? state.workspaceName : '');
   const [icon, setIcon] = useState(ready ? state.workspaceIcon : WORKSPACE_ICONS[1]?.value ?? 'book');
   const [mode, setMode] = useState<ExecutionMode>(ready ? state.mode : 'sealed');
@@ -21,8 +22,12 @@ export default function EditWorkspacePassphrase() {
   const [busy, setBusy] = useState(false);
 
   const refresh = useCallback(() => {
-    void isLockEnabled().then(setLockEnabled).catch(() => setLockEnabled(false));
-  }, []);
+    if (!vaultId) {
+      setLockEnabled(false);
+      return;
+    }
+    void isLockEnabled(vaultId).then(setLockEnabled).catch(() => setLockEnabled(false));
+  }, [vaultId]);
   useFocusEffect(useCallback(() => { refresh(); return () => undefined; }, [refresh]));
 
   function onToggleLock(next: boolean) {
@@ -32,7 +37,7 @@ export default function EditWorkspacePassphrase() {
     }
     Alert.alert('Disable the vault PIN?', 'The app will open without asking for a PIN. Your storage stays encrypted either way.', [
       { text: 'Cancel', style: 'cancel' },
-      { text: 'Disable', style: 'destructive', onPress: () => { void disableLock().then(refresh); } },
+      { text: 'Disable', style: 'destructive', onPress: () => { if (vaultId) void disableLock(vaultId).then(refresh); } },
     ]);
   }
 
@@ -105,7 +110,7 @@ export default function EditWorkspacePassphrase() {
         <Icon name="fingerprint" size={22} color={colors.accent} />
         <View style={styles.modeMain}>
           <Text style={[styles.modeLabel, { color: colors.text }]}>Require vault PIN</Text>
-          <Text style={[styles.modeDescription, { color: colors.textVariant }]}>Ask to authenticate when the app opens</Text>
+          <Text style={[styles.modeDescription, { color: colors.textVariant }]}>Ask for this vault’s PIN when the app opens</Text>
         </View>
         <Toggle value={lockEnabled} onChange={onToggleLock} label="Require vault PIN" />
       </View>

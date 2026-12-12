@@ -6,12 +6,16 @@ import { isLockEnabled, verifyLockPin } from '@/features/lock/lock';
 import { authenticateBiometric, biometricStatus, isBiometricEnabled, type BiometricStatus } from '@/features/lock/biometrics';
 import { MAX_PIN, MIN_PIN } from '@/features/lock/pin';
 import { EMPTY_THROTTLE, blockedSeconds, recordFailure } from '@/features/lock/throttle';
+import { useWorkspace } from '@/features/workspace/state';
 import { useTheme } from '@/theme';
 
 const KEYS = [['1', '2', '3'], ['4', '5', '6'], ['7', '8', '9']] as const;
 
 export function LockGate({ children }: PropsWithChildren) {
   const { colors } = useTheme();
+  const { state } = useWorkspace();
+  const vaultId = state.status === 'ready' ? state.vaultId : null;
+  const workspaceName = state.status === 'ready' ? state.workspaceName : 'your workspace';
   const [checking, setChecking] = useState(true);
   const [enabled, setEnabled] = useState(false);
   const [locked, setLocked] = useState(false);
@@ -36,8 +40,15 @@ export function LockGate({ children }: PropsWithChildren) {
   }, [throttle.blockedUntil]);
 
   useEffect(() => {
+    if (!vaultId) return;
     let active = true;
-    void Promise.all([isLockEnabled(), biometricStatus(), isBiometricEnabled()]).then(([value, status, bioOn]) => {
+    setChecking(true);
+    setEnabled(false);
+    setLocked(false);
+    setPin('');
+    setError(false);
+    setThrottle(EMPTY_THROTTLE);
+    void Promise.all([isLockEnabled(vaultId), biometricStatus(), isBiometricEnabled(vaultId)]).then(([value, status, bioOn]) => {
       if (!active) return;
       setEnabled(value);
       setLocked(value);
@@ -47,7 +58,7 @@ export function LockGate({ children }: PropsWithChildren) {
       if (active) setChecking(false);
     });
     return () => { active = false; };
-  }, []);
+  }, [vaultId]);
 
   useEffect(() => {
     const subscription = AppState.addEventListener('change', (state) => {
@@ -55,18 +66,20 @@ export function LockGate({ children }: PropsWithChildren) {
         if (enabled) setLocked(true);
         return;
       }
-      void isLockEnabled().then((value) => {
+      if (!vaultId) return;
+      void isLockEnabled(vaultId).then((value) => {
         setEnabled(value);
         if (value) setLocked(true);
       }).catch(() => undefined);
-      void Promise.all([biometricStatus(), isBiometricEnabled()]).then(([status, bioOn]) => {
+      void Promise.all([biometricStatus(), isBiometricEnabled(vaultId)]).then(([status, bioOn]) => {
         setBiometric(status);
         setBiometricEnabled(bioOn);
       }).catch(() => undefined);
     });
     return () => subscription.remove();
-  }, [enabled]);
+  }, [enabled, vaultId]);
 
+  if (!vaultId) return children;
   if (checking) return null;
   if (!enabled || !locked) return children;
 
@@ -83,11 +96,11 @@ export function LockGate({ children }: PropsWithChildren) {
   }
 
   async function unlock() {
-    if (busy || wait > 0 || pin.length < MIN_PIN) return;
+    if (!vaultId || busy || wait > 0 || pin.length < MIN_PIN) return;
     setBusy(true);
     setError(false);
     try {
-      if (await verifyLockPin(pin)) {
+      if (await verifyLockPin(vaultId, pin)) {
         setLocked(false);
         setPin('');
         setThrottle(EMPTY_THROTTLE);
@@ -124,7 +137,7 @@ export function LockGate({ children }: PropsWithChildren) {
       <Gem size={44} />
       <View style={styles.heading}>
         <Text accessibilityRole="header" style={[styles.title, { color: colors.text }]}>Knoveliq is locked</Text>
-        <Text style={[styles.caption, { color: colors.textVariant }]}>Enter your vault PIN to open your workspace.</Text>
+        <Text style={[styles.caption, { color: colors.textVariant }]}>Enter the vault PIN for {workspaceName}.</Text>
       </View>
       <View accessible accessibilityLabel={`${pin.length} of ${dotCount} PIN digits entered`} style={styles.dots}>
         {Array.from({ length: dotCount }, (_, index) => <View key={index} style={[styles.dot, {
