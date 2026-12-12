@@ -61,7 +61,7 @@ export default function BackupExport() {
     setMessage(null);
     setError(false);
     try {
-      const response = await getDocumentAsync({ type: '*/*', copyToCacheDirectory: false });
+      const response = await getDocumentAsync({ type: '*/*', copyToCacheDirectory: true });
       if (response.canceled) return;
       const asset = response.assets[0];
       if (!asset) { setError(true); setMessage('No backup file was returned.'); return; }
