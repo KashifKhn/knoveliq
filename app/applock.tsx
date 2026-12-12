@@ -155,7 +155,6 @@ export default function AppLock() {
                   ? 'No fingerprint or face is enrolled. Add one in Android Settings.'
                   : `Unlock with ${biometric.label} when the app opens. Your PIN always works as a fallback.`}
           </Text>
-          {enabled && biometric?.available && biometric.enrolled === false && <Text style={[styles.rowDescription, { color: colors.textVariant }]}>Set a vault PIN first.</Text>}
         </View>
         {enabled && biometric?.available && biometric.enrolled && <Toggle value={bioEnabled} onChange={(next) => void toggleBiometric(next)} label="Biometric unlock" disabled={bioBusy} />}
       </View>
