@@ -112,7 +112,10 @@ export default function Models() {
         <Icon name="chevron-right" size={20} color={colors.textVariant} />
       </Pressable>
     </View> : <View style={styles.section}>
-      {tab === 'available' && <Button quiet label="Browse full catalog" onPress={() => router.push('/models-discover')} />}
+      {tab === 'available' && <>
+        <Notice message="Model downloads are the only network action in this local-only pilot." />
+        <Button quiet label="Browse full catalog" onPress={() => router.push('/models-discover')} />
+      </>}
       {shown.length === 0 && <View style={[styles.card, { borderColor: colors.outline, backgroundColor: colors.containerLow }]}>
         <Text style={[styles.cardTitle, { color: colors.text }]}>No installed models</Text>
         <Text style={[styles.cardMeta, { color: colors.textVariant }]}>Keyword search works without a model. Add one from Available to enable on-device answers.</Text>

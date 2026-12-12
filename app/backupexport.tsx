@@ -4,6 +4,7 @@ import { Alert, StyleSheet, Text, View } from 'react-native';
 import { Button, Dialog, Field, Notice, Page } from '@/components/atelier';
 import { DetailHeader, Icon, SettingsRow, Tag } from '@/components/shell';
 import { useWorkspace } from '@/features/workspace/state';
+import { BACKUP_RESTORE_ENABLED } from '@/pilot';
 import { workspace } from '@/database/workspace';
 import { collectBackup, restoreBackup, type BackupData } from '@/features/backup/backup';
 import { decryptBackup, encryptBackup } from '@/features/backup/crypto';
@@ -58,6 +59,7 @@ export default function BackupExport() {
   }
 
   async function chooseRestoreFile() {
+    if (!BACKUP_RESTORE_ENABLED) return;
     setMessage(null);
     setError(false);
     try {
@@ -76,7 +78,7 @@ export default function BackupExport() {
   }
 
   async function doRestore() {
-    if (!backupText) return;
+    if (!BACKUP_RESTORE_ENABLED || !backupText) return;
     setBusy(true);
     setError(false);
     setMessage(null);
@@ -181,8 +183,9 @@ export default function BackupExport() {
 
     <View style={styles.section}>
       <Text accessibilityRole="header" style={[styles.sectionHeading, { color: colors.text }]}>Restore &amp; portable export</Text>
+      {!BACKUP_RESTORE_ENABLED && <Notice message="In-place restore is disabled in this local-only pilot. Export remains available." />}
       <View style={[styles.card, { borderColor: colors.outline, backgroundColor: colors.containerLow }]}>
-        <SettingsRow label="Restore from backup" description="Import a .knoveliq archive" onPress={() => void chooseRestoreFile()} />
+        {BACKUP_RESTORE_ENABLED && <SettingsRow label="Restore from backup" description="Import a .knoveliq archive" onPress={() => void chooseRestoreFile()} />}
         <SettingsRow label="Export chats as Markdown" description="Plain text notes with citations" onPress={() => void exportMarkdown()} />
         <SettingsRow label="Export workspace JSON" description="Structured metadata and prompts" onPress={() => void exportJson()} last />
       </View>

@@ -6,6 +6,7 @@ import { DetailHeader, Icon, Toggle } from '@/components/shell';
 import { useWorkspace, type ExecutionMode } from '@/features/workspace/state';
 import { WORKSPACE_ICONS } from '@/features/workspace/identity';
 import { useTheme } from '@/theme';
+import { PILOT_NOTICE, VAULT_CREATION_FROZEN } from '@/pilot';
 
 export default function CreateWorkspace() {
   const router = useRouter();
@@ -35,6 +36,11 @@ export default function CreateWorkspace() {
       setBusy(false);
     }
   }
+
+  if (VAULT_CREATION_FROZEN) return <Page contentStyle={styles.page}>
+    <DetailHeader title="Create Workspace" onBack={() => (router.canGoBack() ? router.back() : router.replace('/workspaces'))} />
+    <Notice error message={PILOT_NOTICE} />
+  </Page>;
 
   return <Page contentStyle={styles.page}>
     <DetailHeader title="Create Workspace" onBack={() => (router.canGoBack() ? router.back() : router.replace('/workspaces'))} />

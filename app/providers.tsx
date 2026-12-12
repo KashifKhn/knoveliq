@@ -6,6 +6,7 @@ import { DetailHeader, Icon, Tag } from '@/components/shell';
 import { workspace, type ProviderConfig } from '@/database/workspace';
 import { deleteItemAsync } from 'expo-secure-store';
 import { useTheme } from '@/theme';
+import { PROVIDER_REQUESTS_ENABLED } from '@/pilot';
 
 export default function Providers() {
   const router = useRouter();
@@ -32,6 +33,11 @@ export default function Providers() {
       } },
     ]);
   }
+
+  if (!PROVIDER_REQUESTS_ENABLED) return <Page contentStyle={styles.page}>
+    <DetailHeader title="Providers & API keys" onBack={() => router.canGoBack() ? router.back() : router.replace('/models')} />
+    <Notice error message="Remote providers and connection tests are disabled in this local-only pilot." />
+  </Page>;
 
   return <Page contentStyle={styles.page}>
     <DetailHeader title="Providers & API keys" onBack={() => router.canGoBack() ? router.back() : router.replace('/models')} />

@@ -5,6 +5,7 @@ import { Button, Notice, Page } from '@/components/atelier';
 import { DetailHeader, Icon, Tag } from '@/components/shell';
 import { workspace, type ProviderConfig } from '@/database/workspace';
 import { useTheme } from '@/theme';
+import { PROVIDER_REQUESTS_ENABLED } from '@/pilot';
 
 export default function HomeServer() {
   const router = useRouter();
@@ -19,6 +20,11 @@ export default function HomeServer() {
   useFocusEffect(useCallback(() => { refresh(); return () => undefined; }, [refresh]));
 
   const configured = provider?.kind === 'home';
+
+  if (!PROVIDER_REQUESTS_ENABLED) return <Page contentStyle={styles.page}>
+    <DetailHeader title="Home network server" onBack={() => router.canGoBack() ? router.back() : router.replace('/providers')} />
+    <Notice error message="Home network mode is disabled in this local-only pilot." />
+  </Page>;
 
   return <Page contentStyle={styles.page}>
     <DetailHeader title="Home network server" onBack={() => router.canGoBack() ? router.back() : router.replace('/providers')}

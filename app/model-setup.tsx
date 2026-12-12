@@ -6,6 +6,7 @@ import { Button, Notice, Page, Progress } from '@/components/atelier';
 import { DetailHeader, Icon, Tag } from '@/components/shell';
 import { useModels } from '@/features/models/useModels';
 import { useTheme } from '@/theme';
+import { PROVIDER_REQUESTS_ENABLED } from '@/pilot';
 
 const GB = 1024 * 1024 * 1024;
 const MB = 1024 * 1024;
@@ -90,7 +91,9 @@ export default function ModelSetup() {
       </Pressable>
     </View>}
 
-    <Button quiet label="Skip for now and use online AI" onPress={() => router.push('/settings?mode=1')} />
+    {PROVIDER_REQUESTS_ENABLED
+      ? <Button quiet label="Skip for now and use online AI" onPress={() => router.push('/settings?mode=1')} />
+      : <Notice message="Online provider setup is disabled in this local-only pilot. Install a local model or continue with keyword search." />}
   </Page>;
 }
 

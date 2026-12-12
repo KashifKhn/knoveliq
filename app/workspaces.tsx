@@ -1,13 +1,14 @@
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { Button, Card, Copy, Page, SectionHeader } from '@/components/atelier';
+import { Button, Card, Copy, Notice, Page, SectionHeader } from '@/components/atelier';
 import { DetailHeader, Icon, Tag } from '@/components/shell';
 import { useWorkspace, type ExecutionMode } from '@/features/workspace/state';
 import { workspaceIconName } from '@/features/workspace/identity';
 import { workspace } from '@/database/workspace';
 import { formatCount } from '@/format';
 import { useTheme } from '@/theme';
+import { PILOT_NOTICE, VAULT_CREATION_FROZEN, VAULT_SWITCHING_FROZEN } from '@/pilot';
 
 const MODE_LABEL: Record<ExecutionMode, string> = { sealed: 'Sealed', cloud: 'Open', home: 'Home network' };
 
@@ -38,6 +39,8 @@ export default function Workspaces() {
   return <Page contentStyle={styles.page}>
     <DetailHeader title="Workspaces" onBack={() => (router.canGoBack() ? router.back() : router.replace('/settings'))}
       right={<Text style={[styles.badge, { color: colors.textVariant, borderColor: colors.outline, backgroundColor: colors.container }]}>{formatCount(vaults.length, 'vault', 'vaults')}</Text>} />
+
+    <Notice message={PILOT_NOTICE} />
 
     <Card style={styles.summary}>
       <Icon name="database-lock" size={22} color={colors.sealed} />
@@ -75,10 +78,12 @@ export default function Workspaces() {
 
     <SectionHeader title="Other workspaces" />
     {others.length === 0
-      ? <Card><Copy muted>Only this vault exists. Create another to keep separate encrypted workspaces on the same device.</Copy></Card>
-      : others.map((vault) => <Pressable key={vault.id} accessibilityRole="button" accessibilityLabel={`Switch to ${vault.name}`}
-        onPress={() => void switchVault(vault.id)}
-        style={({ pressed }) => [styles.otherRow, { borderColor: colors.outline, backgroundColor: colors.containerLow, opacity: pressed ? 0.8 : 1 }]}>
+      ? <Card><Copy muted>{VAULT_CREATION_FROZEN ? 'Only this vault exists. Vault creation and switching are frozen in this pilot.' : 'Only this vault exists. Create another to keep separate encrypted workspaces on the same device.'}</Copy></Card>
+      : others.map((vault) => <Pressable key={vault.id} disabled={VAULT_SWITCHING_FROZEN}
+        accessibilityRole={VAULT_SWITCHING_FROZEN ? undefined : 'button'}
+        accessibilityLabel={`${vault.name}${VAULT_SWITCHING_FROZEN ? ', read-only' : ', switch'}`}
+        onPress={VAULT_SWITCHING_FROZEN ? undefined : () => void switchVault(vault.id)}
+        style={({ pressed }) => [styles.otherRow, { borderColor: colors.outline, backgroundColor: colors.containerLow, opacity: pressed && !VAULT_SWITCHING_FROZEN ? 0.8 : 1 }]}>
         <View style={[styles.iconBox, { borderColor: colors.outline, backgroundColor: colors.container }]}>
           <Icon name={workspaceIconName(vault.icon)} size={22} color={colors.accent} />
         </View>
@@ -86,10 +91,10 @@ export default function Workspaces() {
           <Text numberOfLines={1} style={[styles.name, { color: colors.text }]}>{vault.name}</Text>
           <Text style={[styles.mono, { color: colors.textVariant }]}>Isolated vault</Text>
         </View>
-        <Text style={[styles.switch, { color: colors.accent }]}>Switch</Text>
+        <Text style={[styles.switch, { color: VAULT_SWITCHING_FROZEN ? colors.textVariant : colors.accent }]}>{VAULT_SWITCHING_FROZEN ? 'Read-only' : 'Switch'}</Text>
       </Pressable>)}
 
-    <Button label="Create new workspace" onPress={() => router.push('/create-workspace')} />
+    {!VAULT_CREATION_FROZEN && <Button label="Create new workspace" onPress={() => router.push('/create-workspace')} />}
   </Page>;
 }
 

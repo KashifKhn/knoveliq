@@ -7,6 +7,7 @@ import { workspace } from '@/database/workspace';
 import { getItemAsync, setItemAsync, WHEN_UNLOCKED_THIS_DEVICE_ONLY } from 'expo-secure-store';
 import { approve, GatewayError, payloadDigest, revokeApproval, sendAuthorizedJson } from '@/privacy/gateway';
 import { useTheme } from '@/theme';
+import { PROVIDER_REQUESTS_ENABLED } from '@/pilot';
 
 export default function ProviderAdd() {
   const router = useRouter();
@@ -125,6 +126,11 @@ export default function ProviderAdd() {
       { text: 'Send test', onPress: () => void test() },
     ]);
   }
+
+  if (!PROVIDER_REQUESTS_ENABLED) return <Page contentStyle={styles.page}>
+    <DetailHeader title="Add provider" onBack={() => router.canGoBack() ? router.back() : router.replace('/providers')} />
+    <Notice error message="Remote providers and connection tests are disabled in this local-only pilot." />
+  </Page>;
 
   return <KeyboardAvoidingView style={styles.flex} behavior="padding">
     <Page contentStyle={styles.page}

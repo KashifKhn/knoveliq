@@ -96,7 +96,7 @@ export function WorkspaceHeader({ title, subtitle, right }: { title: string; sub
 }
 
 const SEAL: Record<ExecutionTone, { icon: IconName; text: string }> = {
-  sealed: { icon: 'shield-check-outline', text: 'Sealed · fully offline' },
+  sealed: { icon: 'shield-check-outline', text: 'Sealed · local-only' },
   open: { icon: 'cloud-outline', text: 'Open · cloud AI' },
   home: { icon: 'home-assistant', text: 'Home network' },
 };

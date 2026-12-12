@@ -16,6 +16,7 @@ import { workspace, type CollectionRow, type DocumentStatus } from '@/database/w
 import type { Evidence } from '@/rag/citations';
 import type { CitationHealth } from '@/rag/staleness';
 import { useTheme } from '@/theme';
+import { PROVIDER_REQUESTS_ENABLED } from '@/pilot';
 
 export default function ChatScreen() {
   const router = useRouter();
@@ -226,7 +227,7 @@ export default function ChatScreen() {
       }} />}
       {session.mode !== 'general' && <MenuRow label="Choose sources" description="Control which documents and collections this chat may use."
         onPress={() => { setOptionsOpen(false); setScopeOpen(true); }} />}
-      {session.providerLabel && <MenuRow
+      {PROVIDER_REQUESTS_ENABLED && session.providerLabel && <MenuRow
         label={session.destination === 'provider' ? 'Answer on this device' : 'Send to provider'}
         description={session.destination === 'provider' ? 'Switch back to local generation.' : `Use ${session.providerLabel} for the next approved request.`}
         onPress={() => { session.setDestination(session.destination === 'provider' ? 'local' : 'provider'); setOptionsOpen(false); }} />}
@@ -314,14 +315,15 @@ export default function ChatScreen() {
         label={`${session.destination === 'local' && option.id === session.activeGeneration ? '✓ ' : ''}${option.name}`}
         description={option.id}
         onPress={() => { void session.chooseGeneration(option.id); session.setDestination('local'); setModelOpen(false); }} />)}
-      {session.providerLabel && <>
+      {PROVIDER_REQUESTS_ENABLED && session.providerLabel && <>
         <Text style={[styles.sectionLabel, { color: colors.textVariant }]}>External provider</Text>
         <MenuRow label={`${session.destination === 'provider' ? '✓ ' : ''}${session.providerLabel}`}
           description="Send the next approved request to this provider; local-only material stays excluded."
           onPress={() => { session.setDestination('provider'); setModelOpen(false); }} />
       </>}
+      {!PROVIDER_REQUESTS_ENABLED && <Notice message="Local-only pilot: answers run on this device only." />}
       <Button quiet label="Manage models" onPress={() => { setModelOpen(false); router.push('/models'); }} />
-      {session.providerLabel && <Button quiet label="Manage providers" onPress={() => { setModelOpen(false); router.push('/providers'); }} />}
+      {PROVIDER_REQUESTS_ENABLED && session.providerLabel && <Button quiet label="Manage providers" onPress={() => { setModelOpen(false); router.push('/providers'); }} />}
       <Button quiet label="Close" onPress={() => setModelOpen(false)} />
     </Dialog>
 

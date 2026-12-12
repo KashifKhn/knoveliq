@@ -5,6 +5,7 @@ import { workspace, type MessageRow } from '@/database/workspace';
 import { catalogEntry } from '@/models/catalog';
 import { llmEngine, type EngineModel } from '@/engines/llm';
 import { buildPrompt, abstainMessage, type ChatMode, type PromptTurn } from '@/chat/prompt';
+import { PROVIDER_REQUESTS_ENABLED } from '@/pilot';
 import { selectHistory, type HistoryTurn } from '@/chat/history';
 import { contextCharBudget, fitEvidence, fitHistory } from '@/chat/budget';
 import { chooseGenerationModel } from './model-selection';
@@ -314,7 +315,7 @@ export function useChatSession() {
         void persistFinal({ role: 'assistant', content: abstainMessage, state: 'complete', model: null, destination: 'local', restricted: false, evidence: [], retrieved: [] });
         return;
       }
-      const wantsProvider = destination === 'provider' && providerLabel !== null && !isSealed();
+      const wantsProvider = PROVIDER_REQUESTS_ENABLED && destination === 'provider' && providerLabel !== null && !isSealed();
       if (wantsProvider) {
         const provider = await workspace.providers.get();
         if (!provider) throw new Error('No provider is configured.');

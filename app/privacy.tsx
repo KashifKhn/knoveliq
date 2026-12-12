@@ -59,7 +59,7 @@ export default function Privacy() {
   }
 
   const mode = state.status === 'ready' ? state.mode : 'sealed';
-  const modeLabel = mode === 'sealed' ? 'Sealed · fully offline' : mode === 'cloud' ? 'Open · cloud AI' : 'Home network';
+  const modeLabel = mode === 'sealed' ? 'Sealed · local-only' : mode === 'cloud' ? 'Open · cloud AI' : 'Home network';
 
   return <Page contentStyle={styles.page}>
     <ScreenHeader title="Privacy Center" onBack={() => (router.canGoBack() ? router.back() : router.replace('/settings'))} />
