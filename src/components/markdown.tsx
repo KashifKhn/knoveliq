@@ -128,7 +128,7 @@ export const Markdown = memo(function Markdown({ content, sources = NO_SOURCES, 
   }), [colors]);
 
   return <EnrichedMarkdownText
-    markdown={content || '…'}
+    markdown={markdown || '…'}
     markdownStyle={markdownStyle}
     containerStyle={{ width: '100%' }}
     flavor="github"
