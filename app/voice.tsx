@@ -12,6 +12,7 @@ export default function VoiceScreen() {
   const { colors, dark } = useTheme();
   const { model, modelLoading, state, pick, stop, updateText, reset, startChat, saveNote } = useVoice();
   const [message, setMessage] = useState<string | null>(null);
+  const [messageError, setMessageError] = useState(false);
   const busy = state.status === 'picking' || state.status === 'transcribing';
 
   async function ask() {
@@ -23,7 +24,8 @@ export default function VoiceScreen() {
   async function note() {
     if (state.status !== 'ready') return;
     const saved = await saveNote(state.text);
-    setMessage(saved ? 'Transcript saved to Study → Notes.' : null);
+    setMessageError(!saved);
+    setMessage(saved ? 'Transcript saved to Study → Notes.' : 'Could not save the transcript. Try again.');
   }
 
   const status = modelLoading ? 'Preparing model…'
@@ -59,7 +61,7 @@ export default function VoiceScreen() {
       <Button quiet label="Open Models" onPress={() => router.push('/models')} />
     </>}
 
-    {message && <Notice message={message} />}
+    {message && <Notice error={messageError} message={message} />}
     {state.status === 'error' && <Notice error message={state.message} />}
     {state.status === 'transcribing' && <Notice message={`Transcribing ${state.fileName} on this device…`} />}
 

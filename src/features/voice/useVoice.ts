@@ -83,8 +83,12 @@ export function useVoice() {
   const saveNote = useCallback(async (text: string): Promise<boolean> => {
     const trimmed = text.trim();
     if (!trimmed) return false;
-    await workspace.notes.create(`Voice transcript · ${new Date().toLocaleString()}`.slice(0, 80), trimmed).catch(() => undefined);
-    return true;
+    try {
+      await workspace.notes.create(`Voice transcript · ${new Date().toLocaleString()}`.slice(0, 80), trimmed);
+      return true;
+    } catch {
+      return false;
+    }
   }, []);
 
   return { model, modelLoading, state, pick, stop, updateText, reset, startChat, saveNote };
