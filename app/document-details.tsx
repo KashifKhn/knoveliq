@@ -119,11 +119,11 @@ export default function DocumentDetails() {
           <View style={styles.rowMain}>
             <Icon name="lock-outline" size={22} color={colors.sealed} />
             <View style={styles.rowText}>
-              <Text style={[styles.rowLabel, { color: colors.text }]}>Local-only file</Text>
-              <Text style={[styles.rowDescription, { color: colors.textVariant }]}>Never included in approved remote requests.</Text>
+              <Text style={[styles.rowLabel, { color: colors.text }]}>{document.localOnly ? 'Local-only file' : 'Available to approved requests'}</Text>
+              <Text style={[styles.rowDescription, { color: colors.textVariant }]}>{document.localOnly ? 'Never included in approved remote requests.' : 'Included only after you approve an exact remote request.'}</Text>
             </View>
           </View>
-          <Toggle label="Local-only file" value={document.localOnly}
+          <Toggle label="Local-only" value={document.localOnly}
             onChange={(value) => void library.toggleLocalOnly(document.id, value)} />
         </View>
       </View>

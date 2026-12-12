@@ -1,6 +1,6 @@
 import { useLocalSearchParams, useRouter, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Button, Dialog, Field, MenuRow, Notice, Page } from '@/components/atelier';
 import { Icon, PreviewRow, Tag } from '@/components/shell';
 import { workspace, type DocumentRow } from '@/database/workspace';
@@ -106,7 +106,10 @@ export default function CollectionScreen() {
           subtitle={document.excerpt?.slice(0, 80) || 'Document'}
           onPress={() => router.push({ pathname: '/document/[id]', params: { id: String(document.id) } })}
           trailingNode={<Pressable accessibilityRole="button" accessibilityLabel={`Remove ${document.name} from collection`} hitSlop={8}
-            onPress={() => { void workspace.collections.removeDocument(id, document.id).then(reload); }} style={styles.removeButton}>
+            onPress={() => Alert.alert('Remove document?', `Removes ${document.name} from this collection. The file stays in your library.`, [
+              { text: 'Cancel', style: 'cancel' },
+              { text: 'Remove', style: 'destructive', onPress: () => void workspace.collections.removeDocument(id, document.id).then(reload) },
+            ])} style={styles.removeButton}>
             <Icon name="close" size={18} color={colors.textVariant} />
           </Pressable>} />)}
     </View>
@@ -132,7 +135,13 @@ export default function CollectionScreen() {
           void workspace.collections.setLocalOnly(id, next).catch(() => setLocalOnly(!next));
         }} />
       <MenuRow label="Delete collection" danger description="Keeps the documents and only removes this grouping."
-        onPress={() => { setOptionsOpen(false); void workspace.collections.delete(id).then(() => router.replace('/library')); }} />
+        onPress={() => {
+          setOptionsOpen(false);
+          Alert.alert('Delete collection?', 'Keeps the documents and only removes this grouping.', [
+            { text: 'Cancel', style: 'cancel' },
+            { text: 'Delete', style: 'destructive', onPress: () => void workspace.collections.delete(id).then(() => router.replace('/library')) },
+          ]);
+        }} />
     </Dialog>
 
     <Dialog visible={renameOpen} title="Rename collection" onClose={() => setRenameOpen(false)}>

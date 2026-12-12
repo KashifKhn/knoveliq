@@ -5,7 +5,7 @@ import { Icon, type IconName } from '@/components/shell';
 import { useTheme } from '@/theme';
 
 const OPTIONS: readonly { icon: IconName; title: string; description: string }[] = [
-  { icon: 'upload-outline', title: 'Choose files', description: 'PDF, Markdown, TXT or DOCX from your device.' },
+  { icon: 'upload-outline', title: 'Choose files', description: 'PDF, Markdown or TXT from your device.' },
   { icon: 'camera-outline', title: 'Scan with camera', description: 'On-device OCR extracts text from printed pages.' },
 ];
 

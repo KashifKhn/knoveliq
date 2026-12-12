@@ -1,6 +1,6 @@
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Button, Notice, Page } from '@/components/atelier';
 import { DetailHeader, Icon, type IconName } from '@/components/shell';
 import { workspace, type BookmarkRow, type HighlightRow } from '@/database/workspace';
@@ -104,13 +104,18 @@ export default function DocumentBookmarks() {
     {(tab === 'highlights' ? highlights : bookmarks).map((entry) => {
       const locator = 'start' in entry ? entry.start : entry.locator;
       const page = partIndexForLocator(parts, locator) + 1;
+      const kind = 'start' in entry ? 'highlight' : 'bookmark';
       const remove = 'start' in entry
         ? () => { void workspace.highlights.remove(entry.id).then(refresh); }
         : () => { void workspace.bookmarks.remove(entry.id).then(refresh); };
+      const askRemove = () => Alert.alert(`Remove ${kind}?`, 'This removes the saved passage from this device. It cannot be undone.', [
+        { text: 'Cancel', style: 'cancel' },
+        { text: 'Remove', style: 'destructive', onPress: remove },
+      ]);
       return <View key={entry.id} style={[styles.card, { borderColor: colors.outline, backgroundColor: colors.containerLow }]}>
         <View style={styles.cardTop}>
           <Text style={[styles.mono, { color: colors.accent }]} numberOfLines={1}>p. {page}</Text>
-          <Pressable accessibilityRole="button" accessibilityLabel="Remove saved passage" hitSlop={8} onPress={remove}>
+          <Pressable accessibilityRole="button" accessibilityLabel="Remove saved passage" hitSlop={8} onPress={askRemove}>
             <Icon name="delete-outline" size={18} color={colors.textVariant} />
           </Pressable>
         </View>

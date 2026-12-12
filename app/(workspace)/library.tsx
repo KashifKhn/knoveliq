@@ -1,6 +1,6 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { Alert, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { Button, Card, Chip, Copy, Dialog, EmptyState, Field, MenuRow, Notice, Page, Progress } from '@/components/atelier';
 import { CollectionTile, Icon, IconButton, PreviewRow, SearchField, SectionRow, SoftChip, Toggle, WorkspaceHeader } from '@/components/shell';
 import { useLibrary, type ImportItem } from '@/features/library/useLibrary';
@@ -151,7 +151,14 @@ export default function Library() {
           onPress={() => { void library.toggleLocalOnly(menuFor.id, !menuFor.localOnly); setMenuFor(null); }} />
         <MenuRow label="Reindex" description="Rebuild keyword and semantic indexes." onPress={() => { void library.reindex(menuFor.id); setMenuFor(null); }} />
         <MenuRow label="Delete document" danger description="Removes the document everywhere, including collections and chat references."
-          onPress={() => { void library.remove(menuFor.id); setMenuFor(null); }} />
+          onPress={() => {
+            const target = menuFor;
+            setMenuFor(null);
+            Alert.alert('Delete document?', `${target.name} is removed everywhere, including collections and chat references.`, [
+              { text: 'Cancel', style: 'cancel' },
+              { text: 'Delete', style: 'destructive', onPress: () => void library.remove(target.id) },
+            ]);
+          }} />
       </>}
     </Dialog>
 
