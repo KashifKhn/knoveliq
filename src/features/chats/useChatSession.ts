@@ -288,7 +288,7 @@ export function useChatSession() {
     }
   }, [beginStream, endStream, generationEntry, patchMessage, persistFinal]);
 
-  const send = useCallback(async (text: string) => {
+  const send = useCallback(async (text: string, options?: { regenerate?: boolean; prior?: UiMessage[] }) => {
     if (streamingRef.current || !text.trim()) return;
     streamingRef.current = true;
     setStreaming(true);
@@ -298,10 +298,12 @@ export function useChatSession() {
     memoryRef.current = savedMemories.map((item) => item.body);
     setMemoryCount(savedMemories.length);
     const trimmed = text.trim();
-    const prior = history();
-    const userMessage = appendMessage({ ...blankMessage(`u${Date.now()}`, 'user'), content: trimmed });
-    const autoTitle = chat && chat.id > 0 && !temporary && ['New chat', 'Document chat', 'Mixed chat'].includes(chat.title);
-    void persistUser(userMessage, autoTitle ? trimmed.slice(0, 48) : undefined);
+    const prior = options?.prior ? selectHistory(options.prior, HISTORY_LIMIT) : history();
+    if (!options?.regenerate) {
+      const userMessage = appendMessage({ ...blankMessage(`u${Date.now()}`, 'user'), content: trimmed });
+      const autoTitle = chat && chat.id > 0 && !temporary && ['New chat', 'Document chat', 'Mixed chat'].includes(chat.title);
+      void persistUser(userMessage, autoTitle ? trimmed.slice(0, 48) : undefined);
+    }
     const assistantKey = `a${Date.now()}`;
     appendMessage(blankMessage(assistantKey, 'assistant'));
     try {
@@ -438,14 +440,9 @@ export function useChatSession() {
     const lastUserIndex = current.map((message) => message.role).lastIndexOf('user');
     const lastUser = lastUserIndex >= 0 ? current[lastUserIndex] : undefined;
     if (!lastUser || streamingRef.current) return;
-    if (current.length > lastUserIndex + 1) {
-      const tailIds = current.slice(lastUserIndex + 1)
-        .map((message) => message.dbId)
-        .filter((id): id is number => typeof id === 'number');
-      if (!temporary && tailIds.length > 0) await workspace.messages.deleteFrom(chat?.id ?? 0, Math.min(...tailIds)).catch(() => undefined);
-      setMessages(current.slice(0, lastUserIndex + 1));
-    }
-    await send(lastUser.content);
+    if (!temporary && lastUser.dbId) await workspace.messages.deleteFrom(chat?.id ?? 0, lastUser.dbId + 1).catch(() => undefined);
+    setMessages(current.slice(0, lastUserIndex + 1));
+    await send(lastUser.content, { regenerate: true, prior: current.slice(0, lastUserIndex) });
   }, [chat, send, temporary]);
 
   const editMessage = useCallback(async (messageKey: string, newText: string) => {
@@ -455,7 +452,7 @@ export function useChatSession() {
     if (!target || streamingRef.current) return;
     if (!temporary && target.dbId) await workspace.messages.deleteFrom(chat?.id ?? 0, target.dbId).catch(() => undefined);
     setMessages(current.slice(0, index));
-    await send(newText.trim());
+    await send(newText.trim(), { prior: current.slice(0, index) });
   }, [chat, send, temporary]);
 
   const deleteChat = useCallback(async () => {
