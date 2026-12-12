@@ -1,6 +1,6 @@
 import { useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { Paths } from 'expo-file-system';
 import { Button, Notice, Page, Progress } from '@/components/atelier';
@@ -44,12 +44,19 @@ export default function Models() {
 
   const installedModels = models.filter((view) => view.installed);
   const shown = tab === 'available' ? models.filter((view) => !view.installed)
-    : tab === 'installed' ? [...models].sort((a, b) => Number(b.installed) - Number(a.installed))
+    : tab === 'installed' ? installedModels
       : [];
   const modelBytes = installedModels.reduce((sum, view) => sum + view.entry.size, 0);
   const modelGB = (modelBytes / GB).toFixed(1);
   const totalGB = disk ? Math.round(disk.total / GB) : 0;
   const ratio = disk && disk.total > 0 ? Math.min(1, modelBytes / disk.total) : 0;
+
+  function confirmRemove(entry: CatalogEntry) {
+    Alert.alert('Delete model?', `Removes ${entry.name} and its embeddings from this device.`, [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Delete', style: 'destructive', onPress: () => void remove(entry) },
+    ]);
+  }
 
   return <Page tabs contentStyle={styles.content}>
     <WorkspaceHeader title="Models" right={<IconButton name="download" label="Downloads" onPress={() => router.push('/downloads')} />} />
@@ -145,7 +152,7 @@ export default function Models() {
               {!installed && !downloading && <GoldButton label="Download" onPress={() => void download(entry)} />}
               {phase.status === 'downloading' && <OutlineButton label="Cancel" onPress={() => cancel(entry)} />}
               {installed && entry.purpose === 'generation' && !isDefault && <GoldButton label="Use for chat" onPress={() => void chooseDefault(entry)} />}
-              {installed && <OutlineButton label="Delete" tone="error" onPress={() => void remove(entry)} />}
+              {installed && <OutlineButton label="Delete" tone="error" onPress={() => confirmRemove(entry)} />}
               <Pressable accessibilityRole="button" accessibilityLabel={`Details for ${entry.name}`} onPress={() => guard(() => router.push({ pathname: '/model/[id]', params: { id: entry.id } }))} hitSlop={8} style={styles.detailsButton}>
                 <Icon name="information-outline" size={18} color={colors.textVariant} />
               </Pressable>

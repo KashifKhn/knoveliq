@@ -1,5 +1,5 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { StyleSheet, Text, View } from 'react-native';
+import { Alert, StyleSheet, Text, View } from 'react-native';
 import { Button, Notice, Page, Progress } from '@/components/atelier';
 import { DetailHeader, Icon, Tag } from '@/components/shell';
 import { useModels } from '@/features/models/useModels';
@@ -50,7 +50,10 @@ export default function ModelDetails() {
         : installed
           ? <View style={styles.footerRow}>
             {entry.purpose === 'generation' && !isDefault && <View style={styles.footerCell}><Button label="Use for chat" onPress={() => void chooseDefault(entry)} /></View>}
-            <View style={styles.footerCell}><Button quiet danger label="Delete model" onPress={() => void remove(entry)} /></View>
+            <View style={styles.footerCell}><Button quiet danger label="Delete model" onPress={() => Alert.alert('Delete model?', `Removes ${entry.name} and its embeddings from this device.`, [
+              { text: 'Cancel', style: 'cancel' },
+              { text: 'Delete', style: 'destructive', onPress: () => void remove(entry) },
+            ])} /></View>
           </View>
           : <Button label={`Download (${sizeGB} GB)`} onPress={() => void download(entry)} />}
     </View>}>
