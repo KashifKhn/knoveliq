@@ -180,7 +180,7 @@ export function useChatSession() {
 
   const history = useCallback((): HistoryTurn[] => selectHistory(messagesRef.current, HISTORY_LIMIT), []);
 
-  const persistUser = useCallback(async (message: UiMessage, title: string) => {
+  const persistUser = useCallback(async (message: UiMessage, title?: string) => {
     if (temporary || !chat || chat.id === 0) return;
     const id = await workspace.messages.add(chat.id, {
       role: message.role,
@@ -196,7 +196,10 @@ export function useChatSession() {
     if (id) {
       patchMessage(message.key, { dbId: id });
       await workspace.chats.touch(chat.id, title).catch(() => undefined);
-      setChat((current) => (current && current.id === chat.id ? { ...current, title } : current));
+      if (title) {
+        const nextTitle = title;
+        setChat((current) => (current && current.id === chat.id ? { ...current, title: nextTitle } : current));
+      }
     }
   }, [chat, patchMessage, temporary]);
 
@@ -297,7 +300,8 @@ export function useChatSession() {
     const trimmed = text.trim();
     const prior = history();
     const userMessage = appendMessage({ ...blankMessage(`u${Date.now()}`, 'user'), content: trimmed });
-    void persistUser(userMessage, trimmed.slice(0, 48));
+    const autoTitle = chat && chat.id > 0 && !temporary && ['New chat', 'Document chat', 'Mixed chat'].includes(chat.title);
+    void persistUser(userMessage, autoTitle ? trimmed.slice(0, 48) : undefined);
     const assistantKey = `a${Date.now()}`;
     appendMessage(blankMessage(assistantKey, 'assistant'));
     try {

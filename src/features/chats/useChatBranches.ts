@@ -20,11 +20,11 @@ export function useChatBranches(chatId: number) {
   const createBranch = useCallback(async (title: string) => {
     setBusy(true);
     try {
-      return await workspace.chats.branch(chatId, null, title);
+      return await workspace.chats.branch(chatId, family?.forkMessageId ?? null, title);
     } finally {
       setBusy(false);
     }
-  }, [chatId]);
+  }, [chatId, family?.forkMessageId]);
 
   return { family, error, busy, load, createBranch };
 }

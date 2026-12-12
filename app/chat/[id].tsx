@@ -1,6 +1,6 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { FlatList, KeyboardAvoidingView, Platform, Pressable, ScrollView, Share, StyleSheet, Text, TextInput, ToastAndroid, View } from 'react-native';
+import { Alert, FlatList, KeyboardAvoidingView, Platform, Pressable, ScrollView, Share, StyleSheet, Text, TextInput, ToastAndroid, View } from 'react-native';
 import { File, Paths } from 'expo-file-system';
 import { shareAsync } from 'expo-sharing';
 import * as Clipboard from 'expo-clipboard';
@@ -240,7 +240,13 @@ export default function ChatScreen() {
         onPress={() => { setOptionsOpen(false); void session.archiveChat(); }} />}
       <MenuRow label="Export chat as Markdown" onPress={() => { setOptionsOpen(false); void exportMarkdown(); }} />
       <MenuRow label="Export chat as JSON" onPress={() => { setOptionsOpen(false); void exportChat(); }} />
-      {!session.temporary && <MenuRow label="Delete chat" danger onPress={() => { setOptionsOpen(false); void session.deleteChat(); }} />}
+      {!session.temporary && <MenuRow label="Delete chat" danger onPress={() => {
+        setOptionsOpen(false);
+        Alert.alert('Delete chat?', 'Removes this chat and its messages from this device. It cannot be undone.', [
+          { text: 'Cancel', style: 'cancel' },
+          { text: 'Delete', style: 'destructive', onPress: () => void session.deleteChat() },
+        ]);
+      }} />}
     </Dialog>
 
     <Dialog visible={menuFor !== null} title="Message" onClose={() => setMenuFor(null)}>
