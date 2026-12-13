@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { applyCitations, type Evidence } from '../src/rag/citations.ts';
+import { answerRestriction, applyCitations, type Evidence } from '../src/rag/citations.ts';
 
 const evidence: Evidence[] = [
   { id: 'S1', documentId: 1, documentName: 'alpha.txt', locator: 0, excerpt: 'first' },
@@ -33,4 +33,10 @@ test('empty answer text stays empty', () => {
   const result = applyCitations('', evidence, new Set());
   assert.equal(result.content, '');
   assert.equal(result.used.length, 0);
+});
+
+test('inherits restriction from every provided private source, even when the model omits it', () => {
+  const publicOnly = applyCitations('Only public fact [S1].', evidence, new Set([2]));
+  assert.equal(answerRestriction(evidence, new Set([2]), publicOnly), true);
+  assert.equal(answerRestriction(evidence, new Set(), publicOnly), false);
 });

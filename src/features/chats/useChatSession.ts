@@ -7,10 +7,11 @@ import { llmEngine, type EngineModel } from '@/engines/llm';
 import { buildPrompt, abstainMessage, type ChatMode, type PromptTurn } from '@/chat/prompt';
 import { PROVIDER_REQUESTS_ENABLED } from '@/pilot';
 import { selectHistory, type HistoryTurn } from '@/chat/history';
+import { regeneratePlan } from '@/chat/turns';
 import { contextCharBudget, fitEvidence, fitHistory } from '@/chat/budget';
 import { chooseGenerationModel } from './model-selection';
 import { prepareGeneration, prepareRemote } from '@/chat/orchestrator';
-import { applyCitations, type Evidence } from '@/rag/citations';
+import { answerRestriction, applyCitations, type Evidence } from '@/rag/citations';
 import { approve, isSealed, payloadDigest, revokeApproval } from '@/privacy/gateway';
 import { streamProviderChat, ProviderError } from '@/providers/adapter';
 import { useWorkspace } from '@/features/workspace/state';
@@ -204,7 +205,7 @@ export function useChatSession() {
     }
   }, [chat, patchMessage, temporary]);
 
-  const persistFinal = useCallback(async (values: {
+  const persistFinal = useCallback(async (key: string, values: {
     role: 'assistant';
     content: string;
     state: MessageRow['state'];
@@ -215,9 +216,10 @@ export function useChatSession() {
     retrieved: Evidence[];
   }) => {
     if (temporary || !chat || chat.id === 0) return;
-    await workspace.messages.add(chat.id, { ...values, createdAt: Date.now() }).catch(() => undefined);
+    const id = await workspace.messages.add(chat.id, { ...values, createdAt: Date.now() }).catch(() => null);
+    if (id) patchMessage(key, { dbId: id });
     await workspace.chats.touch(chat.id).catch(() => undefined);
-  }, [chat, temporary]);
+  }, [chat, patchMessage, temporary]);
 
   const runLocal = useCallback(async (input: { question: string; prior: PromptTurn[]; plan: Awaited<ReturnType<typeof prepareGeneration>>; assistantKey: string }) => {
     const entry = generationEntry;
@@ -265,24 +267,25 @@ export function useChatSession() {
       });
       const streamed = contentRef.current.length > text.length ? contentRef.current : text;
       const cited = applyCitations(streamed, evidence, input.plan.localOnly);
+      const restricted = answerRestriction(evidence, input.plan.localOnly, cited);
       const state: MessageRow['state'] = controller.signal.aborted ? 'stopped' : 'complete';
       patchMessage(input.assistantKey, {
         content: cited.content,
         state,
         model: entry.id,
         destination: 'local',
-        restricted: cited.restricted,
+        restricted,
         evidence: cited.used,
         retrieved: evidence,
         unverified: cited.unverified,
       });
-      void persistFinal({ role: 'assistant', content: cited.content, state, model: entry.id, destination: 'local', restricted: cited.restricted, evidence: cited.used, retrieved: evidence });
+      void persistFinal(input.assistantKey, { role: 'assistant', content: cited.content, state, model: entry.id, destination: 'local', restricted, evidence: cited.used, retrieved: evidence });
     } catch (error) {
       patchMessage(input.assistantKey, {
         state: 'failed',
         content: error instanceof Error && error.message ? error.message : 'Generation failed.',
       });
-      void persistFinal({ role: 'assistant', content: error instanceof Error ? error.message : 'Generation failed.', state: 'failed', model: entry.id, destination: 'local', restricted: false, evidence: [], retrieved: [] });
+      void persistFinal(input.assistantKey, { role: 'assistant', content: error instanceof Error ? error.message : 'Generation failed.', state: 'failed', model: entry.id, destination: 'local', restricted: false, evidence: [], retrieved: [] });
     } finally {
       endStream();
       abortRef.current = null;
@@ -312,7 +315,7 @@ export function useChatSession() {
       const plan = await prepareGeneration({ mode: modeRef.current, question: trimmed, documentIds });
       if (plan.abstain) {
         patchMessage(assistantKey, { content: abstainMessage, state: 'complete', destination: 'local' });
-        void persistFinal({ role: 'assistant', content: abstainMessage, state: 'complete', model: null, destination: 'local', restricted: false, evidence: [], retrieved: [] });
+        void persistFinal(assistantKey, { role: 'assistant', content: abstainMessage, state: 'complete', model: null, destination: 'local', restricted: false, evidence: [], retrieved: [] });
         return;
       }
       const wantsProvider = PROVIDER_REQUESTS_ENABLED && destination === 'provider' && providerLabel !== null && !isSealed();
@@ -335,7 +338,7 @@ export function useChatSession() {
         });
         if (!request.ok) {
           patchMessage(assistantKey, { content: request.reason, state: 'failed' });
-          void persistFinal({ role: 'assistant', content: request.reason, state: 'failed', model: provider.model, destination: provider.baseUrl, restricted: false, evidence: [], retrieved: [] });
+          void persistFinal(assistantKey, { role: 'assistant', content: request.reason, state: 'failed', model: provider.model, destination: provider.baseUrl, restricted: false, evidence: [], retrieved: [] });
           return;
         }
         patchMessage(assistantKey, { content: 'Waiting for your approval before anything is sent.', state: 'stopped', destination: request.endpoint, model: provider.model });
@@ -386,7 +389,7 @@ export function useChatSession() {
         if (!(error instanceof Error && error.name === 'AbortError')) {
           const message = error instanceof ProviderError ? error.message : 'The provider request failed.';
           patchMessage(assistantKey, { state: 'failed', content: message });
-          void persistFinal({ role: 'assistant', content: message, state: 'failed', model: pending.providerModel, destination: pending.endpoint, restricted: false, evidence: [], retrieved: [] });
+          void persistFinal(assistantKey, { role: 'assistant', content: message, state: 'failed', model: pending.providerModel, destination: pending.endpoint, restricted: false, evidence: [], retrieved: [] });
           return;
         }
       }
@@ -395,22 +398,23 @@ export function useChatSession() {
         .filter((entry) => !pending.localOnly.has(entry.documentId))
         .map((entry, index) => ({ ...entry, id: `S${index + 1}` }));
       const cited = applyCitations(streamed, sentEvidence, pending.localOnly);
+      const restricted = answerRestriction(sentEvidence, pending.localOnly, cited);
       const state: MessageRow['state'] = controller.signal.aborted ? 'stopped' : 'complete';
       patchMessage(assistantKey, {
         content: cited.content,
         state,
         model: pending.providerModel,
         destination: pending.endpoint,
-        restricted: cited.restricted,
+        restricted,
         evidence: cited.used,
         retrieved: sentEvidence,
         unverified: cited.unverified,
       });
-      void persistFinal({ role: 'assistant', content: cited.content, state, model: pending.providerModel, destination: pending.endpoint, restricted: cited.restricted, evidence: cited.used, retrieved: sentEvidence });
+      void persistFinal(assistantKey, { role: 'assistant', content: cited.content, state, model: pending.providerModel, destination: pending.endpoint, restricted, evidence: cited.used, retrieved: sentEvidence });
     } catch (error) {
       const message = error instanceof Error ? error.message : 'The provider request failed.';
       patchMessage(assistantKey, { content: message, state: 'failed' });
-      void persistFinal({ role: 'assistant', content: message, state: 'failed', model: null, destination: null, restricted: false, evidence: [], retrieved: [] });
+      void persistFinal(assistantKey, { role: 'assistant', content: message, state: 'failed', model: null, destination: null, restricted: false, evidence: [], retrieved: [] });
     } finally {
       endStream();
       streamingRef.current = false;
@@ -424,12 +428,13 @@ export function useChatSession() {
     setConsent(null);
     revokeApproval();
     const content = 'Kept offline. Nothing was sent to any provider.';
-    if (pending && messagesRef.current.some((message) => message.key === pending.assistantKey)) {
-      patchMessage(pending.assistantKey, { content, state: 'stopped', destination: 'local', model: null });
+    const key = pending?.assistantKey ?? `a${Date.now()}`;
+    if (pending && messagesRef.current.some((message) => message.key === key)) {
+      patchMessage(key, { content, state: 'stopped', destination: 'local', model: null });
     } else {
-      appendMessage({ ...blankMessage(`a${Date.now()}`, 'assistant'), content, state: 'stopped', destination: 'local' });
+      appendMessage({ ...blankMessage(key, 'assistant'), content, state: 'stopped', destination: 'local' });
     }
-    void persistFinal({ role: 'assistant', content, state: 'stopped', model: null, destination: 'local', restricted: false, evidence: [], retrieved: [] });
+    void persistFinal(key, { role: 'assistant', content, state: 'stopped', model: null, destination: 'local', restricted: false, evidence: [], retrieved: [] });
   }, [appendMessage, consent, patchMessage, persistFinal]);
 
   const stop = useCallback(() => {
@@ -438,12 +443,17 @@ export function useChatSession() {
 
   const regenerate = useCallback(async () => {
     const current = messagesRef.current;
-    const lastUserIndex = current.map((message) => message.role).lastIndexOf('user');
-    const lastUser = lastUserIndex >= 0 ? current[lastUserIndex] : undefined;
-    if (!lastUser || streamingRef.current) return;
-    if (!temporary && lastUser.dbId) await workspace.messages.deleteFrom(chat?.id ?? 0, lastUser.dbId + 1).catch(() => undefined);
-    setMessages(current.slice(0, lastUserIndex + 1));
-    await send(lastUser.content, { regenerate: true, prior: current.slice(0, lastUserIndex) });
+    const plan = regeneratePlan(current);
+    if (!plan || streamingRef.current) return;
+    const trimmed = current.slice(0, plan.lastUserIndex + 1);
+    if (!temporary && plan.tailIds.length > 0) {
+      await workspace.messages.deleteFrom(chat?.id ?? 0, Math.min(...plan.tailIds)).catch(() => undefined);
+    } else if (!temporary && plan.lastUser.dbId) {
+      await workspace.messages.deleteFrom(chat?.id ?? 0, plan.lastUser.dbId + 1).catch(() => undefined);
+    }
+    messagesRef.current = trimmed;
+    setMessages(trimmed);
+    await send(plan.lastUser.content, { regenerate: true, prior: plan.prior });
   }, [chat, send, temporary]);
 
   const editMessage = useCallback(async (messageKey: string, newText: string) => {
@@ -452,8 +462,10 @@ export function useChatSession() {
     const target = index >= 0 ? current[index] : undefined;
     if (!target || streamingRef.current) return;
     if (!temporary && target.dbId) await workspace.messages.deleteFrom(chat?.id ?? 0, target.dbId).catch(() => undefined);
-    setMessages(current.slice(0, index));
-    await send(newText.trim(), { prior: current.slice(0, index) });
+    const trimmed = current.slice(0, index);
+    messagesRef.current = trimmed;
+    setMessages(trimmed);
+    await send(newText.trim(), { prior: trimmed });
   }, [chat, send, temporary]);
 
   const deleteChat = useCallback(async () => {
