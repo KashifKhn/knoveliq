@@ -30,7 +30,9 @@ test('index matches names and body with literal terms and deduplicates exact ori
   const result = search.get(keywordQuery('Planning: margin "targets"'));
   assert.equal(result?.name, 'Planning.txt');
   assert.match(String(result?.excerpt), /margin targets/);
-  assert.equal(search.all(keywordQuery('margin OR discussions')).length, 0);
+  assert.match(keywordQuery('margin OR discussions'), /"OR"/);
+  assert.equal(search.all(keywordQuery('margin discusses')).length, 2);
+  assert.equal(search.all(keywordQuery('what was the margin target')).length, 1);
   assert.equal(keywordQuery('*:"'), '');
   db.exec('DELETE FROM documents WHERE id = 1');
   assert.equal(search.all(keywordQuery('targets')).length, 0);

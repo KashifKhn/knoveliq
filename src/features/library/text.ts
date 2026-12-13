@@ -1,5 +1,9 @@
 export const MAX_TEXT_BYTES = 256 * 1024;
 
+const TERM = /[\p{L}\p{N}\p{M}]+/gu;
+const IDENTIFIER = /[\p{L}\p{N}]+(?:[-_/][\p{L}\p{N}]+)+/gu;
+const QUOTED = /["“]([^"”]+)["”]/g;
+
 export class WorkspaceError extends Error {}
 
 export function decodeText(bytes: Uint8Array): string {
@@ -18,9 +22,33 @@ export function decodeText(bytes: Uint8Array): string {
   return text;
 }
 
+function phraseFrom(value: string): string | undefined {
+  const normalized = (value.match(TERM) ?? []).join(' ');
+  return normalized ? `"${normalized}"` : undefined;
+}
+
+function identifierPhrase(value: string): string | undefined {
+  return /\d/.test(value) ? phraseFrom(value.replace(/[-_/]/g, ' ')) : undefined;
+}
+
 export function keywordQuery(input: string): string {
-  return (input.slice(0, 256).match(/[\p{L}\p{N}\p{M}]+/gu) ?? [])
-    .slice(0, 12)
-    .map((word) => `"${word}"`)
-    .join(' AND ');
+  const source = input.slice(0, 256);
+  const phrases: string[] = [];
+  const consumed = new Set<string>();
+  for (const match of source.matchAll(QUOTED)) {
+    const value = match[1] ?? '';
+    const phrase = phraseFrom(value);
+    if (phrase) phrases.push(phrase);
+    for (const term of value.match(TERM) ?? []) consumed.add(term.toLowerCase());
+  }
+  for (const match of source.matchAll(IDENTIFIER)) {
+    const phrase = identifierPhrase(match[0]);
+    if (!phrase) continue;
+    phrases.push(phrase);
+    for (const term of match[0].match(TERM) ?? []) consumed.add(term.toLowerCase());
+  }
+  const terms = (source.match(TERM) ?? [])
+    .filter((term) => !consumed.has(term.toLowerCase()))
+    .map((term) => `"${term}"`);
+  return [...new Set([...phrases, ...terms])].slice(0, 12).join(' OR ');
 }

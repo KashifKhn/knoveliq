@@ -198,7 +198,7 @@ test('model catalog rows are keyed by id with purpose metadata', () => {
 
 test('import text helpers still validate on the shared pipeline', () => {
   assert.equal(decodeText(new TextEncoder().encode('ok')), 'ok');
-  assert.equal(keywordQuery('a  b'), '"a" AND "b"');
+  assert.equal(keywordQuery('a  b'), '"a" OR "b"');
 });
 
 test('temporary-style in-memory chats never touch durable tables is enforced by the app layer', () => {
