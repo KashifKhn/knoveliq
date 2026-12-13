@@ -6,6 +6,16 @@ export function similarityFromDistance(distance: number): number {
   return 1 - distance;
 }
 
+export const SCOPE_BATCH = 400;
+
+export function scopeBatches(scopeIds: readonly number[], size = SCOPE_BATCH): number[][] {
+  const batches: number[][] = [];
+  for (let start = 0; start < scopeIds.length; start += size) {
+    batches.push(scopeIds.slice(start, start + size));
+  }
+  return batches;
+}
+
 export function nativeVectorSearchQuery(scopeIds: readonly number[]): string {
   const scope = scopeIds.length === 0 ? '' : ` AND c.document_id IN (${scopeIds.map(() => '?').join(', ')})`;
   return `SELECT chunkId, documentId, distance FROM (

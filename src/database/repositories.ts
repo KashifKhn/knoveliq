@@ -26,7 +26,7 @@ import {
 import { keywordQuery } from '@/features/library/text';
 import type { Chunk } from '@/rag/chunker';
 import type { Evidence } from '@/rag/citations';
-import { nativeVectorSearchQuery } from '@/rag/vector';
+import { nativeVectorSearchQuery, scopeBatches } from '@/rag/vector';
 
 export type DocumentRow = { id: number; name: string; excerpt: string | null };
 export type DocumentStatus = {
@@ -716,9 +716,16 @@ export const embeddings = {
   async nativeSearch(input: { modelId: string; dim: number; vector: Float32Array; scopeIds: readonly number[]; maxDistance: number; limit: number }) {
     const db = await database();
     const bytes = new Uint8Array(input.vector.buffer, input.vector.byteOffset, input.vector.byteLength);
-    return db.getAllAsync<{ chunkId: number; documentId: number; distance: number }>(
-      nativeVectorSearchQuery(input.scopeIds),
-      bytes, input.modelId, input.dim, ...input.scopeIds, input.maxDistance, input.limit);
+    const batches = input.scopeIds.length === 0 ? [[]] : scopeBatches(input.scopeIds);
+    const rows: { chunkId: number; documentId: number; distance: number }[] = [];
+    for (const scopeIds of batches) {
+      rows.push(...await db.getAllAsync<{ chunkId: number; documentId: number; distance: number }>(
+        nativeVectorSearchQuery(scopeIds),
+        bytes, input.modelId, input.dim, ...scopeIds, input.maxDistance, input.limit));
+    }
+    return rows
+      .sort((a, b) => a.distance - b.distance || a.chunkId - b.chunkId)
+      .slice(0, input.limit);
   },
 };
 
