@@ -12,7 +12,7 @@ import { useTheme } from '@/theme';
 import Pdf from 'react-native-pdf';
 
 export default function DocumentScreen() {
-  const { id, locator, end, revision } = useLocalSearchParams<{ id: string; locator?: string; end?: string; revision?: string }>();
+  const { id, locator, end, revision, citation } = useLocalSearchParams<{ id: string; locator?: string; end?: string; revision?: string; citation?: string }>();
   const router = useRouter();
   const { colors, dark, fontScale } = useTheme();
   const revisionNumber = revision === undefined ? undefined : Number(revision);
@@ -24,6 +24,7 @@ export default function DocumentScreen() {
   const { state, partIndex, retry } = useDocument(Number(id), citedStart, citedRevision);
   const listRef = useRef<FlatList<string>>(null);
   const cited = citedStart !== undefined;
+  const fromCitation = citation === '1';
   const historical = state.status === 'ready' && state.document.revision !== state.document.currentRevision;
   const pdf = state.status === 'ready' && isPdf(state.document.mime);
   const [asking, setAsking] = useState(false);
@@ -138,7 +139,7 @@ export default function DocumentScreen() {
     {state.status === 'ready' ? <>
       {cited && <View style={[styles.cited, { borderColor: colors.gold, backgroundColor: colors.primaryContainer }]}>
         <Icon name="link-variant" size={14} color={colors.sealed} />
-        <Text style={[styles.citedText, { color: colors.sealed }]}>Showing the passage this citation pointed to{state.document.revision > 1 || historical ? ` · Revision ${state.document.revision}` : ''}</Text>
+        <Text style={[styles.citedText, { color: colors.sealed }]}>{fromCitation ? 'Showing the passage this citation pointed to' : 'Showing the matching passage'}{state.document.revision > 1 || historical ? ` · Revision ${state.document.revision}` : ''}</Text>
       </View>}
       {historical && <Notice message={`Viewing revision ${state.document.revision}; the current revision is ${state.document.currentRevision}.`} />}
 

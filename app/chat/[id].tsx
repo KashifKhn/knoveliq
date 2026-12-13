@@ -50,6 +50,7 @@ export default function ChatScreen() {
       locator: String(locator),
       ...(end === undefined ? {} : { end: String(end) }),
       ...(revision === undefined ? {} : { revision: String(revision) }),
+      citation: '1',
     } });
   }, [router]);
 
