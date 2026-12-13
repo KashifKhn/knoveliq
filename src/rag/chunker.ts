@@ -1,6 +1,6 @@
 export const CHUNK_TARGET = 900;
 export const CHUNK_OVERLAP = 120;
-export const CHUNKER_VERSION = 'paragraph-v1';
+export const CHUNKER_VERSION = 'paragraph-v2';
 
 export type Chunk = { seq: number; locator: number; text: string };
 
@@ -35,7 +35,7 @@ export function chunkText(text: string): Chunk[] {
 }
 
 function paragraphs(text: string): Segment[] {
-  const separator = /\r?\n[ \t]*\r?\n+/g;
+  const separator = /(?:\r?\n[ \t]*\r?\n+|\r?\n(?=#{1,6}[ \t]))/g;
   const result: Segment[] = [];
   let begin = 0;
   for (let match = separator.exec(text); match; match = separator.exec(text)) {
@@ -53,7 +53,7 @@ function push(result: Segment[], text: string, start: number) {
 
 function bounded(paragraph: Segment): Segment[] {
   if (paragraph.text.length <= CHUNK_TARGET) return [paragraph];
-  const sentences = paragraph.text.match(/[^.!?…\n]+[.!?…]+["')\]]*\s*|[^.!?…\n]+$/g) ?? [paragraph.text];
+  const sentences = paragraph.text.match(/[^.!?…\n]+(?:[.!?…]+["')\]]*|\n|$)/g) ?? [paragraph.text];
   const segments: Segment[] = [];
   let current = '';
   for (const sentence of sentences) {

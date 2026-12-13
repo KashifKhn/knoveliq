@@ -34,5 +34,13 @@ test('skips empty paragraphs and preserves word boundaries', () => {
 });
 
 test('chunker version is stable', () => {
-  assert.equal(CHUNKER_VERSION, 'paragraph-v1');
+  assert.equal(CHUNKER_VERSION, 'paragraph-v2');
+});
+
+test('markdown headings start a new structural segment', () => {
+  const intro = 'intro '.repeat(160);
+  const text = `${intro}\n\n## Renewal terms\n${'The clause continues. '.repeat(60)}`;
+  const chunks = chunkText(text);
+  const heading = text.indexOf('## Renewal terms');
+  assert.ok(chunks.some((chunk) => chunk.locator === heading && chunk.text.includes('## Renewal terms')));
 });
