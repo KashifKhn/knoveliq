@@ -1,5 +1,5 @@
 import { acquireGate, releaseGate } from '@/resources/gate';
-import { chunks, documents, embeddings } from '@/database/repositories';
+import { workspace } from '@/database/workspace';
 import { catalogEntry } from '@/models/catalog';
 import { embeddingEngine } from '@/engines/llm';
 import { chunkText, CHUNKER_VERSION, type Chunk } from './chunker';
@@ -12,24 +12,24 @@ export type IndexProgress = { done: number; total: number };
 export type IndexOutcome = { keywordReady: boolean; embedded: number };
 
 export async function prepareKeywordIndex(documentId: number): Promise<number> {
-  const row = await documents.body(documentId);
+  const row = await workspace.documents.body(documentId);
   if (!row) throw new Error('Document not found.');
   const list: Chunk[] = chunkText(row.body);
-  await chunks.replace(documentId, list, CHUNKER_VERSION, row.revision);
+  await workspace.chunks.replace(documentId, list, CHUNKER_VERSION, row.revision);
   return list.length;
 }
 
 export async function indexEmbeddings(input: { documentId: number; signal?: AbortSignal; onProgress?: (progress: IndexProgress) => void }): Promise<IndexOutcome> {
   const owner = `index:${input.documentId}`;
   const model = await currentEmbeddingModel();
-  const total = await chunks.count(input.documentId);
+  const total = await workspace.chunks.count(input.documentId);
   if (!model || total === 0) return { keywordReady: total > 0, embedded: 0 };
   const entry = catalogEntry(model.id);
   if (!entry?.embeddingDim) return { keywordReady: total > 0, embedded: 0 };
   await acquireGate(owner, input.signal);
   try {
     await embeddingEngine.ensureLoaded({ id: model.id, path: model.path, context: entry.context });
-    const rows = await chunks.documentChunks(input.documentId);
+    const rows = await workspace.chunks.documentChunks(input.documentId);
     let done = 0;
     for (let start = 0; start < rows.length; start += BATCH) {
       if (input.signal?.aborted) throw new Error('Indexing was canceled.');
@@ -38,7 +38,7 @@ export async function indexEmbeddings(input: { documentId: number; signal?: Abor
       for (let index = 0; index < batch.length; index++) {
         const vector = vectors[index];
         const row = batch[index];
-        if (vector && row) await embeddings.upsert(row.chunkId, model.id, entry.embeddingDim, vector);
+        if (vector && row) await workspace.embeddings.upsert(row.chunkId, model.id, entry.embeddingDim, vector);
       }
       done += batch.length;
       input.onProgress?.({ done, total: rows.length });
@@ -55,7 +55,7 @@ export async function reindexEmbeddings(input: { signal?: AbortSignal; onProgres
   if (!model) return { keywordReady: true, embedded: 0 };
   const entry = catalogEntry(model.id);
   if (!entry?.embeddingDim) return { keywordReady: true, embedded: 0 };
-  const rows = await chunks.missingEmbeddings(model.id);
+  const rows = await workspace.chunks.missingEmbeddings(model.id);
   if (rows.length === 0) return { keywordReady: true, embedded: 0 };
   const owner = `reindex:${model.id}`;
   await acquireGate(owner, input.signal);
@@ -69,7 +69,7 @@ export async function reindexEmbeddings(input: { signal?: AbortSignal; onProgres
       for (let index = 0; index < batch.length; index++) {
         const vector = vectors[index];
         const row = batch[index];
-        if (vector && row) await embeddings.upsert(row.chunkId, model.id, entry.embeddingDim, vector);
+        if (vector && row) await workspace.embeddings.upsert(row.chunkId, model.id, entry.embeddingDim, vector);
       }
       done += batch.length;
       input.onProgress?.({ done, total: rows.length });

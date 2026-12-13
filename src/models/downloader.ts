@@ -1,6 +1,6 @@
 import { Directory, File, Paths } from 'expo-file-system';
 import { catalogEntry, type CatalogEntry } from './catalog';
-import { models } from '@/database/repositories';
+import { workspace } from '@/database/workspace';
 import { WorkspaceError } from '@/database/open';
 import { recordOutboundEvent } from '@/privacy/gateway';
 
@@ -61,7 +61,7 @@ export async function downloadModel(input: { entry: CatalogEntry; signal: AbortS
       throw new WorkspaceError('The downloaded file has an unexpected size and was deleted.');
     }
     await partial.move(final, { overwrite: true });
-    await models.install({
+    await workspace.models.install({
       id: entry.id,
       purpose: entry.purpose,
       path: final.uri,
@@ -89,7 +89,7 @@ export async function downloadModel(input: { entry: CatalogEntry; signal: AbortS
 export async function removeModel(id: string): Promise<void> {
   const entry = catalogEntry(id);
   if (entry) tryDelete(modelFile(entry, false));
-  await models.remove(id);
+  await workspace.models.remove(id);
 }
 
 export async function modelsDiskBytes(): Promise<number> {

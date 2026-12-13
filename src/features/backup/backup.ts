@@ -1,4 +1,5 @@
 import { database } from '@/database/open';
+import { enqueueWrite } from '@/database/write-queue';
 import { prepareKeywordIndex, reindexEmbeddings } from '@/rag/indexer';
 import { fromBase64, toBase64 } from './crypto';
 import {
@@ -77,7 +78,7 @@ export async function restoreBackup(data: BackupData): Promise<RestoreSummary> {
   const db = await database();
   const tables = data.tables;
 
-  await db.withTransactionAsync(async () => {
+  await enqueueWrite(() => db.withTransactionAsync(async () => {
     for (const table of DELETE_ORDER) await db.runAsync(`DELETE FROM ${table}`);
 
     for (const persona of tables.personas) {
@@ -138,7 +139,7 @@ export async function restoreBackup(data: BackupData): Promise<RestoreSummary> {
     for (const item of tables.quizItems) {
       await db.runAsync('INSERT INTO quiz_items (id, deck, question, answer, created_at) VALUES (?, ?, ?, ?, ?)', item.id, item.deck, item.question, item.answer, item.created_at);
     }
-  });
+  }));
 
   for (const document of tables.documents) await prepareKeywordIndex(document.id).catch(() => undefined);
   void reindexEmbeddings({}).catch(() => undefined);

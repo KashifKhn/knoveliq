@@ -1,5 +1,4 @@
 import { database, WorkspaceError } from './open';
-import { enqueueWrite } from './write-queue';
 import {
   chatBranchSourceQuery,
   chatBranchMessagesQuery,
@@ -210,7 +209,7 @@ async function importDocument(input: ImportData): Promise<number | null> {
 
 export const documents = {
   async import(input: ImportData) {
-    return enqueueWrite(() => importDocument(input));
+    return importDocument(input);
   },
   async list(query: string) {
     const db = await database();
@@ -268,7 +267,7 @@ export const documents = {
     if (chunks.length === 0) throw new WorkspaceError('This revision has no searchable text.');
     const db = await database();
     let restored = revision;
-    await enqueueWrite(() => db.withTransactionAsync(async () => {
+    await db.withTransactionAsync(async () => {
       const current = await db.getFirstAsync<{
         revision: number;
         body: string;
@@ -300,7 +299,7 @@ export const documents = {
           id, chunk.seq, chunk.locator, chunk.text, chunker, nextRevision);
       }
       restored = nextRevision;
-    }));
+    });
     return restored;
   },
   async original(id: number, revision?: number) {
