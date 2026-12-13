@@ -1,6 +1,7 @@
 import { digest, CryptoDigestAlgorithm } from 'expo-crypto';
 import { fetch } from 'expo/fetch';
 import { consumeApproval } from './approval';
+import { isAllowedEndpoint } from './endpoint';
 import { recordOutboundEvent } from './outbound';
 
 export { approve, revokeApproval } from './approval';
@@ -36,6 +37,10 @@ export async function sendAuthorizedJson(input: { url: string; body: string; hea
     recordOutboundEvent({ destination: input.url, outcome: 'sealed', ...input.meta });
     throw new GatewayError('sealed', 'Sealed mode keeps everything on this device. Nothing was sent.');
   }
+  if (!isAllowedEndpoint(input.url)) {
+    recordOutboundEvent({ destination: input.url, outcome: 'denied', ...input.meta });
+    throw new GatewayError('unauthorized', 'This endpoint is not allowed. Use HTTPS, or a private-network HTTP address for Home mode.');
+  }
   const digest = await payloadDigest(input.body);
   if (!consumeApproval(input.url, digest)) {
     recordOutboundEvent({ destination: input.url, outcome: 'denied', digest, ...input.meta });
@@ -47,6 +52,7 @@ export async function sendAuthorizedJson(input: { url: string; body: string; hea
       headers: { 'Content-Type': 'application/json', ...input.headers },
       body: input.body,
       signal: input.signal,
+      redirect: 'error',
     });
     recordOutboundEvent({ destination: input.url, outcome: 'sent', digest, status: response.status, ...input.meta });
     return response;
