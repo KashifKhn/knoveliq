@@ -6,7 +6,7 @@ import { shareAsync } from 'expo-sharing';
 import { discardCachedFile } from '@/features/media-cache';
 import * as Clipboard from 'expo-clipboard';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
-import { Button, Chip, Copy, Dialog, Field, Gem, MenuRow, Notice, Page } from '@/components/atelier';
+import { Button, Chip, Copy, Dialog, Field, Gem, MenuRow, Notice, Page, ThinkingDots } from '@/components/atelier';
 import { Markdown } from '@/components/markdown';
 import { Icon, SearchField, type IconName } from '@/components/shell';
 import { useChatSession, type UiMessage } from '@/features/chats/useChatSession';
@@ -44,6 +44,16 @@ export default function ChatScreen() {
   const scrollToBottom = useCallback(() => {
     listRef.current?.scrollToEnd({ animated: true });
   }, []);
+
+  const wasStreaming = useRef(false);
+  useEffect(() => {
+    if (wasStreaming.current && !session.streaming) {
+      wasStreaming.current = false;
+      const timer = setTimeout(scrollToBottom, 150);
+      return () => clearTimeout(timer);
+    }
+    wasStreaming.current = session.streaming;
+  }, [scrollToBottom, session.streaming]);
 
   const openSource = useCallback((documentId: number, locator: number, revision?: number, end?: number) => {
     router.push({ pathname: '/document/[id]', params: {
@@ -135,6 +145,7 @@ export default function ChatScreen() {
   const sourceLabel = `${session.scopeCount} ${session.scopeCount === 1 ? 'source' : 'sources'}`;
   const chatPinned = session.chat.pinned;
   const chatId = session.chat.id;
+  const sendDisabled = !session.streaming && !draft.trim();
 
   return <KeyboardAvoidingView style={styles.keyboard} behavior="padding">
     <Page scroll={false} contentStyle={styles.root}>
@@ -181,19 +192,19 @@ export default function ChatScreen() {
       ListEmptyComponent={<View style={styles.empty}>
         <Gem size={36} />
         <Text style={[styles.emptyTitle, { color: colors.text }]}>{session.mode === 'general' ? 'Ask anything.' : 'Ask your documents.'}</Text>
-        <Text style={[styles.emptyBody, { color: colors.textVariant }]}>{session.mode === 'general' ? 'In Sealed mode every answer is generated on this device.' : 'Choose the sources this chat may use, then ask.'}</Text>
+        <Text style={[styles.emptyBody, { color: colors.textVariant }]}>
+          {session.mode === 'general'
+            ? 'In Sealed mode every answer is generated on this device.'
+            : session.scopeCount > 0
+              ? `Grounded in ${sourceLabel}. Answers cite the passages they use.`
+              : 'Choose sources for this chat, then ask a grounded question.'}
+        </Text>
+        {session.mode !== 'general' && session.scopeCount === 0 && <Button quiet label="Choose sources" onPress={() => setScopeOpen(true)} />}
       </View>}
-      ListFooterComponent={session.streaming ? <View style={styles.streamingRow}>
-        <Gem size={20} pulse={!reduceMotion} />
-        <Text style={[styles.body, { color: colors.textVariant, flex: 1 }]}>Reading your sources…</Text>
-        <Pressable accessibilityRole="button" onPress={session.stop} style={[styles.stopButton, { borderColor: colors.outline, backgroundColor: colors.containerLow }]}>
-          <Icon name="stop-circle-outline" size={16} color={colors.text} />
-          <Text style={[styles.stopLabel, { color: colors.text }]}>Stop</Text>
-        </Pressable>
-      </View> : undefined}
       renderItem={({ item, index }) => <MessageRow message={item} health={citationHealth(item)} answeringLabel={answeringLabel}
         streaming={session.streaming && index === session.messages.length - 1}
-        onMenu={setMenuFor} onPreview={setPreview}
+        reduceMotion={Boolean(reduceMotion)} thinkingLabel={session.mode === 'general' ? 'Thinking…' : 'Reading your sources…'}
+        onStop={session.stop} onMenu={setMenuFor} onPreview={setPreview}
         onCopy={() => void copyText(item.content, 'Answer')}
         onRegenerate={() => void session.regenerate()}
         onShare={() => void Share.share({ message: item.content })} />}
@@ -215,9 +226,9 @@ export default function ChatScreen() {
           <Icon name="microphone-outline" size={20} color={colors.textVariant} />
         </Pressable>
         <Pressable accessibilityRole="button" accessibilityLabel={session.streaming ? 'Stop generating' : editing ? 'Update message' : 'Send message'}
-          disabled={!session.streaming && !draft.trim()} onPress={session.streaming ? session.stop : submit}
-          style={[styles.send, { opacity: !session.streaming && !draft.trim() ? 0.5 : 1 }]}>
-          <Svg width="100%" height="100%" style={StyleSheet.absoluteFill}>
+          accessibilityState={{ disabled: sendDisabled }} disabled={sendDisabled} onPress={session.streaming ? session.stop : submit}
+          style={[styles.send, sendDisabled && { backgroundColor: colors.container, borderWidth: 1, borderColor: colors.outline }]}>
+          {!sendDisabled && <Svg width="100%" height="100%" style={StyleSheet.absoluteFill}>
             <Defs>
               <LinearGradient id="sendGold" x1="0%" y1="0%" x2="100%" y2="100%">
                 <Stop offset="0" stopColor="#E8C987" />
@@ -225,8 +236,8 @@ export default function ChatScreen() {
               </LinearGradient>
             </Defs>
             <Rect width="100%" height="100%" rx={16} fill="url(#sendGold)" />
-          </Svg>
-          <Icon name={session.streaming ? 'stop' : 'arrow-up'} size={20} color="#1A1206" />
+          </Svg>}
+          <Icon name={session.streaming ? 'stop' : 'arrow-up'} size={20} color={sendDisabled ? colors.textMuted : '#1A1206'} />
         </Pressable>
       </View>
       {editing && <Pressable accessibilityRole="button" onPress={() => { setEditing(null); setDraft(''); }} hitSlop={8}>
@@ -361,11 +372,14 @@ export default function ChatScreen() {
   </KeyboardAvoidingView>;
 }
 
-function MessageRow({ message, health, answeringLabel, streaming, onMenu, onPreview, onCopy, onRegenerate, onShare }: {
+function MessageRow({ message, health, answeringLabel, streaming, reduceMotion, thinkingLabel, onStop, onMenu, onPreview, onCopy, onRegenerate, onShare }: {
   message: UiMessage;
   health: CitationHealth;
   answeringLabel: string;
   streaming: boolean;
+  reduceMotion: boolean;
+  thinkingLabel: string;
+  onStop: () => void;
   onMenu: (message: UiMessage) => void;
   onPreview: (entry: Evidence) => void;
   onCopy: () => void;
@@ -377,6 +391,7 @@ function MessageRow({ message, health, answeringLabel, streaming, onMenu, onPrev
   const cited = message.evidence;
   const sources = cited.length > 0 ? cited : message.retrieved;
   const modelName = message.model ? catalogEntry(message.model)?.name ?? message.model : answeringLabel;
+  const waiting = streaming && message.content.trim().length === 0;
 
   if (isUser) {
     return <View style={styles.userRow}>
@@ -389,50 +404,63 @@ function MessageRow({ message, health, answeringLabel, streaming, onMenu, onPrev
 
   return <View style={styles.aiBlock}>
     <View style={styles.aiHeader}>
-      <Gem size={22} />
+      <Gem size={22} pulse={streaming && !reduceMotion} />
       <Text style={[styles.aiName, { color: colors.textVariant }]}>Knoveliq</Text>
     </View>
-    <Markdown content={message.content} sources={sources} onPreview={onPreview} streaming={streaming} />
 
-    {message.state === 'stopped' && <Text style={[styles.metaNote, { color: colors.textVariant }]}>Stopped</Text>}
-    {message.state === 'failed' && <Text style={[styles.metaNote, { color: colors.error }]}>This answer could not be generated.</Text>}
-    {message.unverified && <Text style={[styles.metaNote, { color: colors.textVariant }]}>Some cited labels were not in the sources and were removed.</Text>}
-    {message.restricted && <Text style={[styles.metaNote, { color: colors.textVariant }]}>Contains private source content — never sent anywhere.</Text>}
-    {health.stale && <Text style={[styles.metaNote, { color: colors.warning }]}>Source updated: {health.staleNames.join(', ')} changed since this answer.</Text>}
-    {health.conflicting && <Text style={[styles.metaNote, { color: colors.warning }]}>This answer drew on more than one revision of {health.conflictNames.join(', ')}.</Text>}
-    {cited.length === 0 && message.retrieved.length > 0 && <Text style={[styles.metaNote, { color: colors.textVariant }]}>Retrieved sources — the model may not have cited each one.</Text>}
-
-    {sources.length > 0 && <View style={[styles.sources, { borderTopColor: colors.outline }]}>
-      <Text style={[styles.sourcesLabel, { color: colors.textVariant }]}>Sources</Text>
-      <View style={styles.sourceWrap}>
-        {sources.map((entry) => <Pressable key={entry.id} accessibilityRole="button" accessibilityLabel={`Preview source ${entry.documentName}`}
-          onPress={() => onPreview(entry)}
-          style={[styles.sourceChip, { borderColor: colors.outline, backgroundColor: colors.containerLow }]}>
-          <Icon name="file-document-outline" size={14} color={colors.accent} />
-          <Text style={[styles.sourceText, { color: colors.text }]} numberOfLines={1}>{entry.documentName}{entry.locator ? `, offset ${entry.locator}` : ''}</Text>
-        </Pressable>)}
-      </View>
-    </View>}
-
-    <View style={styles.aiFooter}>
-      <Text numberOfLines={1} style={[styles.mono, { color: colors.textVariant, flex: 1 }]}>
-        {message.destination === 'provider' ? 'Sent to provider' : `Answered by ${modelName}`}
-      </Text>
-      <View style={styles.aiActions}>
-        <Pressable accessibilityRole="button" accessibilityLabel="Copy answer" onPress={onCopy} hitSlop={6} style={styles.aiAction}>
-          <Icon name="content-copy" size={18} color={colors.textVariant} />
-        </Pressable>
-        <Pressable accessibilityRole="button" accessibilityLabel="Regenerate answer" onPress={onRegenerate} hitSlop={6} style={styles.aiAction}>
-          <Icon name="refresh" size={18} color={colors.textVariant} />
-        </Pressable>
-        <Pressable accessibilityRole="button" accessibilityLabel="Share answer" onPress={onShare} hitSlop={6} style={styles.aiAction}>
-          <Icon name="share-variant" size={18} color={colors.textVariant} />
-        </Pressable>
-        <Pressable accessibilityRole="button" accessibilityLabel="Answer options" onPress={() => onMenu(message)} hitSlop={6} style={styles.aiAction}>
-          <Icon name="dots-horizontal" size={18} color={colors.textVariant} />
+    {waiting
+      ? <View style={styles.thinkingRow} accessibilityLiveRegion="polite" accessibilityRole="status">
+        <ThinkingDots reduceMotion={reduceMotion} />
+        <Text style={[styles.body, { color: colors.textVariant, flex: 1 }]}>{thinkingLabel}</Text>
+        <Pressable accessibilityRole="button" accessibilityLabel="Stop generating" onPress={onStop} hitSlop={8}
+          style={[styles.stopButton, { borderColor: colors.outline, backgroundColor: colors.containerLow }]}>
+          <Icon name="stop-circle-outline" size={16} color={colors.text} />
+          <Text style={[styles.stopLabel, { color: colors.text }]}>Stop</Text>
         </Pressable>
       </View>
-    </View>
+      : <>
+        <Markdown content={message.content} sources={sources} onPreview={onPreview} streaming={streaming} />
+
+        {message.state === 'stopped' && <Text style={[styles.metaNote, { color: colors.textVariant }]}>Stopped</Text>}
+        {message.state === 'failed' && <Text style={[styles.metaNote, { color: colors.error }]}>This answer could not be generated.</Text>}
+        {message.unverified && <Text style={[styles.metaNote, { color: colors.textVariant }]}>Some cited labels were not in the sources and were removed.</Text>}
+        {message.restricted && <Text style={[styles.metaNote, { color: colors.textVariant }]}>Contains private source content — never sent anywhere.</Text>}
+        {health.stale && <Text style={[styles.metaNote, { color: colors.warning }]}>Source updated: {health.staleNames.join(', ')} changed since this answer.</Text>}
+        {health.conflicting && <Text style={[styles.metaNote, { color: colors.warning }]}>This answer drew on more than one revision of {health.conflictNames.join(', ')}.</Text>}
+        {cited.length === 0 && message.retrieved.length > 0 && <Text style={[styles.metaNote, { color: colors.textVariant }]}>Retrieved sources — the model may not have cited each one.</Text>}
+
+        {sources.length > 0 && <View style={[styles.sources, { borderTopColor: colors.outline }]}>
+          <Text style={[styles.sourcesLabel, { color: colors.textVariant }]}>Sources</Text>
+          <View style={styles.sourceWrap}>
+            {sources.map((entry) => <Pressable key={entry.id} accessibilityRole="button" accessibilityLabel={`Preview source ${entry.documentName}`}
+              onPress={() => onPreview(entry)}
+              style={[styles.sourceChip, { borderColor: colors.outline, backgroundColor: colors.containerLow }]}>
+              <Icon name="file-document-outline" size={14} color={colors.accent} />
+              <Text style={[styles.sourceText, { color: colors.text }]} numberOfLines={1}>{entry.documentName}{entry.locator ? `, offset ${entry.locator}` : ''}</Text>
+            </Pressable>)}
+          </View>
+        </View>}
+
+        {!streaming && <View style={styles.aiFooter}>
+          <Text numberOfLines={1} style={[styles.mono, { color: colors.textVariant, flex: 1 }]}>
+            {message.destination === 'provider' ? 'Sent to provider' : `Answered by ${modelName}`}
+          </Text>
+          <View style={styles.aiActions}>
+            <Pressable accessibilityRole="button" accessibilityLabel="Copy answer" onPress={onCopy} hitSlop={6} style={styles.aiAction}>
+              <Icon name="content-copy" size={18} color={colors.textVariant} />
+            </Pressable>
+            <Pressable accessibilityRole="button" accessibilityLabel="Regenerate answer" onPress={onRegenerate} hitSlop={6} style={styles.aiAction}>
+              <Icon name="refresh" size={18} color={colors.textVariant} />
+            </Pressable>
+            <Pressable accessibilityRole="button" accessibilityLabel="Share answer" onPress={onShare} hitSlop={6} style={styles.aiAction}>
+              <Icon name="share-variant" size={18} color={colors.textVariant} />
+            </Pressable>
+            <Pressable accessibilityRole="button" accessibilityLabel="Answer options" onPress={() => onMenu(message)} hitSlop={6} style={styles.aiAction}>
+              <Icon name="dots-horizontal" size={18} color={colors.textVariant} />
+            </Pressable>
+          </View>
+        </View>}
+      </>}
   </View>;
 }
 
@@ -611,7 +639,7 @@ const styles = StyleSheet.create({
   aiFooter: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   aiActions: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   aiAction: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
-  streamingRow: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 8 },
+  thinkingRow: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 36 },
   stopButton: { flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 36, paddingHorizontal: 12, borderRadius: 9999, borderWidth: 1 },
   stopLabel: { fontFamily: 'Manrope_500Medium', fontSize: 13, lineHeight: 18, letterSpacing: 0.1 },
   consent: { marginHorizontal: 20, marginBottom: 8, gap: 8 },

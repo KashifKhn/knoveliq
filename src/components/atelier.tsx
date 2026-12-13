@@ -254,6 +254,32 @@ export function Dialog({ visible, title, children, onClose }: PropsWithChildren<
   </Modal>;
 }
 
+export function ThinkingDots({ reduceMotion = false }: { reduceMotion?: boolean }) {
+  const { colors } = useTheme();
+  const dots = useRef([0, 1, 2].map(() => new Animated.Value(0))).current;
+  useEffect(() => {
+    if (reduceMotion) {
+      dots.forEach((dot) => dot.setValue(0.55));
+      return;
+    }
+    const loops = dots.map((dot, index) => Animated.loop(Animated.sequence([
+      Animated.delay(index * 160),
+      Animated.timing(dot, { toValue: 1, duration: 360, easing: Easing.out(Easing.quad), useNativeDriver: true }),
+      Animated.timing(dot, { toValue: 0, duration: 360, easing: Easing.in(Easing.quad), useNativeDriver: true }),
+      Animated.delay((2 - index) * 160),
+    ])));
+    loops.forEach((loop) => loop.start());
+    return () => loops.forEach((loop) => loop.stop());
+  }, [dots, reduceMotion]);
+  return <View accessible={false} style={styles.thinkingDots}>
+    {dots.map((dot, index) => <Animated.View key={index} style={[styles.thinkingDot, {
+      backgroundColor: colors.accent,
+      opacity: reduceMotion ? dot : dot.interpolate({ inputRange: [0, 1], outputRange: [0.25, 1] }),
+      transform: [{ translateY: reduceMotion ? 0 : dot.interpolate({ inputRange: [0, 1], outputRange: [0, -3] }) }],
+    }]} />)}
+  </View>;
+}
+
 export function Gem({ pulse = false, size = 60 }: { pulse?: boolean; size?: number }) {
   const shimmer = useRef(new Animated.Value(0)).current;
   useEffect(() => {
@@ -319,6 +345,8 @@ const styles = StyleSheet.create({
   grabber: { width: 40, height: 4, borderRadius: 2, alignSelf: 'center', marginBottom: spacing.xs },
   sheetHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.md },
   sheetBody: { gap: spacing.md, paddingBottom: spacing.lg },
+  thinkingDots: { flexDirection: 'row', alignItems: 'center', gap: 4, height: 16 },
+  thinkingDot: { width: 6, height: 6, borderRadius: 3 },
   segmented: { flexDirection: 'row', borderWidth: 1, borderRadius: radii.button, padding: 3, gap: 3 },
   segment: { flex: 1, minHeight: 42, alignItems: 'center', justifyContent: 'center', borderRadius: radii.chip, borderWidth: 1, borderColor: 'transparent', paddingHorizontal: spacing.sm },
 });
