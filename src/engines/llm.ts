@@ -55,6 +55,12 @@ export const llmEngine = {
     generation = await load(`generation:${entry.id}`, { model: entry.path, n_ctx: entry.context, n_batch: 512 }, generation);
   },
 
+  async countTokens(text: string): Promise<number> {
+    if (!generation) throw new EngineError('generate', 'No generation model is loaded.');
+    const result = await generation.context.tokenize(text);
+    return result.tokens.length;
+  },
+
   async generate(input: { prompt: string; stops: readonly string[]; maxTokens: number; temperature?: number; topP?: number; signal: AbortSignal; onToken: (token: string) => void }): Promise<string> {
     if (!generation) throw new EngineError('generate', 'No generation model is loaded.');
     const context = generation.context;

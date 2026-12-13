@@ -9,7 +9,7 @@ import { PROVIDER_REQUESTS_ENABLED } from '@/pilot';
 import { selectHistory, type HistoryTurn } from '@/chat/history';
 import { hydrateTurnIds, regeneratePlan } from '@/chat/turns';
 import { permittedFacts, permittedText, type ClassifiedText } from '@/chat/provenance';
-import { contextCharBudget, fitEvidence, fitHistory } from '@/chat/budget';
+import { contextCharBudget, fitEvidence, fitHistory, fitPromptToTokens } from '@/chat/budget';
 import { chooseGenerationModel } from './model-selection';
 import { prepareGeneration, prepareRemote } from '@/chat/orchestrator';
 import { answerRestriction, applyCitations, type Evidence } from '@/rag/citations';
@@ -258,16 +258,30 @@ export function useChatSession() {
       return;
     }
     const budget = contextCharBudget(entry.context, generationSettings.current.maxTokens);
-    const history = fitHistory(input.prior, Math.floor(budget * 0.35));
-    const evidence = fitEvidence(input.plan.evidence, Math.floor(budget * 0.6));
-    const spec = buildPrompt(entry.template, {
-      mode: modeRef.current,
-      history,
-      question: input.question,
-      evidence,
-      system: personaRef.current?.body,
-      memory: memoryRef.current.map((fact) => fact.body),
-    });
+    let spec;
+    let evidence;
+    try {
+      ({ spec, evidence } = await fitPromptToTokens({
+        history: fitHistory(input.prior, Math.floor(budget * 0.35)),
+        evidence: fitEvidence(input.plan.evidence, Math.floor(budget * 0.6)),
+        build: (history, evidence) => buildPrompt(entry.template, {
+          mode: modeRef.current,
+          history,
+          question: input.question,
+          evidence,
+          system: personaRef.current?.body,
+          memory: memoryRef.current.map((fact) => fact.body),
+        }),
+        count: (prompt) => llmEngine.countTokens(prompt),
+        maxTokens: Math.max(256, entry.context - generationSettings.current.maxTokens - 64),
+      }));
+    } catch (error) {
+      patchMessage(input.assistantKey, {
+        content: error instanceof Error ? error.message : 'The prompt did not fit the model context.',
+        state: 'failed',
+      });
+      return;
+    }
     const controller = new AbortController();
     abortRef.current = controller;
     beginStream(input.assistantKey);
