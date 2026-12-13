@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { workspace, type DocumentHistory, type RevisionContent } from '@/database/workspace';
-import { prepareKeywordIndex, indexEmbeddings } from '@/rag/indexer';
+import { indexEmbeddings } from '@/rag/indexer';
+import { chunkText, CHUNKER_VERSION } from '@/rag/chunker';
 import { currentEmbeddingModel } from '@/rag/search';
 import { diffRevisions, type RevisionDiff } from './revision-diff';
 
@@ -57,8 +58,9 @@ export function useDocumentRevisions(documentId: number) {
     setError(false);
     setMessage(null);
     try {
-      const next = await workspace.documents.restoreRevision(documentId, revision);
-      await prepareKeywordIndex(documentId);
+      const content = await workspace.documents.revisionContent(documentId, revision);
+      if (!content) throw new Error('Revision not found.');
+      const next = await workspace.documents.restoreRevision(documentId, revision, chunkText(content.body), CHUNKER_VERSION);
       if (await currentEmbeddingModel()) void indexEmbeddings({ documentId }).catch(() => undefined);
       setComparison(null);
       await load();

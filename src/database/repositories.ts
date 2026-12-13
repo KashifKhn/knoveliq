@@ -264,10 +264,11 @@ export const documents = {
       id, target);
     return row ? { ...row, current: false } : null;
   },
-  async restoreRevision(id: number, revision: number): Promise<number> {
+  async restoreRevision(id: number, revision: number, chunks: readonly Chunk[], chunker: string): Promise<number> {
+    if (chunks.length === 0) throw new WorkspaceError('This revision has no searchable text.');
     const db = await database();
     let restored = revision;
-    await db.withTransactionAsync(async () => {
+    await enqueueWrite(() => db.withTransactionAsync(async () => {
       const current = await db.getFirstAsync<{
         revision: number;
         body: string;
@@ -285,14 +286,21 @@ export const documents = {
         'SELECT body, original, hash, mime FROM document_revisions WHERE document_id = ? AND revision = ?', id, revision);
       if (!target) throw new Error('Revision not found.');
       const timestamp = now();
+      const nextRevision = current.revision + 1;
       await db.runAsync(
         'INSERT OR IGNORE INTO document_revisions (document_id, revision, body, original, hash, mime, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
         id, current.revision, current.body, current.original, current.hash, current.mime, current.updatedAt);
       await db.runAsync(
         'UPDATE documents SET body = ?, original = ?, hash = ?, mime = ?, revision = ?, updated_at = ? WHERE id = ?',
-        target.body, target.original, target.hash, target.mime, current.revision + 1, timestamp, id);
-      restored = current.revision + 1;
-    });
+        target.body, target.original, target.hash, target.mime, nextRevision, timestamp, id);
+      await db.runAsync('DELETE FROM chunks WHERE document_id = ?', id);
+      for (const chunk of chunks) {
+        await db.runAsync(
+          'INSERT INTO chunks (document_id, seq, locator, text, chunker, revision) VALUES (?, ?, ?, ?, ?, ?)',
+          id, chunk.seq, chunk.locator, chunk.text, chunker, nextRevision);
+      }
+      restored = nextRevision;
+    }));
     return restored;
   },
   async original(id: number, revision?: number) {
