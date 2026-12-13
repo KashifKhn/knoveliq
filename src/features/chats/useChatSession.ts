@@ -8,6 +8,7 @@ import { buildPrompt, abstainMessage, type ChatMode, type PromptTurn } from '@/c
 import { PROVIDER_REQUESTS_ENABLED } from '@/pilot';
 import { selectHistory, type HistoryTurn } from '@/chat/history';
 import { hydrateTurnIds, regeneratePlan } from '@/chat/turns';
+import { resolveQuery } from '@/chat/query';
 import { permittedFacts, permittedText, type ClassifiedText } from '@/chat/provenance';
 import { contextCharBudget, fitEvidence, fitHistory, fitPromptToTokens } from '@/chat/budget';
 import { chooseGenerationModel } from './model-selection';
@@ -342,7 +343,8 @@ export function useChatSession() {
     appendMessage(blankMessage(assistantKey, 'assistant'));
     try {
       const documentIds = await resolveScopeIds(chat, temporary);
-      const plan = await prepareGeneration({ mode: modeRef.current, question: trimmed, documentIds });
+      const retrievalQuestion = resolveQuery(trimmed, prior);
+      const plan = await prepareGeneration({ mode: modeRef.current, question: retrievalQuestion, documentIds });
       if (plan.abstain) {
         patchMessage(assistantKey, { content: abstainMessage, state: 'complete', destination: 'local' });
         void persistFinal(assistantKey, { role: 'assistant', content: abstainMessage, state: 'complete', model: null, destination: 'local', restricted: false, evidence: [], retrieved: [] });
