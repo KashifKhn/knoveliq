@@ -12,18 +12,18 @@ import { useTheme } from '@/theme';
 import Pdf from 'react-native-pdf';
 
 export default function DocumentScreen() {
-  const { id, locator, revision } = useLocalSearchParams<{ id: string; locator?: string; revision?: string }>();
+  const { id, locator, end, revision } = useLocalSearchParams<{ id: string; locator?: string; end?: string; revision?: string }>();
   const router = useRouter();
   const { colors, dark, fontScale } = useTheme();
   const revisionNumber = revision === undefined ? undefined : Number(revision);
   const citedRevision = revisionNumber !== undefined && Number.isSafeInteger(revisionNumber) && revisionNumber > 0 ? revisionNumber : undefined;
-  const { state, partIndex, retry } = useDocument(
-    Number(id),
-    locator === undefined ? undefined : Number(locator),
-    citedRevision,
-  );
+  const locatorNumber = locator === undefined ? undefined : Number(locator);
+  const citedStart = locatorNumber !== undefined && Number.isSafeInteger(locatorNumber) && locatorNumber >= 0 ? locatorNumber : undefined;
+  const endNumber = end === undefined ? undefined : Number(end);
+  const citedEnd = endNumber !== undefined && Number.isSafeInteger(endNumber) && endNumber > (citedStart ?? -1) ? endNumber : undefined;
+  const { state, partIndex, retry } = useDocument(Number(id), citedStart, citedRevision);
   const listRef = useRef<FlatList<string>>(null);
-  const cited = locator !== undefined;
+  const cited = citedStart !== undefined;
   const historical = state.status === 'ready' && state.document.revision !== state.document.currentRevision;
   const pdf = state.status === 'ready' && isPdf(state.document.mime);
   const [asking, setAsking] = useState(false);
@@ -168,6 +168,9 @@ export default function DocumentScreen() {
           const end = start + item.length;
           const marked = highlights.some((mark) => mark.start < end && mark.finish > start);
           const isCited = index === partIndex && cited;
+          const highlightStart = isCited && citedStart !== undefined ? Math.max(0, Math.min(item.length, citedStart - start)) : -1;
+          const highlightEnd = isCited && citedEnd !== undefined ? Math.max(0, Math.min(item.length, citedEnd - start)) : -1;
+          const hasSpan = highlightStart >= 0 && highlightEnd > highlightStart;
           return <View style={[styles.paper, {
             borderColor: isCited ? colors.gold : colors.outline,
             backgroundColor: marked ? colors.tone : colors.containerLow,
@@ -181,7 +184,13 @@ export default function DocumentScreen() {
               color: colors.text,
               fontSize: Math.round((largeText ? 18 : 16) * fontScale),
               lineHeight: Math.round((largeText ? 29 : 25) * fontScale),
-            }]}>{item}</Text>
+            }]}>
+              {hasSpan ? <>
+                {item.slice(0, highlightStart)}
+                <Text style={{ backgroundColor: colors.primaryContainer, color: colors.text }}>{item.slice(highlightStart, highlightEnd)}</Text>
+                {item.slice(highlightEnd)}
+              </> : item}
+            </Text>
           </View>;
         }} />}
     </> : <View style={styles.pad}><Notice error={state.status === 'error'} message={state.status === 'loading' ? 'Opening document…' : state.status === 'missing' ? 'This file is not in your library.' : 'Could not open this document.'} />

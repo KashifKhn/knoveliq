@@ -1,7 +1,9 @@
 const TERM = /[\p{L}\p{N}\p{M}]+/gu;
 
-export function excerptAroundQuery(text: string, query: string, limit: number): string {
-  if (text.length <= limit) return text;
+export type Excerpt = { text: string; start: number; end: number };
+
+export function excerptAroundQuery(text: string, query: string, limit: number): Excerpt {
+  if (text.length <= limit) return { text, start: 0, end: text.length };
   const terms = [...new Set((query.match(TERM) ?? []).map((term) => term.toLowerCase()))]
     .sort((a, b) => b.length - a.length)
     .slice(0, 4);
@@ -26,5 +28,29 @@ export function excerptAroundQuery(text: string, query: string, limit: number): 
   }
   const prefix = start > 0 ? '…' : '';
   const suffix = end < text.length ? '…' : '';
-  return `${prefix}${text.slice(start, end).trim()}${suffix}`;
+  return { text: `${prefix}${text.slice(start, end).trim()}${suffix}`, start, end };
+}
+
+export function excerptBody(excerpt: string): string {
+  return excerpt.replace(/^…/, '').replace(/…$/, '').trim();
+}
+
+export function locateExcerpt(body: string, excerpt: string, near: number, radius = 400): number {
+  const needle = excerptBody(excerpt);
+  if (!needle) return -1;
+  const from = Math.max(0, near - radius);
+  const exact = body.indexOf(needle, from);
+  if (exact >= 0) return exact;
+  const firstLine = needle.split('\n')[0]?.trim();
+  if (firstLine && firstLine.length >= 16) {
+    const found = body.indexOf(firstLine, from);
+    if (found >= 0) return found;
+  }
+  for (const length of [240, 160, 100, 60, 32]) {
+    const part = needle.slice(0, length).trim();
+    if (part.length < 16) break;
+    const found = body.indexOf(part, from);
+    if (found >= 0) return found;
+  }
+  return -1;
 }

@@ -44,10 +44,11 @@ export default function ChatScreen() {
     listRef.current?.scrollToEnd({ animated: true });
   }, []);
 
-  const openSource = useCallback((documentId: number, locator: number, revision?: number) => {
+  const openSource = useCallback((documentId: number, locator: number, revision?: number, end?: number) => {
     router.push({ pathname: '/document/[id]', params: {
       id: String(documentId),
       locator: String(locator),
+      ...(end === undefined ? {} : { end: String(end) }),
       ...(revision === undefined ? {} : { revision: String(revision) }),
     } });
   }, [router]);
@@ -298,14 +299,14 @@ export default function ChatScreen() {
           <Chip label={preview.id} selected />
           <Text numberOfLines={1} style={[styles.previewName, { color: colors.text }]}>{preview.documentName}</Text>
         </View>
-        <Text style={[styles.sourceMeta, { color: colors.textVariant }]}>Revision {preview.revision ?? 1} · Offset {preview.locator}</Text>
+        <Text style={[styles.sourceMeta, { color: colors.textVariant }]}>Revision {preview.revision ?? 1} · Offset {preview.locator}{preview.end !== undefined ? `–${preview.end}` : ''}</Text>
         <Text style={[styles.sectionLabel, { color: colors.textVariant }]}>Indexed excerpt</Text>
         <Copy selectable>{preview.excerpt}</Copy>
         <Notice message="This is the excerpt the answer could see. Open the document to read it in context." />
         <Button label="Open at this passage" onPress={() => {
           const target = preview;
           setPreview(null);
-          openSource(target.documentId, target.locator, target.revision);
+          openSource(target.documentId, target.locator, target.revision, target.end);
         }} />
       </>}
       <Button quiet label="Close" onPress={() => setPreview(null)} />

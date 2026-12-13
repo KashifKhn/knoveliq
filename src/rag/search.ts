@@ -5,7 +5,7 @@ import { vectorEngineStatus } from '@/database/vectors';
 import { catalogEntry } from '@/models/catalog';
 import { cosine, fuse, pickEmbeddingModel, type VectorHit } from './retrieval';
 import { MAX_COSINE_DISTANCE, MIN_SIMILARITY, VECTOR_LIMIT, similarityFromDistance } from './vector';
-import { excerptAroundQuery } from './excerpt';
+import { excerptAroundQuery, locateExcerpt } from './excerpt';
 import type { Evidence } from './citations';
 
 const EVIDENCE_LIMIT = 6;
@@ -72,21 +72,36 @@ export async function retrieve(input: { query: string; documentIds: readonly num
     }
   }
   const fused = fuse(keyword, vector, EVIDENCE_LIMIT);
-  const names = await documents.names([...new Set(fused.map((hit) => hit.documentId))]);
+  const documentIds = [...new Set(fused.map((hit) => hit.documentId))];
+  const names = await documents.names(documentIds);
   const localOnly = await documents.localOnly([...names.keys()]);
+  const bodies = new Map<number, string>();
+  const bodyFor = async (documentId: number) => {
+    const cached = bodies.get(documentId);
+    if (cached !== undefined) return cached;
+    const body = (await documents.body(documentId))?.body ?? '';
+    bodies.set(documentId, body);
+    return body;
+  };
   const evidence: Evidence[] = [];
   for (const hit of fused) {
     const chunk = keyword.find((row) => row.chunkId === hit.chunkId);
     const fallback = chunk ? undefined : await chunks.chunkText(hit.chunkId);
     const text = chunk?.text ?? fallback?.text;
     if (!text) continue;
+    const baseLocator = chunk?.locator ?? fallback?.locator ?? 0;
+    const excerpt = excerptAroundQuery(text, input.query, EXCERPT_LIMIT);
+    const body = await bodyFor(hit.documentId);
+    const located = locateExcerpt(body, excerpt.text, baseLocator);
+    const needleLength = excerpt.text.replace(/^…/, '').replace(/…$/, '').trim().length;
     evidence.push({
       id: `S${evidence.length + 1}`,
       documentId: hit.documentId,
       documentName: names.get(hit.documentId) ?? 'Removed source',
-      locator: chunk?.locator ?? fallback?.locator ?? 0,
+      locator: located >= 0 ? located : baseLocator + excerpt.start,
+      end: located >= 0 ? located + needleLength : baseLocator + excerpt.end,
       revision: chunk?.revision ?? fallback?.revision,
-      excerpt: excerptAroundQuery(text, input.query, EXCERPT_LIMIT),
+      excerpt: excerpt.text,
     });
   }
   return { evidence, vectorReady, localOnly, vectorEngine };

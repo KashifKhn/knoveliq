@@ -1,4 +1,4 @@
-export type Evidence = { id: string; documentId: number; documentName: string; locator: number; excerpt: string; revision?: number };
+export type Evidence = { id: string; documentId: number; documentName: string; locator: number; end?: number; excerpt: string; revision?: number };
 
 export type CitedAnswer = { content: string; used: Evidence[]; unverified: boolean; restricted: boolean };
 
