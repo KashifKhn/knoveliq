@@ -4,6 +4,7 @@ import { openDatabaseAsync, type SQLiteDatabase } from 'expo-sqlite';
 import { Directory, File, Paths } from 'expo-file-system';
 import { migrations } from './schema';
 import { activeVault, clearVaults, createVault, deleteVault, switchVault, type VaultMeta } from './vaults';
+import { vectorEngineStatus } from './vectors';
 
 export class WorkspaceError extends Error {}
 
@@ -44,6 +45,7 @@ async function open(): Promise<SQLiteDatabase> {
       version = (await db.getFirstAsync<{ user_version: number }>('PRAGMA user_version'))?.user_version ?? 0;
       if (version !== index + 1) throw new WorkspaceError('The workspace could not be upgraded.');
     }
+    await vectorEngineStatus(db);
     return db;
   } catch (error) {
     await db.closeAsync();

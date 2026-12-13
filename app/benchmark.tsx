@@ -7,6 +7,7 @@ import { Icon, Tag } from '@/components/shell';
 import { workspace } from '@/database/workspace';
 import { catalogEntry, modelCatalog } from '@/models/catalog';
 import { benchmarkGeneration, type GenerationBenchmark } from '@/features/benchmark/generation';
+import { checkVectorEngine, type VectorEngineCheck } from '@/features/benchmark/vector';
 import { formatCount } from '@/format';
 import { useTheme } from '@/theme';
 
@@ -41,6 +42,7 @@ export default function Benchmark() {
   const [genRunning, setGenRunning] = useState(false);
   const [genError, setGenError] = useState(false);
   const [disk, setDisk] = useState<number | null>(null);
+  const [vectors, setVectors] = useState<VectorEngineCheck | null>(null);
   const genAbort = useRef<AbortController | null>(null);
 
   useEffect(() => {
@@ -89,6 +91,7 @@ export default function Benchmark() {
         searchSamples,
         listSamples,
       });
+      setVectors(await checkVectorEngine().catch(() => null));
     } catch {
       setError(true);
     } finally {
@@ -151,6 +154,17 @@ export default function Benchmark() {
             <Text style={[styles.tileValue, { color: colors.text }]}>{run ? `${run.documents} docs` : '—'}</Text>
           </View>
         </View>
+      </View>
+    </View>
+
+    <View style={styles.section}>
+      <Text style={[styles.sectionHeading, { color: colors.text }]}>Retrieval engine</Text>
+      <View style={[styles.card, { borderColor: colors.outline, backgroundColor: colors.containerLow }]}>
+        <View style={styles.cardTop}>
+          <Text style={[styles.cardTitle, { color: colors.text }]}>{vectors?.engine === 'native' ? 'Native sqlite-vec' : 'Not available'}</Text>
+          <Text style={[styles.mono, { color: colors.textVariant }]}>{vectors ? `${vectors.vectors} vectors` : 'Not checked'}</Text>
+        </View>
+        <Text style={[styles.body, { color: colors.textVariant }]}>{vectorSummary(vectors)}</Text>
       </View>
     </View>
 
@@ -220,6 +234,26 @@ export default function Benchmark() {
       </View>
     </View>}
   </Page>;
+}
+
+function vectorSummary(check: VectorEngineCheck | null): string {
+  if (!check) return 'Run the workspace benchmark with an embedding model installed to compare native cosine search with the JavaScript reference.';
+  if (check.engine === 'native') {
+    const order = check.sameOrder ? 'broad order matches' : 'broad order differs';
+    const scope = check.sameScopeOrder === null ? '' : check.sameScopeOrder ? ' · scoped order matches' : ' · scoped order differs';
+    const delta = check.maxSimilarityDelta === null ? '—' : check.maxSimilarityDelta.toExponential(1);
+    const production = check.productionEngine === 'native' ? 'production path native' : check.productionEngine === 'js' ? 'production path reference' : 'production path unchecked';
+    return `${check.nativeCount ?? 0} native / ${check.referenceCount ?? 0} reference · ${order}${scope} · ${production} · max similarity delta ${delta} · ${check.nativeMs ?? 0} ms vs ${check.referenceMs ?? 0} ms.`;
+  }
+  const production = check.productionEngine === 'js' ? ' Production path: reference.' : check.productionEngine === 'native' ? ' Production path: native.' : '';
+  switch (check.reason) {
+    case 'no-embedding-model': return 'Install an embedding model to enable semantic retrieval.';
+    case 'no-vectors': return 'Index a document after installing an embedding model.';
+    case 'not-bundled': return `This build does not include sqlite-vec; semantic search uses the reference path.${production}`;
+    case 'load-failed': return `The native extension did not load; semantic search uses the reference path.${production}`;
+    case 'query-failed': return `The native query failed; semantic search uses the reference path.${production}`;
+    default: return 'Semantic retrieval is not available on this build.';
+  }
 }
 
 const styles = StyleSheet.create({

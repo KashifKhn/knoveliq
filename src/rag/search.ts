@@ -1,18 +1,52 @@
 import { keywordQuery } from '@/features/library/text';
 import { chunks, documents, embeddings, models, type StoredModel } from '@/database/repositories';
+import { database } from '@/database/open';
+import { vectorEngineStatus } from '@/database/vectors';
 import { catalogEntry } from '@/models/catalog';
 import { cosine, fuse, pickEmbeddingModel, type VectorHit } from './retrieval';
+import { MAX_COSINE_DISTANCE, MIN_SIMILARITY, VECTOR_LIMIT, similarityFromDistance } from './vector';
+import { excerptAroundQuery } from './excerpt';
 import type { Evidence } from './citations';
 
-const VECTOR_LIMIT = 12;
 const EVIDENCE_LIMIT = 6;
 const EXCERPT_LIMIT = 700;
-const MIN_SIMILARITY = 0.32;
 
-export type RetrievalResult = { evidence: Evidence[]; vectorReady: boolean; localOnly: Set<number> };
+export type RetrievalResult = { evidence: Evidence[]; vectorReady: boolean; localOnly: Set<number>; vectorEngine: 'native' | 'js' };
+
+type VectorScore = { hits: VectorHit[]; ready: boolean; engine: 'native' | 'js' };
 
 export async function currentEmbeddingModel(): Promise<StoredModel | undefined> {
   return pickEmbeddingModel(await models.list());
+}
+
+async function scoreVectors(input: { modelId: string; dim: number; query: Float32Array; scopeIds: readonly number[] }): Promise<VectorScore> {
+  const status = await vectorEngineStatus(await database());
+  if (status.ready) {
+    try {
+      const rows = await embeddings.nativeSearch({
+        modelId: input.modelId,
+        dim: input.dim,
+        vector: input.query,
+        scopeIds: input.scopeIds,
+        maxDistance: MAX_COSINE_DISTANCE,
+        limit: VECTOR_LIMIT,
+      });
+      return {
+        hits: rows.map((row) => ({ chunkId: row.chunkId, documentId: row.documentId, similarity: similarityFromDistance(row.distance) })),
+        ready: rows.length > 0,
+        engine: 'native',
+      };
+    } catch {
+      // A rejected native query must not remove semantic retrieval; the reference path below remains authoritative.
+    }
+  }
+  const rows = await embeddings.load(input.modelId, input.dim, input.scopeIds);
+  const hits = rows
+    .map((row) => ({ chunkId: row.chunkId, documentId: row.documentId, similarity: cosine(input.query, row.vector) }))
+    .filter((hit) => hit.similarity >= MIN_SIMILARITY)
+    .sort((a, b) => b.similarity - a.similarity || a.chunkId - b.chunkId)
+    .slice(0, VECTOR_LIMIT);
+  return { hits, ready: rows.length > 0, engine: 'js' };
 }
 
 export async function retrieve(input: { query: string; documentIds: readonly number[]; questionVector?: Float32Array }): Promise<RetrievalResult> {
@@ -21,17 +55,20 @@ export async function retrieve(input: { query: string; documentIds: readonly num
   const match = keywordQuery(input.query);
   const keyword = match ? await chunks.keywordSearch(match, [...input.documentIds]) : [];
   let vectorReady = false;
+  let vectorEngine: 'native' | 'js' = 'js';
   let vector: VectorHit[] = [];
   if (input.questionVector && embeddingModelId) {
     const entry = catalogEntry(embeddingModelId);
     if (entry?.embeddingDim) {
-      const rows = await embeddings.load(embeddingModelId, entry.embeddingDim, [...input.documentIds]);
-      vectorReady = rows.length > 0;
-      vector = rows
-        .map((row) => ({ chunkId: row.chunkId, documentId: row.documentId, similarity: cosine(input.questionVector!, row.vector) }))
-        .filter((hit) => hit.similarity >= MIN_SIMILARITY)
-        .sort((a, b) => b.similarity - a.similarity)
-        .slice(0, VECTOR_LIMIT);
+      const scored = await scoreVectors({
+        modelId: embeddingModelId,
+        dim: entry.embeddingDim,
+        query: input.questionVector,
+        scopeIds: input.documentIds,
+      });
+      vector = scored.hits;
+      vectorReady = scored.ready;
+      vectorEngine = scored.engine;
     }
   }
   const fused = fuse(keyword, vector, EVIDENCE_LIMIT);
@@ -49,8 +86,8 @@ export async function retrieve(input: { query: string; documentIds: readonly num
       documentName: names.get(hit.documentId) ?? 'Removed source',
       locator: chunk?.locator ?? fallback?.locator ?? 0,
       revision: chunk?.revision ?? fallback?.revision,
-      excerpt: text.length > EXCERPT_LIMIT ? `${text.slice(0, EXCERPT_LIMIT)}…` : text,
+      excerpt: excerptAroundQuery(text, input.query, EXCERPT_LIMIT),
     });
   }
-  return { evidence, vectorReady, localOnly };
+  return { evidence, vectorReady, localOnly, vectorEngine };
 }
