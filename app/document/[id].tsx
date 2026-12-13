@@ -66,13 +66,17 @@ export default function DocumentScreen() {
     const documentId = Number(id);
     if (!originalOpen || !pdf || !Number.isSafeInteger(documentId) || documentId < 1 || state.status !== 'ready') return;
     let active = true;
+    const documentRevision = state.document.revision;
     setOriginalState({ status: 'loading' });
-    materializeOriginalPdf(documentId, state.document.revision)
-      .then((uri) => { if (active) setOriginalState({ status: 'ready', uri }); })
+    materializeOriginalPdf(documentId, documentRevision)
+      .then((uri) => {
+        if (active) setOriginalState({ status: 'ready', uri });
+        else discardOriginalPdf(documentId, documentRevision);
+      })
       .catch(() => { if (active) setOriginalState({ status: 'error' }); });
     return () => {
       active = false;
-      discardOriginalPdf(documentId, state.document.revision);
+      discardOriginalPdf(documentId, documentRevision);
     };
   }, [originalOpen, pdf, id, state]);
 

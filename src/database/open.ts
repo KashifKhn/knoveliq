@@ -100,4 +100,14 @@ export async function wipeWorkspace(): Promise<void> {
       // The workspace is already wiped; a leftover model file must not block deletion.
     }
   }
+  const cache = new Directory(Paths.cache);
+  if (cache.exists) {
+    try {
+      for (const entry of cache.list()) {
+        if (entry instanceof File && entry.name.startsWith('knoveliq-')) entry.delete();
+      }
+    } catch {
+      // A stale cache artifact must not block the workspace wipe.
+    }
+  }
 }

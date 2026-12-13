@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, FlatList, KeyboardAvoidingView, Platform, Pressable, ScrollView, Share, StyleSheet, Text, TextInput, ToastAndroid, View } from 'react-native';
 import { File, Paths } from 'expo-file-system';
 import { shareAsync } from 'expo-sharing';
+import { discardCachedFile } from '@/features/media-cache';
 import * as Clipboard from 'expo-clipboard';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { Button, Chip, Copy, Dialog, Field, Gem, MenuRow, Notice, Page } from '@/components/atelier';
@@ -73,7 +74,11 @@ export default function ChatScreen() {
       };
       const file = new File(Paths.cache, `knoveliq-chat-${session.chat.id}-${Date.now()}.json`);
       await file.write(JSON.stringify(payload, null, 2));
-      await shareAsync(file.uri, { mimeType: 'application/json' });
+      try {
+        await shareAsync(file.uri, { mimeType: 'application/json' });
+      } finally {
+        discardCachedFile(file.uri);
+      }
     } catch {
       setExportError(true);
     }
@@ -92,7 +97,11 @@ export default function ChatScreen() {
       }
       const file = new File(Paths.cache, `knoveliq-chat-${session.chat.id}-${Date.now()}.md`);
       await file.write(lines.join('\n'));
-      await shareAsync(file.uri, { mimeType: 'text/markdown' });
+      try {
+        await shareAsync(file.uri, { mimeType: 'text/markdown' });
+      } finally {
+        discardCachedFile(file.uri);
+      }
     } catch {
       setExportError(true);
     }

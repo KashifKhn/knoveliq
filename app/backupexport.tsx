@@ -11,6 +11,7 @@ import { decryptBackup, encryptBackup } from '@/features/backup/crypto';
 import { getDocumentAsync } from 'expo-document-picker';
 import { File, Paths } from 'expo-file-system';
 import { shareAsync } from 'expo-sharing';
+import { discardCachedFile } from '@/features/media-cache';
 import { formatCount } from '@/format';
 import { useTheme } from '@/theme';
 
@@ -45,7 +46,11 @@ export default function BackupExport() {
       const envelope = await encryptBackup(JSON.stringify(data), pass);
       const file = new File(Paths.cache, `knoveliq-backup-${Date.now()}.knoveliq`);
       await file.write(envelope);
-      await shareAsync(file.uri, { mimeType: 'application/octet-stream' });
+      try {
+        await shareAsync(file.uri, { mimeType: 'application/octet-stream' });
+      } finally {
+        discardCachedFile(file.uri);
+      }
       setMode(null);
       setPass('');
       setConfirmPass('');
@@ -126,7 +131,11 @@ export default function BackupExport() {
       }
       const file = new File(Paths.cache, `knoveliq-chats-${Date.now()}.md`);
       await file.write(blocks.join('\n'));
-      await shareAsync(file.uri, { mimeType: 'text/markdown' });
+      try {
+        await shareAsync(file.uri, { mimeType: 'text/markdown' });
+      } finally {
+        discardCachedFile(file.uri);
+      }
     } catch {
       setError(true);
       setMessage('The Markdown export could not be created.');
@@ -155,7 +164,11 @@ export default function BackupExport() {
       };
       const file = new File(Paths.cache, `knoveliq-export-${Date.now()}.json`);
       await file.write(JSON.stringify(payload, null, 2));
-      await shareAsync(file.uri, { mimeType: 'application/json' });
+      try {
+        await shareAsync(file.uri, { mimeType: 'application/json' });
+      } finally {
+        discardCachedFile(file.uri);
+      }
     } catch {
       setError(true);
       setMessage('The workspace export could not be created.');
