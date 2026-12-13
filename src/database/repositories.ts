@@ -1,4 +1,5 @@
-import { database } from './open';
+import { database, WorkspaceError } from './open';
+import { enqueueWrite } from './write-queue';
 import {
   chatBranchSourceQuery,
   chatBranchMessagesQuery,
@@ -112,7 +113,7 @@ export type MessageRow = {
 };
 export type StoredModel = { id: string; purpose: 'generation' | 'embedding' | 'speech'; path: string; sha256: string; size: number; installedAt: number };
 export type ProviderConfig = { kind: 'cloud' | 'home'; label: string; baseUrl: string; model: string; apiKeyRef: string };
-export type ImportData = { name: string; text: string; bytes: Uint8Array; hash: string; mime: string; localOnly?: boolean; chunks?: readonly Chunk[]; chunker?: string };
+export type ImportData = { name: string; text: string; bytes: Uint8Array; hash: string; mime: string; localOnly?: boolean; chunks: readonly Chunk[]; chunker?: string };
 
 type RawMessage = Omit<MessageRow, 'evidence' | 'retrieved' | 'restricted' | 'role' | 'state'> & {
   role: string;
@@ -161,54 +162,55 @@ export const settings = {
   },
 };
 
+async function importDocument(input: ImportData): Promise<number | null> {
+  if (input.chunks.length === 0) throw new WorkspaceError('This document has no searchable passages.');
+  const db = await database();
+  const duplicate = await db.getFirstAsync<{ id: number }>('SELECT id FROM documents WHERE hash = ?', input.hash)
+    ?? await db.getFirstAsync<{ id: number }>('SELECT id FROM document_revisions WHERE hash = ?', input.hash);
+  if (duplicate) return null;
+
+  const existing = await db.getFirstAsync<{
+    id: number;
+    revision: number;
+    body: string;
+    original: Uint8Array;
+    hash: string;
+    mime: string;
+    updatedAt: number;
+  }>('SELECT id, revision, body, original, hash, mime, updated_at AS updatedAt FROM documents WHERE name = ?', input.name);
+  const timestamp = now();
+  const revision = existing ? existing.revision + 1 : 1;
+  let documentId = existing?.id ?? 0;
+
+  await db.withTransactionAsync(async () => {
+    if (existing) {
+      await db.runAsync(
+        'INSERT OR IGNORE INTO document_revisions (document_id, revision, body, original, hash, mime, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
+        existing.id, existing.revision, existing.body, existing.original, existing.hash, existing.mime, existing.updatedAt);
+      await db.runAsync(
+        documentRevisionUpdateQuery,
+        input.text, input.bytes, input.hash, input.mime, revision, timestamp, input.localOnly ? 1 : 0, existing.id);
+      documentId = existing.id;
+    } else {
+      const result = await db.runAsync(
+        'INSERT INTO documents (name, body, original, hash, local_only, mime, revision, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, 1, ?, ?)',
+        input.name, input.text, input.bytes, input.hash, input.localOnly ? 1 : 0, input.mime, timestamp, timestamp,
+      );
+      documentId = Number(result.lastInsertRowId);
+    }
+    await db.runAsync('DELETE FROM chunks WHERE document_id = ?', documentId);
+    for (const chunk of input.chunks) {
+      await db.runAsync(
+        'INSERT INTO chunks (document_id, seq, locator, text, chunker, revision) VALUES (?, ?, ?, ?, ?, ?)',
+        documentId, chunk.seq, chunk.locator, chunk.text, input.chunker ?? 'paragraph-v1', revision);
+    }
+  });
+  return documentId;
+}
+
 export const documents = {
   async import(input: ImportData) {
-    const db = await database();
-    const duplicate = await db.getFirstAsync<{ id: number }>('SELECT id FROM documents WHERE hash = ?', input.hash)
-      ?? await db.getFirstAsync<{ id: number }>('SELECT id FROM document_revisions WHERE hash = ?', input.hash);
-    if (duplicate) return null;
-
-    const existing = await db.getFirstAsync<{
-      id: number;
-      revision: number;
-      body: string;
-      original: Uint8Array;
-      hash: string;
-      mime: string;
-      updatedAt: number;
-    }>('SELECT id, revision, body, original, hash, mime, updated_at AS updatedAt FROM documents WHERE name = ?', input.name);
-    const timestamp = now();
-    const revision = existing ? existing.revision + 1 : 1;
-    let documentId = existing?.id ?? 0;
-
-    await db.withTransactionAsync(async () => {
-      if (existing) {
-        await db.runAsync(
-          'INSERT OR IGNORE INTO document_revisions (document_id, revision, body, original, hash, mime, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
-          existing.id, existing.revision, existing.body, existing.original, existing.hash, existing.mime, existing.updatedAt);
-        await db.runAsync(
-          documentRevisionUpdateQuery,
-          input.text, input.bytes, input.hash, input.mime, revision, timestamp, input.localOnly ? 1 : 0, existing.id);
-        documentId = existing.id;
-      } else {
-        const result = await db.runAsync(
-          'INSERT INTO documents (name, body, original, hash, local_only, mime, revision, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, 1, ?, ?)',
-          input.name, input.text, input.bytes, input.hash, input.localOnly ? 1 : 0, input.mime, timestamp, timestamp,
-        );
-        documentId = Number(result.lastInsertRowId);
-      }
-      if (input.chunks) {
-        await db.runAsync('DELETE FROM chunks WHERE document_id = ?', documentId);
-        for (const chunk of input.chunks) {
-          await db.runAsync(
-            'INSERT INTO chunks (document_id, seq, locator, text, chunker, revision) VALUES (?, ?, ?, ?, ?, ?)',
-            documentId, chunk.seq, chunk.locator, chunk.text, input.chunker ?? 'paragraph-v1', revision);
-        }
-      } else if (existing) {
-        await db.runAsync('DELETE FROM chunks WHERE document_id = ?', documentId);
-      }
-    });
-    return documentId;
+    return enqueueWrite(() => importDocument(input));
   },
   async list(query: string) {
     const db = await database();
