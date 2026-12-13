@@ -5,6 +5,7 @@ import { composeSystem, type ChatMode } from './prompt';
 import { resolveGenerationScope } from './scope';
 import { currentEmbeddingModel, retrieve } from '@/rag/search';
 import type { Evidence } from '@/rag/citations';
+import { evidenceIsSufficient } from '@/rag/sufficiency';
 import { buildRemoteRequest, type RemoteRequest, type RemoteTurn } from '@/privacy/payload';
 
 export type { ChatMode };
@@ -39,7 +40,7 @@ export async function prepareGeneration(input: {
     }
   }
   const result = await retrieve({ query: input.question, documentIds: [...input.documentIds], questionVector });
-  const abstain = input.mode === 'documents' && result.evidence.length === 0;
+  const abstain = input.mode === 'documents' && !evidenceIsSufficient(input.question, result.evidence);
   return { evidence: result.evidence, localOnly: result.localOnly, abstain };
 }
 

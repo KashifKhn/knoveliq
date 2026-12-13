@@ -86,6 +86,7 @@ export async function retrieve(input: { query: string; documentIds: readonly num
     bodies.set(documentId, body);
     return body;
   };
+  const vectorScores = new Map(vector.map((hit) => [hit.chunkId, hit.similarity]));
   const evidence: Evidence[] = [];
   for (const hit of fused) {
     const chunk = keyword.find((row) => row.chunkId === hit.chunkId);
@@ -105,6 +106,7 @@ export async function retrieve(input: { query: string; documentIds: readonly num
       locator: located >= 0 ? located : baseLocator + excerpt.start,
       end: located >= 0 ? located + needleLength : Math.min(body.length, baseLocator + excerpt.end),
       revision: chunk?.revision ?? fallback?.revision,
+      similarity: vectorScores.get(hit.chunkId),
       excerpt: excerpt.text,
     });
   }
