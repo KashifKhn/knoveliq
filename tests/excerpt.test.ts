@@ -39,3 +39,10 @@ test('falls back to a shorter exact prefix when the chunk overlap is synthetic',
   assert.equal(located, 0);
 });
 
+test('a full chunk is not truncated when it fits the evidence limit', () => {
+  const text = `${'prefix '.repeat(70)}the answer is 42 ${'suffix '.repeat(70)}`;
+  assert.ok(text.length > 700 && text.length <= 1021);
+  const excerpt = excerptAroundQuery(text, 'unrelated paraphrase', 1021);
+  assert.deepEqual(excerpt, { text, start: 0, end: text.length });
+});
+

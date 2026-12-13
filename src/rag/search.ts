@@ -6,10 +6,11 @@ import { catalogEntry } from '@/models/catalog';
 import { cosine, fuse, pickEmbeddingModel, type VectorHit } from './retrieval';
 import { MAX_COSINE_DISTANCE, MIN_SIMILARITY, VECTOR_LIMIT, similarityFromDistance } from './vector';
 import { excerptAroundQuery, locateExcerpt } from './excerpt';
+import { CHUNK_OVERLAP, CHUNK_TARGET } from './chunker';
 import type { Evidence } from './citations';
 
 const EVIDENCE_LIMIT = 6;
-const EXCERPT_LIMIT = 700;
+const EXCERPT_LIMIT = CHUNK_TARGET + CHUNK_OVERLAP + 1;
 
 export type RetrievalResult = { evidence: Evidence[]; vectorReady: boolean; localOnly: Set<number>; vectorEngine: 'native' | 'js' };
 
@@ -94,14 +95,15 @@ export async function retrieve(input: { query: string; documentIds: readonly num
     const baseLocator = chunk?.locator ?? fallback?.locator ?? 0;
     const excerpt = excerptAroundQuery(text, input.query, EXCERPT_LIMIT);
     const body = await bodyFor(hit.documentId);
-    const located = locateExcerpt(body, excerpt.text, baseLocator);
+    const wholeChunk = excerpt.start === 0 && excerpt.end === text.length;
+    const located = wholeChunk ? -1 : locateExcerpt(body, excerpt.text, baseLocator);
     const needleLength = excerpt.text.replace(/^…/, '').replace(/…$/, '').trim().length;
     evidence.push({
       id: `S${evidence.length + 1}`,
       documentId: hit.documentId,
       documentName: names.get(hit.documentId) ?? 'Removed source',
       locator: located >= 0 ? located : baseLocator + excerpt.start,
-      end: located >= 0 ? located + needleLength : baseLocator + excerpt.end,
+      end: located >= 0 ? located + needleLength : Math.min(body.length, baseLocator + excerpt.end),
       revision: chunk?.revision ?? fallback?.revision,
       excerpt: excerpt.text,
     });
