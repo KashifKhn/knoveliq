@@ -7,7 +7,7 @@ import { llmEngine, type EngineModel } from '@/engines/llm';
 import { buildPrompt, abstainMessage, type ChatMode, type PromptTurn } from '@/chat/prompt';
 import { PROVIDER_REQUESTS_ENABLED } from '@/pilot';
 import { selectHistory, type HistoryTurn } from '@/chat/history';
-import { regeneratePlan } from '@/chat/turns';
+import { hydrateTurnIds, regeneratePlan } from '@/chat/turns';
 import { contextCharBudget, fitEvidence, fitHistory } from '@/chat/budget';
 import { chooseGenerationModel } from './model-selection';
 import { prepareGeneration, prepareRemote } from '@/chat/orchestrator';
@@ -81,6 +81,13 @@ export function useChatSession() {
   const flushRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const messagesRef = useRef<UiMessage[]>([]);
   messagesRef.current = messages;
+  const writesRef = useRef<Promise<void>>(Promise.resolve());
+  const persistedRef = useRef(new Map<string, number>());
+  const trackWrite = useCallback(<T,>(task: Promise<T>): Promise<T> => {
+    const run = writesRef.current.then(() => task, () => task);
+    writesRef.current = run.then(() => undefined, () => undefined);
+    return run;
+  }, []);
   const modeRef = useRef<ChatMode>(routeMode);
   modeRef.current = chat && chat.id !== 0 ? chat.mode : routeMode;
 
@@ -182,30 +189,33 @@ export function useChatSession() {
 
   const history = useCallback((): HistoryTurn[] => selectHistory(messagesRef.current, HISTORY_LIMIT), []);
 
-  const persistUser = useCallback(async (message: UiMessage, title?: string) => {
-    if (temporary || !chat || chat.id === 0) return;
-    const id = await workspace.messages.add(chat.id, {
-      role: message.role,
-      content: message.content,
-      state: message.state,
-      model: message.model,
-      destination: message.destination,
-      restricted: message.restricted,
-      evidence: message.evidence,
-      retrieved: message.retrieved,
-      createdAt: Date.now(),
-    }).catch(() => null);
-    if (id) {
-      patchMessage(message.key, { dbId: id });
-      await workspace.chats.touch(chat.id, title).catch(() => undefined);
-      if (title) {
-        const nextTitle = title;
-        setChat((current) => (current && current.id === chat.id ? { ...current, title: nextTitle } : current));
+  const persistUser = useCallback((message: UiMessage, title?: string): Promise<void> => {
+    if (temporary || !chat || chat.id === 0) return Promise.resolve();
+    return trackWrite((async () => {
+      const id = await workspace.messages.add(chat.id, {
+        role: message.role,
+        content: message.content,
+        state: message.state,
+        model: message.model,
+        destination: message.destination,
+        restricted: message.restricted,
+        evidence: message.evidence,
+        retrieved: message.retrieved,
+        createdAt: Date.now(),
+      }).catch(() => null);
+      if (id) {
+        persistedRef.current.set(message.key, id);
+        patchMessage(message.key, { dbId: id });
+        await workspace.chats.touch(chat.id, title).catch(() => undefined);
+        if (title) {
+          const nextTitle = title;
+          setChat((current) => (current && current.id === chat.id ? { ...current, title: nextTitle } : current));
+        }
       }
-    }
-  }, [chat, patchMessage, temporary]);
+    })());
+  }, [chat, patchMessage, temporary, trackWrite]);
 
-  const persistFinal = useCallback(async (key: string, values: {
+  const persistFinal = useCallback((key: string, values: {
     role: 'assistant';
     content: string;
     state: MessageRow['state'];
@@ -214,12 +224,17 @@ export function useChatSession() {
     restricted: boolean;
     evidence: Evidence[];
     retrieved: Evidence[];
-  }) => {
-    if (temporary || !chat || chat.id === 0) return;
-    const id = await workspace.messages.add(chat.id, { ...values, createdAt: Date.now() }).catch(() => null);
-    if (id) patchMessage(key, { dbId: id });
-    await workspace.chats.touch(chat.id).catch(() => undefined);
-  }, [chat, patchMessage, temporary]);
+  }): Promise<void> => {
+    if (temporary || !chat || chat.id === 0) return Promise.resolve();
+    return trackWrite((async () => {
+      const id = await workspace.messages.add(chat.id, { ...values, createdAt: Date.now() }).catch(() => null);
+      if (id) {
+        persistedRef.current.set(key, id);
+        patchMessage(key, { dbId: id });
+      }
+      await workspace.chats.touch(chat.id).catch(() => undefined);
+    })());
+  }, [chat, patchMessage, temporary, trackWrite]);
 
   const runLocal = useCallback(async (input: { question: string; prior: PromptTurn[]; plan: Awaited<ReturnType<typeof prepareGeneration>>; assistantKey: string }) => {
     const entry = generationEntry;
@@ -442,9 +457,11 @@ export function useChatSession() {
   }, []);
 
   const regenerate = useCallback(async () => {
-    const current = messagesRef.current;
+    if (streamingRef.current) return;
+    await writesRef.current;
+    const current = hydrateTurnIds(messagesRef.current, persistedRef.current);
     const plan = regeneratePlan(current);
-    if (!plan || streamingRef.current) return;
+    if (!plan) return;
     const trimmed = current.slice(0, plan.lastUserIndex + 1);
     if (!temporary && plan.tailIds.length > 0) {
       await workspace.messages.deleteFrom(chat?.id ?? 0, Math.min(...plan.tailIds)).catch(() => undefined);
@@ -457,10 +474,12 @@ export function useChatSession() {
   }, [chat, send, temporary]);
 
   const editMessage = useCallback(async (messageKey: string, newText: string) => {
-    const current = messagesRef.current;
+    if (streamingRef.current) return;
+    await writesRef.current;
+    const current = hydrateTurnIds(messagesRef.current, persistedRef.current);
     const index = current.findIndex((message) => message.key === messageKey);
     const target = index >= 0 ? current[index] : undefined;
-    if (!target || streamingRef.current) return;
+    if (!target) return;
     if (!temporary && target.dbId) await workspace.messages.deleteFrom(chat?.id ?? 0, target.dbId).catch(() => undefined);
     const trimmed = current.slice(0, index);
     messagesRef.current = trimmed;
@@ -469,6 +488,7 @@ export function useChatSession() {
   }, [chat, send, temporary]);
 
   const deleteChat = useCallback(async () => {
+    await writesRef.current;
     if (!temporary && chat && chat.id !== 0) await workspace.chats.delete(chat.id).catch(() => undefined);
     if (router.canGoBack()) router.back();
     else router.replace('/chats');

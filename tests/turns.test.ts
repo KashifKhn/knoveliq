@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { regeneratePlan } from '../src/chat/turns.ts';
+import { hydrateTurnIds, regeneratePlan } from '../src/chat/turns.ts';
 
 test('regenerate reuses the last user turn and removes only the following tail', () => {
   const messages = [
@@ -27,4 +27,16 @@ test('regenerate tolerates unpersisted tail messages', () => {
     { role: 'assistant', dbId: 9 },
   ]);
   assert.deepEqual(plan?.tailIds, [9]);
+});
+
+test('hydrates ids for messages whose insert completed after the render', () => {
+  const messages = [
+    { role: 'user' as const, key: 'u1' },
+    { role: 'assistant' as const, key: 'a1' },
+    { role: 'assistant' as const, key: 'a2', dbId: 4 },
+  ];
+  const hydrated = hydrateTurnIds(messages, new Map([['u1', 3], ['a1', 4], ['a2', 9]]));
+  assert.equal(hydrated[0]?.dbId, 3);
+  assert.equal(hydrated[1]?.dbId, 4);
+  assert.equal(hydrated[2]?.dbId, 4);
 });

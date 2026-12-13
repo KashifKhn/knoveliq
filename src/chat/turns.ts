@@ -1,4 +1,12 @@
-export type TurnMessage = { role: 'user' | 'assistant'; dbId?: number };
+export type TurnMessage = { role: 'user' | 'assistant'; dbId?: number; key?: string };
+
+export function hydrateTurnIds<T extends TurnMessage>(messages: readonly T[], persisted: ReadonlyMap<string, number>): T[] {
+  return messages.map((message) => {
+    if (message.dbId !== undefined || !message.key) return message;
+    const dbId = persisted.get(message.key);
+    return dbId === undefined ? message : { ...message, dbId };
+  });
+}
 
 export function regeneratePlan<T extends TurnMessage>(messages: readonly T[]): {
   lastUserIndex: number;
