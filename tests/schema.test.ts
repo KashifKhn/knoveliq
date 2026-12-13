@@ -418,3 +418,16 @@ test('v16 branch columns record the fork and the family query returns root plus 
   assert.equal((db.prepare(chatForkMessageQuery).get(message) as { content: string }).content, 'Fork here');
   db.close();
 });
+
+test('v17 databases add chunk revision and backfill from the document', () => {
+  const db = new DatabaseSync(':memory:');
+  db.exec('PRAGMA foreign_keys = ON;');
+  for (const migration of migrations.slice(0, 16)) db.exec(migration);
+  const doc = addDocument(db, 'revision-chunks.txt', 'revisioned body');
+  db.prepare('UPDATE documents SET revision = 3 WHERE id = ?').run(doc);
+  db.prepare('INSERT INTO chunks (document_id, seq, locator, text, chunker) VALUES (?, ?, ?, ?, ?)').run(doc, 0, 0, 'revisioned body', 'paragraph-v1');
+  db.exec(migrations[16]!);
+  const row = db.prepare('SELECT revision FROM chunks WHERE document_id = ?').get(doc) as { revision: number };
+  assert.equal(row.revision, 3);
+  db.close();
+});

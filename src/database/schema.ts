@@ -301,7 +301,16 @@ export const chatBranchSchema = `
   COMMIT;
 `;
 
-export const migrations: readonly string[] = [workspaceSchema, collectionsSchema, documentFormatSchema, chatOrganizationSchema, bookmarksSchema, studySchema, revisionsSchema, documentSearchSyncSchema, auditSchema, personasSchema, memorySchema, retrievedSourcesSchema, revisionTimestampsSchema, chunkSearchSyncSchema, embeddingVersionSchema, chatBranchSchema];
+export const chunkRevisionSchema = `
+  BEGIN IMMEDIATE;
+  ALTER TABLE chunks ADD COLUMN revision INTEGER NOT NULL DEFAULT 1;
+  UPDATE chunks SET revision = COALESCE(
+    (SELECT d.revision FROM documents d WHERE d.id = chunks.document_id), 1);
+  PRAGMA user_version = 17;
+  COMMIT;
+`;
+
+export const migrations: readonly string[] = [workspaceSchema, collectionsSchema, documentFormatSchema, chatOrganizationSchema, bookmarksSchema, studySchema, revisionsSchema, documentSearchSyncSchema, auditSchema, personasSchema, memorySchema, retrievedSourcesSchema, revisionTimestampsSchema, chunkSearchSyncSchema, embeddingVersionSchema, chatBranchSchema, chunkRevisionSchema];
 
 export const memoryListQuery = `
   SELECT id, body, created_at AS createdAt FROM memories ORDER BY created_at DESC`;
@@ -341,7 +350,7 @@ export const documentRevisionUpdateQuery = `
     local_only = CASE WHEN ? = 1 THEN 1 ELSE local_only END
   WHERE id = ?`;
 
-const chunkColumns = 'c.id AS chunkId, c.document_id AS documentId, d.name AS documentName, d.revision AS revision, c.locator AS locator, c.text AS text';
+const chunkColumns = 'c.id AS chunkId, c.document_id AS documentId, d.name AS documentName, c.revision AS revision, c.locator AS locator, c.text AS text';
 
 export function searchChunksQuery(match: string, scopeIds: readonly number[]): { sql: string; params: (string | number)[] } {
   const filter = scopeIds.length === 0 ? '' : ` AND c.document_id IN (${scopeIds.map(() => '?').join(', ')})`;

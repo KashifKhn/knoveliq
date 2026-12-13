@@ -25,6 +25,7 @@ import {
 import { keywordQuery } from '@/features/library/text';
 import type { Chunk } from '@/rag/chunker';
 import type { Evidence } from '@/rag/citations';
+import { nativeVectorSearchQuery } from '@/rag/vector';
 
 export type DocumentRow = { id: number; name: string; excerpt: string | null };
 export type DocumentStatus = {
@@ -111,7 +112,7 @@ export type MessageRow = {
 };
 export type StoredModel = { id: string; purpose: 'generation' | 'embedding' | 'speech'; path: string; sha256: string; size: number; installedAt: number };
 export type ProviderConfig = { kind: 'cloud' | 'home'; label: string; baseUrl: string; model: string; apiKeyRef: string };
-export type ImportData = { name: string; text: string; bytes: Uint8Array; hash: string; mime: string; localOnly?: boolean };
+export type ImportData = { name: string; text: string; bytes: Uint8Array; hash: string; mime: string; localOnly?: boolean; chunks?: readonly Chunk[]; chunker?: string };
 
 type RawMessage = Omit<MessageRow, 'evidence' | 'retrieved' | 'restricted' | 'role' | 'state'> & {
   role: string;
@@ -177,24 +178,37 @@ export const documents = {
       updatedAt: number;
     }>('SELECT id, revision, body, original, hash, mime, updated_at AS updatedAt FROM documents WHERE name = ?', input.name);
     const timestamp = now();
+    const revision = existing ? existing.revision + 1 : 1;
+    let documentId = existing?.id ?? 0;
 
-    if (existing) {
-      await db.withTransactionAsync(async () => {
+    await db.withTransactionAsync(async () => {
+      if (existing) {
         await db.runAsync(
           'INSERT OR IGNORE INTO document_revisions (document_id, revision, body, original, hash, mime, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
           existing.id, existing.revision, existing.body, existing.original, existing.hash, existing.mime, existing.updatedAt);
         await db.runAsync(
           documentRevisionUpdateQuery,
-          input.text, input.bytes, input.hash, input.mime, existing.revision + 1, timestamp, input.localOnly ? 1 : 0, existing.id);
-      });
-      return existing.id;
-    }
-
-    const result = await db.runAsync(
-      'INSERT INTO documents (name, body, original, hash, local_only, mime, revision, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, 1, ?, ?)',
-      input.name, input.text, input.bytes, input.hash, input.localOnly ? 1 : 0, input.mime, timestamp, timestamp,
-    );
-    return Number(result.lastInsertRowId);
+          input.text, input.bytes, input.hash, input.mime, revision, timestamp, input.localOnly ? 1 : 0, existing.id);
+        documentId = existing.id;
+      } else {
+        const result = await db.runAsync(
+          'INSERT INTO documents (name, body, original, hash, local_only, mime, revision, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, 1, ?, ?)',
+          input.name, input.text, input.bytes, input.hash, input.localOnly ? 1 : 0, input.mime, timestamp, timestamp,
+        );
+        documentId = Number(result.lastInsertRowId);
+      }
+      if (input.chunks) {
+        await db.runAsync('DELETE FROM chunks WHERE document_id = ?', documentId);
+        for (const chunk of input.chunks) {
+          await db.runAsync(
+            'INSERT INTO chunks (document_id, seq, locator, text, chunker, revision) VALUES (?, ?, ?, ?, ?, ?)',
+            documentId, chunk.seq, chunk.locator, chunk.text, input.chunker ?? 'paragraph-v1', revision);
+        }
+      } else if (existing) {
+        await db.runAsync('DELETE FROM chunks WHERE document_id = ?', documentId);
+      }
+    });
+    return documentId;
   },
   async list(query: string) {
     const db = await database();
@@ -209,6 +223,18 @@ export const documents = {
   async open(id: number) {
     return (await database()).getFirstAsync<{ name: string; body: string; mime: string; revision: number }>(
       'SELECT name, body, mime, revision FROM documents WHERE id = ?', id);
+  },
+  async openAt(id: number, revision?: number) {
+    const db = await database();
+    const current = await db.getFirstAsync<{ name: string; body: string; mime: string; revision: number }>(
+      'SELECT name, body, mime, revision FROM documents WHERE id = ?', id);
+    if (!current) return null;
+    if (revision === undefined || revision === current.revision) return { ...current, currentRevision: current.revision };
+    const content = await db.getFirstAsync<{ body: string; mime: string; revision: number }>(
+      'SELECT body, mime, revision FROM document_revisions WHERE document_id = ? AND revision = ?', id, revision);
+    return content
+      ? { name: current.name, body: content.body, mime: content.mime, revision: content.revision, currentRevision: current.revision }
+      : null;
   },
   async history(id: number): Promise<DocumentHistory | null> {
     const db = await database();
@@ -267,9 +293,18 @@ export const documents = {
     });
     return restored;
   },
-  async original(id: number) {
-    return (await database()).getFirstAsync<{ name: string; original: Uint8Array; mime: string }>(
-      'SELECT name, original, mime FROM documents WHERE id = ?', id);
+  async original(id: number, revision?: number) {
+    const db = await database();
+    const current = await db.getFirstAsync<{ revision: number }>('SELECT revision FROM documents WHERE id = ?', id);
+    if (!current) return null;
+    if (revision === undefined || revision === current.revision) {
+      return db.getFirstAsync<{ name: string; original: Uint8Array; mime: string }>(
+        'SELECT name, original, mime FROM documents WHERE id = ?', id);
+    }
+    return db.getFirstAsync<{ name: string; original: Uint8Array; mime: string }>(
+      `SELECT d.name, r.original, r.mime FROM documents d
+       JOIN document_revisions r ON r.document_id = d.id AND r.revision = ? WHERE d.id = ?`,
+      revision, id);
   },
   async setLocalOnly(id: number, localOnly: boolean) {
     await (await database()).runAsync('UPDATE documents SET local_only = ? WHERE id = ?', localOnly ? 1 : 0, id);
@@ -278,7 +313,7 @@ export const documents = {
     await (await database()).runAsync('DELETE FROM documents WHERE id = ?', id);
   },
   async body(id: number) {
-    return (await database()).getFirstAsync<{ body: string }>('SELECT body FROM documents WHERE id = ?', id);
+    return (await database()).getFirstAsync<{ body: string; revision: number }>('SELECT body, revision FROM documents WHERE id = ?', id);
   },
   async localOnly(ids: readonly number[]) {
     if (ids.length === 0) return new Set<number>();
@@ -610,13 +645,13 @@ export const providers = {
 };
 
 export const chunks = {
-  async replace(documentId: number, list: readonly Chunk[], chunker: string) {
+  async replace(documentId: number, list: readonly Chunk[], chunker: string, revision: number) {
     const db = await database();
     await db.withTransactionAsync(async () => {
       await db.runAsync('DELETE FROM chunks WHERE document_id = ?', documentId);
       for (const chunk of list) {
-        await db.runAsync('INSERT INTO chunks (document_id, seq, locator, text, chunker) VALUES (?, ?, ?, ?, ?)',
-          documentId, chunk.seq, chunk.locator, chunk.text, chunker);
+        await db.runAsync('INSERT INTO chunks (document_id, seq, locator, text, chunker, revision) VALUES (?, ?, ?, ?, ?, ?)',
+          documentId, chunk.seq, chunk.locator, chunk.text, chunker, revision);
       }
     });
   },
@@ -642,7 +677,7 @@ export const chunks = {
   },
   async chunkText(chunkId: number) {
     return (await database()).getFirstAsync<{ text: string; locator: number; revision: number }>(
-      'SELECT c.text, c.locator, d.revision FROM chunks c JOIN documents d ON d.id = c.document_id WHERE c.id = ?', chunkId);
+      'SELECT text, locator, revision FROM chunks WHERE id = ?', chunkId);
   },
 };
 
@@ -660,6 +695,13 @@ export const embeddings = {
       const vector = new Float32Array(bytes.buffer, 0, Math.floor(bytes.byteLength / 4));
       return { chunkId: row.chunkId, documentId: row.documentId, vector };
     });
+  },
+  async nativeSearch(input: { modelId: string; dim: number; vector: Float32Array; scopeIds: readonly number[]; maxDistance: number; limit: number }) {
+    const db = await database();
+    const bytes = new Uint8Array(input.vector.buffer, input.vector.byteOffset, input.vector.byteLength);
+    return db.getAllAsync<{ chunkId: number; documentId: number; distance: number }>(
+      nativeVectorSearchQuery(input.scopeIds),
+      bytes, input.modelId, input.dim, ...input.scopeIds, input.maxDistance, input.limit);
   },
 };
 

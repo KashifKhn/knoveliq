@@ -15,7 +15,7 @@ export async function prepareKeywordIndex(documentId: number): Promise<number> {
   const row = await documents.body(documentId);
   if (!row) throw new Error('Document not found.');
   const list: Chunk[] = chunkText(row.body);
-  await chunks.replace(documentId, list, CHUNKER_VERSION);
+  await chunks.replace(documentId, list, CHUNKER_VERSION, row.revision);
   return list.length;
 }
 
