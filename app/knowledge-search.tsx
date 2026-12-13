@@ -4,10 +4,9 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Button, Notice, Page } from '@/components/atelier';
 import { DetailHeader, Icon, SearchField, Tag } from '@/components/shell';
 import { workspace } from '@/database/workspace';
-import { keywordQuery } from '@/features/library/text';
+import { useKnowledgeSearch, type KnowledgeMatch } from '@/features/library/useKnowledgeSearch';
 import { useTheme } from '@/theme';
 
-type Match = { chunkId: number; documentId: number; documentName: string; revision: number; locator: number; text: string };
 type Filter = 'all' | 'pdf' | 'markdown' | 'text';
 
 const FILTERS: readonly { value: Filter; label: string }[] = [
@@ -22,42 +21,24 @@ export default function KnowledgeSearch() {
   const { colors } = useTheme();
   const params = useLocalSearchParams<{ q?: string }>();
   const [query, setQuery] = useState(typeof params.q === 'string' ? params.q : '');
-  const [matches, setMatches] = useState<Match[]>([]);
   const [mimes, setMimes] = useState<Map<number, string>>(new Map());
   const [filter, setFilter] = useState<Filter>('all');
-  const [searching, setSearching] = useState(false);
-  const [error, setError] = useState(false);
+  const search = useKnowledgeSearch(query);
+  const searching = search.status === 'searching';
+  const error = search.status === 'error';
 
   useEffect(() => {
     void workspace.documents.listWithStatus('').then((rows) => setMimes(new Map(rows.map((row) => [row.id, row.mime])))).catch(() => undefined);
   }, []);
 
-  useEffect(() => {
-    const trimmed = query.trim();
-    const match = keywordQuery(trimmed);
-    if (!trimmed || !match) {
-      setMatches([]);
-      setSearching(false);
-      return;
-    }
-    setSearching(true);
-    const timer = setTimeout(() => {
-      void workspace.chunks.keywordSearch(match, []).then((rows) => {
-        setMatches(rows);
-        setError(false);
-      }).catch(() => setError(true)).finally(() => setSearching(false));
-    }, 220);
-    return () => clearTimeout(timer);
-  }, [query]);
-
-  const visible = useMemo(() => matches.filter((match) => {
+  const visible = useMemo(() => search.matches.filter((match) => {
     if (filter === 'all') return true;
     const mime = mimes.get(match.documentId);
     return filter === 'pdf' ? mime === 'application/pdf' : filter === 'markdown' ? mime === 'text/markdown' : mime === 'text/plain';
-  }), [filter, matches, mimes]);
+  }), [filter, search.matches, mimes]);
 
   const groups = useMemo(() => {
-    const map = new Map<number, { name: string; items: Match[] }>();
+    const map = new Map<number, { name: string; items: KnowledgeMatch[] }>();
     for (const match of visible) {
       const group = map.get(match.documentId) ?? { name: match.documentName, items: [] };
       group.items.push(match);
@@ -81,7 +62,7 @@ export default function KnowledgeSearch() {
       <Button label={`Ask AI about ${visible.length === 1 ? 'this match' : 'these matches'}`} onPress={() => void ask()} />
     </View> : undefined}>
     <DetailHeader title="Knowledge search" onBack={() => router.canGoBack() ? router.back() : router.replace('/library')}
-      right={<Tag label="No AI" />} />
+      right={<Tag label={search.engine === 'hybrid' ? 'Keyword + semantic' : 'Keyword only'} />} />
 
     <SearchField value={query} onChangeText={setQuery} placeholder="Search your knowledge" />
 
@@ -97,7 +78,7 @@ export default function KnowledgeSearch() {
 
     {!query.trim() && <View style={[styles.empty, { borderColor: colors.outline, backgroundColor: colors.containerLow }]}>
       <Text style={[styles.emptyTitle, { color: colors.text }]}>Search without a model</Text>
-      <Text style={[styles.body, { color: colors.textVariant }]}>Keyword search runs against the local index and works fully offline.</Text>
+      <Text style={[styles.body, { color: colors.textVariant }]}>Keyword search runs against the local index. Install an embedding model for semantic matches. Everything stays on this device.</Text>
     </View>}
 
     {searching && <Notice message="Searching your library…" />}
@@ -112,11 +93,16 @@ export default function KnowledgeSearch() {
         </View>
         <Text style={[styles.mono, { color: colors.textVariant }]}>{group.items.length} {group.items.length === 1 ? 'match' : 'matches'}</Text>
       </View>
-      {group.items.slice(0, 3).map((match) => <Pressable key={match.chunkId} accessibilityRole="button"
-        onPress={() => router.push({ pathname: '/document/[id]', params: { id: String(match.documentId), locator: String(match.locator), revision: String(match.revision) } })}
+      {group.items.slice(0, 3).map((match) => <Pressable key={match.key} accessibilityRole="button"
+        onPress={() => router.push({ pathname: '/document/[id]', params: {
+          id: String(match.documentId),
+          locator: String(match.locator),
+          ...(match.end === undefined ? {} : { end: String(match.end) }),
+          revision: String(match.revision),
+        } })}
         style={({ pressed }) => [styles.match, { opacity: pressed ? 0.7 : 1 }]}>
         <Text style={[styles.mono, { color: colors.accent }]}>Passage</Text>
-        <Text style={[styles.body, { color: colors.textVariant }]} numberOfLines={3}>{match.text.trim()}</Text>
+        <Text style={[styles.body, { color: colors.textVariant }]} numberOfLines={3}>{match.excerpt.trim()}</Text>
       </Pressable>)}
     </View>)}
   </Page>;
