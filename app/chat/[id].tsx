@@ -44,8 +44,12 @@ export default function ChatScreen() {
     listRef.current?.scrollToEnd({ animated: true });
   }, []);
 
-  const openSource = useCallback((documentId: number, locator: number) => {
-    router.push({ pathname: '/document/[id]', params: { id: String(documentId), locator: String(locator) } });
+  const openSource = useCallback((documentId: number, locator: number, revision?: number) => {
+    router.push({ pathname: '/document/[id]', params: {
+      id: String(documentId),
+      locator: String(locator),
+      ...(revision === undefined ? {} : { revision: String(revision) }),
+    } });
   }, [router]);
 
   const exportChat = useCallback(async () => {
@@ -294,14 +298,14 @@ export default function ChatScreen() {
           <Chip label={preview.id} selected />
           <Text numberOfLines={1} style={[styles.previewName, { color: colors.text }]}>{preview.documentName}</Text>
         </View>
-        <Text style={[styles.sourceMeta, { color: colors.textVariant }]}>Revision {preview.revision ?? 1} · Passage {preview.locator}</Text>
+        <Text style={[styles.sourceMeta, { color: colors.textVariant }]}>Revision {preview.revision ?? 1} · Offset {preview.locator}</Text>
         <Text style={[styles.sectionLabel, { color: colors.textVariant }]}>Indexed excerpt</Text>
         <Copy selectable>{preview.excerpt}</Copy>
         <Notice message="This is the excerpt the answer could see. Open the document to read it in context." />
         <Button label="Open at this passage" onPress={() => {
           const target = preview;
           setPreview(null);
-          openSource(target.documentId, target.locator);
+          openSource(target.documentId, target.locator, target.revision);
         }} />
       </>}
       <Button quiet label="Close" onPress={() => setPreview(null)} />
@@ -394,7 +398,7 @@ function MessageRow({ message, health, answeringLabel, streaming, onMenu, onPrev
           onPress={() => onPreview(entry)}
           style={[styles.sourceChip, { borderColor: colors.outline, backgroundColor: colors.containerLow }]}>
           <Icon name="file-document-outline" size={14} color={colors.accent} />
-          <Text style={[styles.sourceText, { color: colors.text }]} numberOfLines={1}>{entry.documentName}{entry.locator ? `, p. ${entry.locator}` : ''}</Text>
+          <Text style={[styles.sourceText, { color: colors.text }]} numberOfLines={1}>{entry.documentName}{entry.locator ? `, offset ${entry.locator}` : ''}</Text>
         </Pressable>)}
       </View>
     </View>}

@@ -36,3 +36,10 @@ export function pageMarkedText(pages: readonly string[]): string {
     })
     .join('\n\n');
 }
+
+export function pageForLocator(text: string, locator: number): number {
+  const before = text.slice(0, Math.max(0, Math.min(locator, text.length)));
+  const matches = [...before.matchAll(/\[Page (\d+)\]/g)];
+  const last = matches[matches.length - 1];
+  return last ? Number(last[1]) : 1;
+}

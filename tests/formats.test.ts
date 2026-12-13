@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { detectFormat, formatForMime, isPdf, MAX_PDF_BYTES, MAX_PDF_PAGES, mimeFor, pageMarkedText } from '../src/features/library/formats.ts';
+import { detectFormat, formatForMime, isPdf, MAX_PDF_BYTES, MAX_PDF_PAGES, mimeFor, pageForLocator, pageMarkedText } from '../src/features/library/formats.ts';
 
 test('detects supported document formats by extension', () => {
   assert.equal(detectFormat('notes.txt'), 'text');
@@ -37,4 +37,12 @@ test('joins PDF pages with stable page markers and drops blank pages', () => {
 test('exposes bounded PDF limits', () => {
   assert.ok(MAX_PDF_BYTES > 0);
   assert.ok(MAX_PDF_PAGES > 0);
+});
+
+test('maps a citation locator to the PDF page marker that precedes it', () => {
+  const text = pageMarkedText(['first page text', 'second page text', 'third page text']);
+  const third = text.indexOf('third page text');
+  assert.equal(pageForLocator(text, 0), 1);
+  assert.equal(pageForLocator(text, text.indexOf('second page text')), 2);
+  assert.equal(pageForLocator(text, third), 3);
 });

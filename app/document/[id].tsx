@@ -12,12 +12,19 @@ import { useTheme } from '@/theme';
 import Pdf from 'react-native-pdf';
 
 export default function DocumentScreen() {
-  const { id, locator } = useLocalSearchParams<{ id: string; locator?: string }>();
+  const { id, locator, revision } = useLocalSearchParams<{ id: string; locator?: string; revision?: string }>();
   const router = useRouter();
   const { colors, dark, fontScale } = useTheme();
-  const { state, partIndex, retry } = useDocument(Number(id), locator === undefined ? undefined : Number(locator));
+  const revisionNumber = revision === undefined ? undefined : Number(revision);
+  const citedRevision = revisionNumber !== undefined && Number.isSafeInteger(revisionNumber) && revisionNumber > 0 ? revisionNumber : undefined;
+  const { state, partIndex, retry } = useDocument(
+    Number(id),
+    locator === undefined ? undefined : Number(locator),
+    citedRevision,
+  );
   const listRef = useRef<FlatList<string>>(null);
   const cited = locator !== undefined;
+  const historical = state.status === 'ready' && state.document.revision !== state.document.currentRevision;
   const pdf = state.status === 'ready' && isPdf(state.document.mime);
   const [asking, setAsking] = useState(false);
   const [askError, setAskError] = useState(false);
@@ -56,17 +63,21 @@ export default function DocumentScreen() {
 
   useEffect(() => {
     const documentId = Number(id);
-    if (!originalOpen || !pdf || !Number.isSafeInteger(documentId) || documentId < 1) return;
+    if (!originalOpen || !pdf || !Number.isSafeInteger(documentId) || documentId < 1 || state.status !== 'ready') return;
     let active = true;
     setOriginalState({ status: 'loading' });
-    materializeOriginalPdf(documentId)
+    materializeOriginalPdf(documentId, state.document.revision)
       .then((uri) => { if (active) setOriginalState({ status: 'ready', uri }); })
       .catch(() => { if (active) setOriginalState({ status: 'error' }); });
     return () => {
       active = false;
-      discardOriginalPdf(documentId);
+      discardOriginalPdf(documentId, state.document.revision);
     };
-  }, [originalOpen, pdf, id]);
+  }, [originalOpen, pdf, id, state]);
+
+  useEffect(() => {
+    if (state.status === 'ready') setPdfPage(state.document.page);
+  }, [state]);
 
   async function ask(draft?: string) {
     if (asking || state.status !== 'ready') return;
@@ -105,7 +116,7 @@ export default function DocumentScreen() {
   const pageLabel = pdf && originalOpen ? `Page ${pdfPage}${pdfPages > 0 ? ` of ${pdfPages}` : ''}` : `Passage ${Math.min(currentIndex + 1, Math.max(parts.length, 1))} of ${parts.length}`;
 
   return <Page scroll={false} contentStyle={styles.root}
-    overlay={state.status === 'ready' && !cited ? <FloatingAction label="Ask about this page" icon="creation" onPress={() => void ask()} disabled={asking} bottomOffset={88} /> : undefined}>
+    overlay={state.status === 'ready' && !cited && !historical ? <FloatingAction label="Ask about this page" icon="creation" onPress={() => void ask()} disabled={asking} bottomOffset={88} /> : undefined}>
     <View style={[styles.header, { borderBottomColor: colors.outline }]}>
       <Pressable accessibilityRole="button" accessibilityLabel="Back" hitSlop={8} onPress={() => (router.canGoBack() ? router.back() : router.replace('/library'))} style={styles.headerIcon}>
         <Icon name="arrow-left" size={22} color={colors.textVariant} />
@@ -115,7 +126,7 @@ export default function DocumentScreen() {
           {state.status === 'ready' ? state.document.name : 'Document'}
         </Text>
         <Text style={[styles.mono, { color: colors.textVariant }]}>
-          {state.status === 'ready' ? `${pageLabel}${state.document.revision > 1 ? ` · Revision ${state.document.revision}` : ''}` : 'Opening…'}
+          {state.status === 'ready' ? `${pageLabel}${state.document.revision > 1 || state.document.revision !== state.document.currentRevision ? ` · Revision ${state.document.revision}` : ''}` : 'Opening…'}
         </Text>
       </View>
       {state.status === 'ready' && <Pressable accessibilityRole="button" accessibilityLabel="Search in document" onPress={() => setSearchOpen(true)} style={styles.headerIcon}>
@@ -127,14 +138,15 @@ export default function DocumentScreen() {
     {state.status === 'ready' ? <>
       {cited && <View style={[styles.cited, { borderColor: colors.gold, backgroundColor: colors.primaryContainer }]}>
         <Icon name="link-variant" size={14} color={colors.sealed} />
-        <Text style={[styles.citedText, { color: colors.sealed }]}>Showing the passage this citation pointed to</Text>
+        <Text style={[styles.citedText, { color: colors.sealed }]}>Showing the passage this citation pointed to{state.document.revision > 1 || historical ? ` · Revision ${state.document.revision}` : ''}</Text>
       </View>}
+      {historical && <Notice message={`Viewing revision ${state.document.revision}; the current revision is ${state.document.currentRevision}.`} />}
 
       {pdf && originalOpen ? (
         originalState.status === 'ready' && originalState.uri ? (
           <View style={styles.pdfWrap}>
             <Pdf source={{ uri: originalState.uri, cache: false }} style={[styles.pdf, { backgroundColor: colors.background }]}
-              fitPolicy={0} spacing={8}
+              page={pdfPage} fitPolicy={0} spacing={8}
               onLoadComplete={(pages) => setPdfPages(pages)}
               onPageChanged={(page) => setPdfPage(page)}
               onError={() => setOriginalState({ status: 'error' })} />

@@ -113,7 +113,7 @@ export default function KnowledgeSearch() {
         <Text style={[styles.mono, { color: colors.textVariant }]}>{group.items.length} {group.items.length === 1 ? 'match' : 'matches'}</Text>
       </View>
       {group.items.slice(0, 3).map((match) => <Pressable key={match.chunkId} accessibilityRole="button"
-        onPress={() => router.push({ pathname: '/document/[id]', params: { id: String(match.documentId), locator: String(match.locator) } })}
+        onPress={() => router.push({ pathname: '/document/[id]', params: { id: String(match.documentId), locator: String(match.locator), revision: String(match.revision) } })}
         style={({ pressed }) => [styles.match, { opacity: pressed ? 0.7 : 1 }]}>
         <Text style={[styles.mono, { color: colors.accent }]}>Passage</Text>
         <Text style={[styles.body, { color: colors.textVariant }]} numberOfLines={3}>{match.text.trim()}</Text>
