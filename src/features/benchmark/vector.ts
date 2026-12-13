@@ -53,16 +53,16 @@ export async function checkVectorEngine(): Promise<VectorEngineCheck> {
   const entry = model ? catalogEntry(model.id) : undefined;
   if (!model || !entry?.embeddingDim) return unavailable('no-embedding-model');
 
+  const loadStarted = Date.now();
   const rows = await workspace.embeddings.load(model.id, entry.embeddingDim, []);
   const first = rows[0];
   if (!first) return unavailable('no-vectors');
 
-  const query = first.vector;
+  const query = (rows[Math.min(1, rows.length - 1)] ?? first).vector;
   const scopeIds = [first.documentId];
-  const referenceStarted = Date.now();
   const reference = referenceTop(rows, query, []);
   const scopedReference = referenceTop(rows, query, scopeIds);
-  const referenceMs = Date.now() - referenceStarted;
+  const referenceMs = Date.now() - loadStarted;
   const referenceIds = reference.map((row) => row.chunkId);
   const scopedReferenceIds = scopedReference.map((row) => row.chunkId);
 
