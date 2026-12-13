@@ -381,7 +381,7 @@ const styles = StyleSheet.create({
   statusMain: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, flex: 1, minWidth: 0 },
   statusLabel: { fontFamily: 'Manrope_500Medium', fontSize: 13, lineHeight: 18, flexShrink: 1 },
   fabWrap: { position: 'absolute', left: 0, right: 0, alignItems: 'flex-end', paddingHorizontal: spacing.page },
-  fab: { minHeight: 52, maxWidth: '100%', flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingHorizontal: spacing.xl, borderRadius: radii.full, overflow: 'hidden' },
+  fab: { minHeight: 52, maxWidth: '100%', flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingHorizontal: spacing.xl, borderRadius: radii.full, overflow: 'hidden', elevation: 6, shadowColor: '#000', shadowOpacity: 0.35, shadowRadius: 10, shadowOffset: { width: 0, height: 4 } },
   fabIconOnly: { width: 56, height: 56, minHeight: 56, paddingHorizontal: 0, justifyContent: 'center', borderRadius: 28 },
   fabLabel: { fontFamily: 'Manrope_600SemiBold', fontSize: 14, lineHeight: 20, letterSpacing: 0.1, flexShrink: 1 },
   tabsPill: { flexDirection: 'row', borderWidth: 1, borderRadius: radii.button, padding: spacing.xs, gap: spacing.xs },

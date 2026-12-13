@@ -9,12 +9,17 @@ import { partStart } from '@/features/library/document-parts';
 import { discardOriginalPdf, materializeOriginalPdf } from '@/features/library/original';
 import { isPdf } from '@/features/library/formats';
 import { useTheme } from '@/theme';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Pdf from 'react-native-pdf';
+
+const TOOLBAR_HEIGHT = 64;
+const FAB_GAP = 20;
 
 export default function DocumentScreen() {
   const { id, locator, end, revision, citation } = useLocalSearchParams<{ id: string; locator?: string; end?: string; revision?: string; citation?: string }>();
   const router = useRouter();
   const { colors, dark, fontScale } = useTheme();
+  const insets = useSafeAreaInsets();
   const revisionNumber = revision === undefined ? undefined : Number(revision);
   const citedRevision = revisionNumber !== undefined && Number.isSafeInteger(revisionNumber) && revisionNumber > 0 ? revisionNumber : undefined;
   const locatorNumber = locator === undefined ? undefined : Number(locator);
@@ -121,7 +126,7 @@ export default function DocumentScreen() {
   const pageLabel = pdf && originalOpen ? `Page ${pdfPage}${pdfPages > 0 ? ` of ${pdfPages}` : ''}` : `Passage ${Math.min(currentIndex + 1, Math.max(parts.length, 1))} of ${parts.length}`;
 
   return <Page scroll={false} contentStyle={styles.root}
-    overlay={state.status === 'ready' && !cited && !historical ? <FloatingAction label="Ask about this page" icon="creation" onPress={() => void ask()} disabled={asking} bottomOffset={88} /> : undefined}>
+    overlay={state.status === 'ready' && !cited && !historical ? <FloatingAction label="Ask about this page" icon="creation" iconOnly onPress={() => void ask()} disabled={asking} bottomOffset={insets.bottom + TOOLBAR_HEIGHT + FAB_GAP} /> : undefined}>
     <View style={[styles.header, { borderBottomColor: colors.outline }]}>
       <Pressable accessibilityRole="button" accessibilityLabel="Back" hitSlop={8} onPress={() => (router.canGoBack() ? router.back() : router.replace('/library'))} style={styles.headerIcon}>
         <Icon name="arrow-left" size={22} color={colors.textVariant} />
