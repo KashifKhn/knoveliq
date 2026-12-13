@@ -33,7 +33,7 @@ Keep the knowledge layer local, encrypted, accurate and independent of the langu
 
 **Verified:** release-like Android build on the AVD loads SQLCipher + FTS5 + `sqlite-vec` together. Native and JavaScript rankings matched on broad and scoped queries; the follow-up run measured `2/2` vectors, maximum similarity delta `4.0e-7`, and `1 ms` for both paths on a 2-vector workspace. An earlier 193-vector run recorded maximum delta `6.2e-7`. A build without the extension falls back to JavaScript.
 
-**Still required:** wrong-key/reopen/upgrade tests, physical-device tests, large-corpus latency and memory measurements, and a fair benchmark that includes the JavaScript load cost and uses a non-self query.
+**Still required:** wrong-key/reopen/upgrade tests, physical-device tests, large-corpus latency and memory measurements. The benchmark now includes the JavaScript load cost and uses a distinct stored query when available; a labeled quality corpus is still required.
 
 ### Phase 2 — benchmark specialized storage (pending)
 
@@ -65,12 +65,12 @@ Evaluate HNSW or another ANN index only after a measured large-library bottlenec
 |---|---|---|
 | P0 | Private-source inheritance | Partial: derived answers inherit restriction from supplied evidence; memory, notes, legacy history and remote re-enable remain open. |
 | P0 | Atomic document and index updates | Partial: new imports publish document, revision, chunks and FTS in one transaction; revision restore and backup rebuild are separate. |
-| P0 | Exact citation offsets and page | Partial: revision-aware viewing and page mapping exist; locators remain chunk starts. |
+| P0 | Exact citation offsets and page | Implemented: evidence resolves an exact body start/end, the viewer highlights it, and the original PDF opens at the derived page. |
 | P1 | Keyword recall | Improved with quoted OR terms, phrases and identifiers; needs a labeled corpus. |
 | P1 | Excerpt truncation | Partial: windowed around literal query terms; paraphrase-only matches still truncate. |
-| P1 | Token-aware context | Open: context budgeting is character-based and does not count the full rendered prompt. |
-| P1 | Evidence sufficiency | Open: abstention still depends on the absence of retrieved hits, not on whether the hits answer the question. |
-| P2 | Conversational query resolution | Open. |
+| P1 | Token-aware context | Implemented: the final local prompt is counted with the loaded tokenizer and evidence/history are trimmed to fit. |
+| P1 | Evidence sufficiency | Implemented for documents-only mode: a term match or strong semantic similarity is required; claim entailment remains open. |
+| P2 | Conversational query resolution | Implemented locally for short follow-ups; original questions remain in the prompt. |
 | P2 | Quantization | Deferred until a Float32 quality baseline exists. |
 | P3 | HNSW | Deferred until a measured large-library need. |
 

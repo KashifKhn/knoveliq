@@ -1,10 +1,10 @@
 # Knoveliq engineering audit
 
-**Decision: do not approve a public release.** Android release-like build `0.1.0` (`versionCode 1`), repository baseline `95f0155`. Detailed findings and the feature matrix describe that baseline; the follow-up remediation was reviewed at `1a2d694` plus working-tree changes on December 13, 2026. Pre-existing design and asset changes were left intact. This is an engineering assessment, not a certification or a claim of exhaustive runtime coverage.
+**Decision: do not approve a public release.** Android release-like build `0.1.0` (`versionCode 1`), repository baseline `95f0155`. Detailed findings and the feature matrix describe that baseline; the follow-up remediation was reviewed through `52481c2` on December 13, 2026. Pre-existing design and asset changes were left intact. This is an engineering assessment, not a certification or a claim of exhaustive runtime coverage.
 
 ## Executive summary
 
-Knoveliq has a viable Android-first foundation: React Native/Expo, a SQLCipher workspace with FTS5, native local inference, bundled typography, and no mandatory backend. In this audit a real Android artifact imported a TXT fixture, reopened its keyword result after an airplane-mode process restart, and answered on-device with an installed model. Both themes render and theme selection survived restart. All 131 host tests passed at baseline; 149 pass after the follow-up changes. There is no case for replacing Expo, SQLite, or llama.cpp on this evidence.
+Knoveliq has a viable Android-first foundation: React Native/Expo, a SQLCipher workspace with FTS5, native local inference, bundled typography, and no mandatory backend. In this audit a real Android artifact imported a TXT fixture, reopened its keyword result after an airplane-mode process restart, and answered on-device with an installed model. Both themes render and theme selection survived restart. All 131 host tests passed at baseline; 168 pass after the follow-up changes. There is no case for replacing Expo, SQLite, or llama.cpp on this evidence.
 
 The architecture is weakest where state crosses boundaries. Remote policy sees a Boolean instead of a typed destination and a live vault context. Local-only provenance depends on which sources a model chooses to cite, even when it has already read private passages. Vault selection is global while long-running work is asynchronous. Import, indexing, chat persistence and deletion span independently fallible steps with no common commit or recovery protocol. These are release blockers even if the happy path looks polished. The observed Regenerate defect illustrates the wider problem: a successful-looking interaction can produce incorrect conversation history.
 
@@ -14,20 +14,21 @@ The UI already reflects the Private Atelier aesthetic, but reachability and styl
 
 ### Post-audit remediation update
 
-The repository advanced from `95f0155` to `1a2d694` during the follow-up pass (pilot containment, lock fail-closed, permission blocking). The following changes were then implemented and verified; findings not listed remain open. **Use this table, not the pre-remediation finding text or matrix rows below, for current status.**
+The repository advanced from `95f0155` to `52481c2` during the follow-up passes (pilot containment, lock fail-closed, permission blocking, RAG and citation remediation). The following changes were then implemented and verified; findings not listed remain open. **Use this table, not the pre-remediation finding text or matrix rows below, for current status.**
 
 | Finding | Current status |
 |---|---|
-| KN-01 private provenance | Partial: answers derived from any supplied private evidence are now marked restricted even when the model omits citations. Unknown legacy lineage and the other provenance paths remain open. |
-| KN-06 revision/index consistency | Partial: new imports publish document, revision, chunks and FTS in one transaction; chunks now carry their own revision. Restore remains a separate indexing step. |
-| KN-12 excerpt support | Partial: evidence excerpts are windowed around query terms instead of a blind 700-character prefix. Claim entailment is still not verified. |
-| KN-13 citation navigation | Partial: citations carry chunk revision; the viewer opens historical text and the original PDF at the cited page. Exact character-span highlighting remains open. |
-| KN-14 keyword retrieval | Partial: keyword queries use quoted OR terms with FTS5/BM25 ranking instead of requiring every word. Exact hyphenated identifiers and quoted phrases are preserved as phrases. Independent semantic search remains keyword-only; ranking still needs a labeled corpus. |
-| Native vector search | Verified: SQLCipher + FTS5 + `sqlite-vec` load together; 193-vector parity showed identical broad/scoped order, max similarity delta `6.2e-7`, native `2–4 ms` vs JavaScript `7 ms`, and production retrieval selected native. A follow-up run on the current working tree re-verified native loading and parity on a 2-vector encrypted workspace (`2/2`, max delta `4.0e-7`, `1 ms` vs `1 ms`). A no-`sqlite-vec` build correctly fell back to the JavaScript path. arm64 packaging contains `lib/arm64-v8a/vec.so`. |
-| KN-07 chat persistence | Fixed for the observed Regenerate defect: the original user turn is reused, only the assistant tail is removed, assistant DB IDs are persisted, and temporary/persistent chats were verified after force-stop/reopen. Attempt-based version history remains future work. |
-| KN-02/03/04/05/08/09/10/11/15/16/17–21 | Open or partially contained by the local-only pilot. Physical-device, network-capture, large-corpus quality, and iOS validation remain outstanding. |
+| KN-01 private provenance | Partial: answers derived from private evidence are marked restricted; memory, persona and saved-note rows now carry a local-only flag, and permitted help/persona/memory is filtered before any remote payload. Unknown legacy lineage and remote re-enable remain gated. |
+| KN-06 revision/index consistency | Partial: imports and revision restore publish document, revision and chunks in one transaction; chunks carry revision. Backup rebuild remains a separate step. |
+| KN-12 excerpt support | Partial: evidence uses the whole chunk within the budget, windows around terms when needed, resolves an exact body span, and abstains when documents-only evidence is insufficient. Claim entailment is still not verified. |
+| KN-13 citation navigation | Partial: citations carry exact start/end and revision; the viewer opens historical text, highlights the span, and jumps the original PDF to the derived page. |
+| KN-14 keyword retrieval | Partial: quoted OR terms, phrases and exact identifiers use FTS5/BM25; independent Knowledge Search now runs hybrid keyword + native/JS semantic retrieval; native scopes are batched; ranking needs a labeled corpus. |
+| Native vector search | Verified: SQLCipher + FTS5 + `sqlite-vec` load together; broad/scoped parity matched the JS reference. A follow-up benchmark on the 2-vector encrypted workspace showed `2/2`, max delta `4.0e-7`, `2 ms` vs `2 ms` including the JS load. Failed loads retry instead of caching a false negative. |
+| KN-07 chat persistence | Fixed for the observed Regenerate defect and the insert race: user/assistant writes are ordered, persisted IDs are hydrated before Regenerate, and only the following tail is removed. Temporary/persistent chats were verified after restart. Attempt-based version history remains future work. |
+| Prompt and retrieval quality | Token-aware fitting trims evidence/history against the loaded model tokenizer; short follow-ups resolve against local history; markdown headings start structural chunks; share-sheet imports schedule embeddings. |
+| KN-02/03/04/05/08/09/10/11/15/16/17–21 | Open or partially contained by the local-only pilot. Plaintext exports and late PDF copies now clean up, but network capture, physical-device pressure, backup/restore, resource ownership and accessibility remain outstanding. |
 
-Host tests increased to **149** and pass; TypeScript passes. This update is not a release approval.
+Host tests increased to **168** and pass; TypeScript passes. A release-like APK was rebuilt and installed; hybrid search, local generation and the vector benchmark were re-run on the AVD. This update is not a release approval.
 
 ## Engineering scorecard
 
@@ -251,13 +252,13 @@ Status applies to the **specific workflow in the row**, for the current audit bu
 | FR-08 Keyword/semantic index job recovery | Partially implemented | Two indexing stages and retry UI; no durable job lifecycle or atomic ready revision boundary. KN-06, KN-14. |
 | FR-09 Offline keyword query → matching TXT after restart | Complete and verified | Imported fixture searched by `nimbus` and reopened in airplane mode following force-stop; generation model was installed but no embedding model shown. |
 | FR-09 Keyword-only journey with neither model installed | Implemented but unverified | Host/schema evidence and historic emulator claim; not rerun by deleting the installed model. |
-| FR-09 Hybrid chat retrieval and independent semantic search | Partially implemented | Hybrid chat ranking is coded; independent Knowledge Search is FTS only. KN-14. |
+| FR-09 Hybrid chat retrieval and independent semantic search | Implemented and emulator-verified | Chat and standalone Knowledge Search both combine FTS with native/JS cosine; keyword-only remains available. Ranking quality still needs a labeled corpus. KN-14. |
 | FR-10 Citation support, abstention and stale status | Partially implemented | Citation metadata and unit tests; no current grounded corpus run, weak evidence thresholds and possible false assurance. KN-12–13. |
-| FR-11 Exact historical/PDF-page citation opening | Partially implemented | Citations now carry chunk revision; the viewer loads historical text and opens the original PDF at a page derived from the chunk locator. The locator is the chunk start, so cross-page chunks and the excerpt's exact span can still open the wrong part. KN-13. |
+| FR-11 Exact historical/PDF-page citation opening | Implemented and emulator-verified | Citations carry exact start/end and revision; the viewer loads historical text, highlights the span, and opens the original PDF at the derived page. Claim support remains a separate quality check. KN-13. |
 | FR-12 Catalog and installed model display | Implemented but unverified | Installed state visible for SmolLM2; no fresh acquisition/verification run; catalog RAM is advisory. |
 | FR-12 Verified lifecycle, recovery and safe removal | Partially implemented | Staged native download with digest, but install reconciliation and cancel/retry semantics unsafe. KN-09–10. |
 | FR-13 OpenAI-compatible configuration, connection test and SSE | Partially implemented | Masked key/adapter/preview present; endpoint constraints, bounds and current live success not proven. KN-02, KN-11. |
-| FR-14 Mode enforcement and local-only provenance | Broken | No typed Home boundary, model-download bypass and citation-derived privacy. KN-01–03. |
+| FR-14 Mode enforcement and local-only provenance | Partially contained | The local-only pilot seals provider traffic and freezes vault switching; private derivatives inherit local-only, and memory/persona/note provenance is filtered. Remote re-enable still needs the typed destination boundary. KN-01–03. |
 | FR-14 Online activity receipt | Partially implemented | Bounded encrypted audit table and UI; async attribution, redaction and coverage gaps. KN-02–03. |
 | FR-15 Temporary general chat excluded from durable list | Complete and verified | Starting from zero threads, local temporary chat and Regenerate did not leave a persistent thread after force-stop. No DB audit for all derivative/remote paths. |
 | FR-16 Workspace SQLCipher + platform keys | Implemented but unverified | Active release-like app persisted; raw SQLite encryption, wrong-key and recovery were not independently inspected. |
@@ -350,10 +351,10 @@ Treat priority as sequencing, not permission to ship an unresolved launch requir
 
 | Check | Command or method | Result |
 |---|---|---|
-| Snapshot | `git status --short`, `git rev-parse --short HEAD`, `git ls-files` | Baseline `95f0155`; follow-up `1a2d694` plus uncommitted RAG/pilot changes. Existing modified design indices and untracked design/brand assets were preserved. No application source change made by audit. |
+| Snapshot | `git status --short`, `git rev-parse --short HEAD`, `git ls-files` | Baseline `95f0155`; follow-up through `52481c2`. Existing modified design indices and untracked design/brand assets were preserved. No application source change made by audit. |
 | Environment | `node --version`, `npm --version`, `java -version`, `adb devices -l` | Node 26.14.0, npm 11.21.3, JDK 21.0.11; `emulator-5554`, x86_64, Android API 34, logical density 420. No physical target listed. |
 | Host types | `npm run typecheck` | Passed, TypeScript strict/no output. |
-| Host tests | `npm test` | 131 passed, 0 failed/skipped, 27 test files. Host only. Follow-up at working tree: 149 passed, including vector-SQL, excerpt, keyword-phrase and regenerate-plan tests. |
+| Host tests | `npm test` | 131 passed, 0 failed/skipped, 27 test files. Host only. Follow-up: 168 passed, including vector-SQL, excerpt, sufficiency, provenance, query-resolution, write-queue and chunker tests. |
 | Dependency advisory | `npm audit --omit=dev --json` | Seven moderate dependency entries, zero reported high/critical. Root/transitive groups: `expo` and `expo-share-intent` via `@expo/fingerprint`/`minimatch`; `react-native-svg` via `css-select`/`css-what`. Runtime reachability, native advisories and false positives not resolved; do not treat npm results as an SBOM or full vulnerability scan. The registry's suggested fixes included major downgrades. |
 | Expo compatibility | `npx expo install --check` | Nine mismatches: `expo`, `expo-dev-client`, `expo-file-system`, `expo-router`, `expo-secure-store`, `expo-sqlite`, `expo-status-bar`, `react-native`, `react-native-screens`. No dependency changes applied. |
 | Android release-like assembly | From `android/`: `./gradlew :app:assembleRelease -x lint -PndkVersion=27.0.12077973 -PreactNativeArchitectures=x86_64` | Passed incrementally in 10 s, 27 executed/1104 up-to-date; Gradle deprecation warning. JS bundle and R8 tasks present. Artifact SHA-256 `7ebc255ce7d624c219cb69fe868d9f10bb91f178baafb982c2517528acf32bc9` matched the installed APK, so reinstall was unnecessary. |
