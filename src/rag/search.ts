@@ -31,9 +31,11 @@ async function scoreVectors(input: { modelId: string; dim: number; query: Float3
         maxDistance: MAX_COSINE_DISTANCE,
         limit: VECTOR_LIMIT,
       });
+      const ready = rows.length > 0
+        || (await embeddings.count(input.modelId, input.dim, input.scopeIds)) > 0;
       return {
         hits: rows.map((row) => ({ chunkId: row.chunkId, documentId: row.documentId, similarity: similarityFromDistance(row.distance) })),
-        ready: rows.length > 0,
+        ready,
         engine: 'native',
       };
     } catch {

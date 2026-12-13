@@ -706,6 +706,13 @@ export const embeddings = {
       return { chunkId: row.chunkId, documentId: row.documentId, vector };
     });
   },
+  async count(modelId: string, dim: number, scopeIds: readonly number[]) {
+    const filter = scopeIds.length === 0 ? '' : ` AND c.document_id IN (${scopeIds.map(() => '?').join(', ')})`;
+    const row = await (await database()).getFirstAsync<{ count: number }>(
+      `SELECT COUNT(*) AS count FROM embeddings e JOIN chunks c ON c.id = e.chunk_id
+       WHERE e.model_id = ? AND e.dim = ?${filter}`, modelId, dim, ...scopeIds);
+    return row?.count ?? 0;
+  },
   async nativeSearch(input: { modelId: string; dim: number; vector: Float32Array; scopeIds: readonly number[]; maxDistance: number; limit: number }) {
     const db = await database();
     const bytes = new Uint8Array(input.vector.buffer, input.vector.byteOffset, input.vector.byteLength);
