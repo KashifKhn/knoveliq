@@ -310,17 +310,26 @@ export const chunkRevisionSchema = `
   COMMIT;
 `;
 
-export const migrations: readonly string[] = [workspaceSchema, collectionsSchema, documentFormatSchema, chatOrganizationSchema, bookmarksSchema, studySchema, revisionsSchema, documentSearchSyncSchema, auditSchema, personasSchema, memorySchema, retrievedSourcesSchema, revisionTimestampsSchema, chunkSearchSyncSchema, embeddingVersionSchema, chatBranchSchema, chunkRevisionSchema];
+export const derivativeProvenanceSchema = `
+  BEGIN IMMEDIATE;
+  ALTER TABLE notes ADD COLUMN restricted INTEGER NOT NULL DEFAULT 1;
+  ALTER TABLE memories ADD COLUMN restricted INTEGER NOT NULL DEFAULT 1;
+  ALTER TABLE personas ADD COLUMN restricted INTEGER NOT NULL DEFAULT 1;
+  PRAGMA user_version = 18;
+  COMMIT;
+`;
+
+export const migrations: readonly string[] = [workspaceSchema, collectionsSchema, documentFormatSchema, chatOrganizationSchema, bookmarksSchema, studySchema, revisionsSchema, documentSearchSyncSchema, auditSchema, personasSchema, memorySchema, retrievedSourcesSchema, revisionTimestampsSchema, chunkSearchSyncSchema, embeddingVersionSchema, chatBranchSchema, chunkRevisionSchema, derivativeProvenanceSchema];
 
 export const memoryListQuery = `
-  SELECT id, body, created_at AS createdAt FROM memories ORDER BY created_at DESC`;
+  SELECT id, body, restricted, created_at AS createdAt FROM memories ORDER BY created_at DESC`;
 
 export const outboundLogQuery = `
   SELECT id, destination, provider_label AS providerLabel, model, digest, outcome, status, created_at AS createdAt
   FROM outbound_log ORDER BY id DESC LIMIT ?`;
 
 export const personaListQuery = `
-  SELECT id, name, body, created_at AS createdAt FROM personas ORDER BY created_at DESC`;
+  SELECT id, name, body, restricted, created_at AS createdAt FROM personas ORDER BY created_at DESC`;
 
 export const chatBranchSourceQuery = `
   SELECT title, mode, model_id AS modelId, persona_id AS personaId FROM chats WHERE id = ?`;

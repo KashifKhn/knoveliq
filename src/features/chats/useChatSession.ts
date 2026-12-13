@@ -8,6 +8,7 @@ import { buildPrompt, abstainMessage, type ChatMode, type PromptTurn } from '@/c
 import { PROVIDER_REQUESTS_ENABLED } from '@/pilot';
 import { selectHistory, type HistoryTurn } from '@/chat/history';
 import { hydrateTurnIds, regeneratePlan } from '@/chat/turns';
+import { permittedFacts, permittedText, type ClassifiedText } from '@/chat/provenance';
 import { contextCharBudget, fitEvidence, fitHistory } from '@/chat/budget';
 import { chooseGenerationModel } from './model-selection';
 import { prepareGeneration, prepareRemote } from '@/chat/orchestrator';
@@ -65,12 +66,12 @@ export function useChatSession() {
   const [providerLabel, setProviderLabel] = useState<string | null>(null);
   const [generationEntry, setGenerationEntry] = useState<(EngineModel & { template: 'chatml' | 'llama3' }) | null>(null);
   const [generationOptions, setGenerationOptions] = useState<{ id: string; name: string }[]>([]);
-  const [persona, setPersona] = useState<{ id: number; name: string; body: string } | null>(null);
+  const [persona, setPersona] = useState<{ id: number; name: string; body: string; restricted: boolean } | null>(null);
   const [personaOptions, setPersonaOptions] = useState<{ id: number; name: string }[]>([]);
   const [memoryCount, setMemoryCount] = useState(0);
-  const personaRef = useRef<string | undefined>(undefined);
-  const memoryRef = useRef<string[]>([]);
-  personaRef.current = persona?.body;
+  const personaRef = useRef<ClassifiedText | undefined>(undefined);
+  const memoryRef = useRef<ClassifiedText[]>([]);
+  personaRef.current = persona ? { body: persona.body, restricted: persona.restricted } : undefined;
 
   const generationSettings = useRef<GenerationSettings>({ ...DEFAULT_GENERATION });
   const streamingRef = useRef(false);
@@ -105,7 +106,7 @@ export function useChatSession() {
           if (active) setScopeCount(count);
           if (row.personaId) {
             const saved = await workspace.personas.get(row.personaId).catch(() => undefined);
-            if (active) setPersona(saved ? { id: saved.id, name: saved.name, body: saved.body } : null);
+            if (active) setPersona(saved ? { id: saved.id, name: saved.name, body: saved.body, restricted: saved.restricted } : null);
           } else if (active) {
             setPersona(null);
           }
@@ -116,7 +117,7 @@ export function useChatSession() {
       const savedPersonas = await workspace.personas.list().catch(() => []);
       if (active) setPersonaOptions(savedPersonas.map((item) => ({ id: item.id, name: item.name })));
       const savedMemories = await workspace.memories.list().catch(() => []);
-      if (active) { memoryRef.current = savedMemories.map((item) => item.body); setMemoryCount(savedMemories.length); }
+      if (active) { memoryRef.current = savedMemories.map(({ body, restricted }) => ({ body, restricted })); setMemoryCount(savedMemories.length); }
       if (workspaceState.status === 'ready' && workspaceState.mode !== 'sealed') {
         const provider = await workspace.providers.get().catch(() => undefined);
         if (active && provider) setProviderLabel(provider.label);
@@ -264,8 +265,8 @@ export function useChatSession() {
       history,
       question: input.question,
       evidence,
-      system: personaRef.current,
-      memory: memoryRef.current,
+      system: personaRef.current?.body,
+      memory: memoryRef.current.map((fact) => fact.body),
     });
     const controller = new AbortController();
     abortRef.current = controller;
@@ -314,7 +315,7 @@ export function useChatSession() {
     revokeApproval();
     generationSettings.current = await loadGenerationSettings().catch(() => generationSettings.current);
     const savedMemories = await workspace.memories.list().catch(() => []);
-    memoryRef.current = savedMemories.map((item) => item.body);
+    memoryRef.current = savedMemories.map(({ body, restricted }) => ({ body, restricted }));
     setMemoryCount(savedMemories.length);
     const trimmed = text.trim();
     const prior = options?.prior ? selectHistory(options.prior, HISTORY_LIMIT) : history();
@@ -345,8 +346,8 @@ export function useChatSession() {
           history: prior,
           evidence: plan.evidence,
           localOnly: plan.localOnly,
-          system: personaRef.current,
-          memory: memoryRef.current,
+          system: permittedText(personaRef.current),
+          memory: permittedFacts(memoryRef.current),
           maxTokens: generationSettings.current.maxTokens,
           temperature: generationSettings.current.temperature,
           topP: generationSettings.current.topP,
@@ -533,7 +534,7 @@ export function useChatSession() {
     const content = message.content.trim();
     if (message.role !== 'assistant' || !content) return false;
     const title = `Answer · ${(chat?.title ?? 'Chat').slice(0, 56)}`;
-    await workspace.notes.create(title, content).catch(() => undefined);
+    await workspace.notes.create(title, content, undefined, message.restricted).catch(() => undefined);
     return true;
   }, [chat]);
 
@@ -541,7 +542,7 @@ export function useChatSession() {
     if (!temporary && chat && chat.id !== 0) await workspace.chats.setPersona(chat.id, personaId).catch(() => undefined);
     if (personaId === null) { setPersona(null); return; }
     const saved = await workspace.personas.get(personaId).catch(() => undefined);
-    setPersona(saved ? { id: saved.id, name: saved.name, body: saved.body } : null);
+    setPersona(saved ? { id: saved.id, name: saved.name, body: saved.body, restricted: saved.restricted } : null);
   }, [chat, temporary]);
 
   const setScope = useCallback(async (documentIds: number[], collectionIds: number[]) => {

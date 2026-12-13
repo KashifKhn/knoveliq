@@ -91,12 +91,12 @@ export type OutboundRow = {
   status: number | null;
   createdAt: number;
 };
-export type PersonaRow = { id: number; name: string; body: string; createdAt: number };
-export type MemoryRow = { id: number; body: string; createdAt: number };
+export type PersonaRow = { id: number; name: string; body: string; restricted: boolean; createdAt: number };
+export type MemoryRow = { id: number; body: string; restricted: boolean; createdAt: number };
 export type BookmarkRow = { id: number; documentId: number; locator: number; excerpt: string; createdAt: number };
 export type HighlightRow = { id: number; documentId: number; start: number; finish: number; excerpt: string; createdAt: number };
 export type PromptRow = { id: number; title: string; body: string; createdAt: number };
-export type NoteRow = { id: number; title: string; body: string; documentId: number | null; createdAt: number; updatedAt: number };
+export type NoteRow = { id: number; title: string; body: string; documentId: number | null; restricted: boolean; createdAt: number; updatedAt: number };
 export type FlashcardRow = { id: number; deck: string; front: string; back: string; createdAt: number };
 export type QuizItemRow = { id: number; deck: string; question: string; answer: string; createdAt: number };
 export type MessageRow = {
@@ -544,16 +544,17 @@ export const prompts = {
 };
 
 export const notes = {
-  async create(title: string, body: string, documentId?: number) {
+  async create(title: string, body: string, documentId?: number, restricted = false) {
     const timestamp = now();
     const result = await (await database()).runAsync(
-      'INSERT INTO notes (title, body, document_id, created_at, updated_at) VALUES (?, ?, ?, ?, ?)',
-      title, body, documentId ?? null, timestamp, timestamp);
+      'INSERT INTO notes (title, body, document_id, restricted, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)',
+      title, body, documentId ?? null, restricted ? 1 : 0, timestamp, timestamp);
     return Number(result.lastInsertRowId);
   },
   async list(): Promise<NoteRow[]> {
-    return (await database()).getAllAsync<NoteRow>(
-      'SELECT id, title, body, document_id AS documentId, created_at AS createdAt, updated_at AS updatedAt FROM notes ORDER BY updated_at DESC');
+    return (await (await database()).getAllAsync<{ id: number; title: string; body: string; documentId: number | null; restricted: number; createdAt: number; updatedAt: number }>(
+      'SELECT id, title, body, document_id AS documentId, restricted, created_at AS createdAt, updated_at AS updatedAt FROM notes ORDER BY updated_at DESC'))
+      .map((row) => ({ ...row, restricted: row.restricted === 1 }));
   },
   async update(id: number, title: string, body: string) {
     await (await database()).runAsync('UPDATE notes SET title = ?, body = ?, updated_at = ? WHERE id = ?', title, body, now(), id);
@@ -745,18 +746,23 @@ export const audit = {
   },
 };
 
+type RawPersona = Omit<PersonaRow, 'restricted'> & { restricted: number };
+type RawMemory = Omit<MemoryRow, 'restricted'> & { restricted: number };
+
 export const personas = {
-  async create(name: string, body: string) {
+  async create(name: string, body: string, restricted = true) {
     const result = await (await database()).runAsync(
-      'INSERT INTO personas (name, body, created_at) VALUES (?, ?, ?)', name, body, now());
+      'INSERT INTO personas (name, body, restricted, created_at) VALUES (?, ?, ?, ?)', name, body, restricted ? 1 : 0, now());
     return Number(result.lastInsertRowId);
   },
   async list(): Promise<PersonaRow[]> {
-    return (await database()).getAllAsync<PersonaRow>(personaListQuery);
+    return (await (await database()).getAllAsync<RawPersona>(personaListQuery))
+      .map((row) => ({ ...row, restricted: row.restricted === 1 }));
   },
   async get(id: number) {
-    return (await database()).getFirstAsync<PersonaRow>(
-      'SELECT id, name, body, created_at AS createdAt FROM personas WHERE id = ?', id);
+    const row = await (await database()).getFirstAsync<RawPersona>(
+      'SELECT id, name, body, restricted, created_at AS createdAt FROM personas WHERE id = ?', id);
+    return row ? { ...row, restricted: row.restricted === 1 } : null;
   },
   async update(id: number, name: string, body: string) {
     await (await database()).runAsync('UPDATE personas SET name = ?, body = ? WHERE id = ?', name, body, id);
@@ -767,13 +773,14 @@ export const personas = {
 };
 
 export const memories = {
-  async create(body: string) {
+  async create(body: string, restricted = true) {
     const result = await (await database()).runAsync(
-      'INSERT INTO memories (body, created_at) VALUES (?, ?)', body, now());
+      'INSERT INTO memories (body, restricted, created_at) VALUES (?, ?, ?)', body, restricted ? 1 : 0, now());
     return Number(result.lastInsertRowId);
   },
   async list(): Promise<MemoryRow[]> {
-    return (await database()).getAllAsync<MemoryRow>(memoryListQuery);
+    return (await (await database()).getAllAsync<RawMemory>(memoryListQuery))
+      .map((row) => ({ ...row, restricted: row.restricted === 1 }));
   },
   async update(id: number, body: string) {
     await (await database()).runAsync('UPDATE memories SET body = ? WHERE id = ?', body, id);

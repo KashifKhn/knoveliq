@@ -431,3 +431,16 @@ test('v17 databases add chunk revision and backfill from the document', () => {
   assert.equal(row.revision, 3);
   db.close();
 });
+
+test('v18 databases mark existing notes, memories and personas local-only by default', () => {
+  const db = new DatabaseSync(':memory:');
+  for (const migration of migrations.slice(0, 17)) db.exec(migration);
+  db.prepare('INSERT INTO notes (title, body, created_at, updated_at) VALUES (?, ?, ?, ?)').run('Note', 'body', 1, 1);
+  db.prepare('INSERT INTO memories (body, created_at) VALUES (?, ?)').run('fact', 1);
+  db.prepare('INSERT INTO personas (name, body, created_at) VALUES (?, ?, ?)').run('Tutor', 'instructions', 1);
+  db.exec(migrations[17]!);
+  assert.equal((db.prepare('SELECT restricted FROM notes').get() as { restricted: number }).restricted, 1);
+  assert.equal((db.prepare('SELECT restricted FROM memories').get() as { restricted: number }).restricted, 1);
+  assert.equal((db.prepare('SELECT restricted FROM personas').get() as { restricted: number }).restricted, 1);
+  db.close();
+});

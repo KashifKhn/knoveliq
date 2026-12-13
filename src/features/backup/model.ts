@@ -8,11 +8,11 @@ export type MessageRow = { id: number; chat_id: number; role: string; content: s
 export type BookmarkRow = { id: number; document_id: number; locator: number; excerpt: string; created_at: number };
 export type HighlightRow = { id: number; document_id: number; start: number; finish: number; excerpt: string; created_at: number };
 export type PromptRow = { id: number; title: string; body: string; created_at: number };
-export type NoteRow = { id: number; title: string; body: string; document_id: number | null; created_at: number; updated_at: number };
+export type NoteRow = { id: number; title: string; body: string; document_id: number | null; restricted: number; created_at: number; updated_at: number };
 export type FlashcardRow = { id: number; deck: string; front: string; back: string; created_at: number };
 export type QuizRow = { id: number; deck: string; question: string; answer: string; created_at: number };
-export type PersonaRow = { id: number; name: string; body: string; created_at: number };
-export type MemoryRow = { id: number; body: string; created_at: number };
+export type PersonaRow = { id: number; name: string; body: string; restricted: number; created_at: number };
+export type MemoryRow = { id: number; body: string; restricted: number; created_at: number };
 
 export type BackupData = {
   magic: 'knoveliq-content-v1';

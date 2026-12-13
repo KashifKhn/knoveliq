@@ -42,11 +42,11 @@ export async function collectBackup(): Promise<BackupData> {
     db.getAllAsync<BookmarkRow>('SELECT id, document_id, locator, excerpt, created_at FROM bookmarks'),
     db.getAllAsync<HighlightRow>('SELECT id, document_id, start, finish, excerpt, created_at FROM highlights'),
     db.getAllAsync<PromptRow>('SELECT id, title, body, created_at FROM prompts'),
-    db.getAllAsync<NoteRow>('SELECT id, title, body, document_id, created_at, updated_at FROM notes'),
+    db.getAllAsync<NoteRow>('SELECT id, title, body, document_id, restricted, created_at, updated_at FROM notes'),
     db.getAllAsync<FlashcardRow>('SELECT id, deck, front, back, created_at FROM flashcards'),
     db.getAllAsync<QuizRow>('SELECT id, deck, question, answer, created_at FROM quiz_items'),
-    db.getAllAsync<PersonaRow>('SELECT id, name, body, created_at FROM personas'),
-    db.getAllAsync<MemoryRow>('SELECT id, body, created_at FROM memories'),
+    db.getAllAsync<PersonaRow>('SELECT id, name, body, restricted, created_at FROM personas'),
+    db.getAllAsync<MemoryRow>('SELECT id, body, restricted, created_at FROM memories'),
   ]);
 
   return {
@@ -81,10 +81,12 @@ export async function restoreBackup(data: BackupData): Promise<RestoreSummary> {
     for (const table of DELETE_ORDER) await db.runAsync(`DELETE FROM ${table}`);
 
     for (const persona of tables.personas) {
-      await db.runAsync('INSERT INTO personas (id, name, body, created_at) VALUES (?, ?, ?, ?)', persona.id, persona.name, persona.body, persona.created_at);
+      await db.runAsync('INSERT INTO personas (id, name, body, restricted, created_at) VALUES (?, ?, ?, ?, ?)',
+        persona.id, persona.name, persona.body, persona.restricted ?? 1, persona.created_at);
     }
     for (const memory of tables.memories) {
-      await db.runAsync('INSERT INTO memories (id, body, created_at) VALUES (?, ?, ?)', memory.id, memory.body, memory.created_at);
+      await db.runAsync('INSERT INTO memories (id, body, restricted, created_at) VALUES (?, ?, ?, ?)',
+        memory.id, memory.body, memory.restricted ?? 1, memory.created_at);
     }
     for (const document of tables.documents) {
       await db.runAsync(
@@ -127,8 +129,8 @@ export async function restoreBackup(data: BackupData): Promise<RestoreSummary> {
       await db.runAsync('INSERT INTO prompts (id, title, body, created_at) VALUES (?, ?, ?, ?)', prompt.id, prompt.title, prompt.body, prompt.created_at);
     }
     for (const note of tables.notes) {
-      await db.runAsync('INSERT INTO notes (id, title, body, document_id, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)',
-        note.id, note.title, note.body, note.document_id, note.created_at, note.updated_at);
+      await db.runAsync('INSERT INTO notes (id, title, body, document_id, restricted, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
+        note.id, note.title, note.body, note.document_id, note.restricted ?? 1, note.created_at, note.updated_at);
     }
     for (const card of tables.flashcards) {
       await db.runAsync('INSERT INTO flashcards (id, deck, front, back, created_at) VALUES (?, ?, ?, ?, ?)', card.id, card.deck, card.front, card.back, card.created_at);
