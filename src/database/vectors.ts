@@ -21,7 +21,10 @@ async function load(db: SQLiteDatabase): Promise<VectorEngineStatus> {
 export function vectorEngineStatus(db: SQLiteDatabase): Promise<VectorEngineStatus> {
   const existing = statuses.get(db);
   if (existing) return existing;
-  const pending = load(db);
+  const pending = load(db).then((status) => {
+    if (!status.ready) statuses.delete(db);
+    return status;
+  });
   statuses.set(db, pending);
   return pending;
 }
