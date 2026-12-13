@@ -1,6 +1,6 @@
 import { File } from 'expo-file-system';
 import { workspace } from '@/database/workspace';
-import { prepareKeywordIndex } from '@/rag/indexer';
+import { chunkText, CHUNKER_VERSION } from '@/rag/chunker';
 import { readDocument } from './picker';
 
 export type SharedFile = { path: string; fileName: string; mimeType: string; size: number | null };
@@ -13,9 +13,9 @@ export async function importSharedFile(file: SharedFile): Promise<'imported' | '
       size: file.size ?? undefined,
       mimeType: file.mimeType,
     });
-    const documentId = await workspace.importDocument({ ...picked, localOnly: false });
+    const chunks = chunkText(picked.text);
+    const documentId = await workspace.importDocument({ ...picked, localOnly: false, chunks, chunker: CHUNKER_VERSION });
     if (!documentId) return 'duplicate';
-    await prepareKeywordIndex(documentId);
     return 'imported';
   } finally {
     discardSharedCopy(file.path);

@@ -6,7 +6,7 @@ import { formatCount } from '@/format';
 import { WorkspaceError } from './text';
 import { prepareKeywordIndex, indexEmbeddings } from '@/rag/indexer';
 import { currentEmbeddingModel } from '@/rag/search';
-import { chunkText } from '@/rag/chunker';
+import { chunkText, CHUNKER_VERSION } from '@/rag/chunker';
 import { notifyIndexingFinished } from '@/features/notifications/local';
 
 type ImportState = { busy: boolean; message?: string; error?: boolean };
@@ -138,17 +138,17 @@ export function useLibrary(query: string) {
         if (!item.document) continue;
         updatePending(item.key, { status: 'importing' });
         try {
-          const documentId = await workspace.importDocument({ ...item.document, localOnly });
+          const chunks = chunkText(item.document.text);
+          const documentId = await workspace.importDocument({ ...item.document, localOnly, chunks, chunker: CHUNKER_VERSION });
           if (!documentId) {
             duplicates += 1;
             updatePending(item.key, { status: 'duplicate' });
             continue;
           }
-          const total = await prepareKeywordIndex(documentId);
           if (collectionId) await workspace.collections.addDocument(collectionId, documentId).catch(() => undefined);
           importedIds.push(documentId);
           imported += 1;
-          updatePending(item.key, { status: 'imported', resultId: documentId, passages: total });
+          updatePending(item.key, { status: 'imported', resultId: documentId, passages: chunks.length });
         } catch (error) {
           failed += 1;
           updatePending(item.key, { status: 'failed', error: error instanceof WorkspaceError ? error.message : 'Could not import this file.' });
