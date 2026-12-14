@@ -1,7 +1,7 @@
 import { useRouter } from 'expo-router';
 import { useMemo, useRef, useState } from 'react';
-import { Alert, Animated, PanResponder, Pressable, StyleSheet, Text, View } from 'react-native';
-import { Button, Copy, Dialog, EmptyState, Field, MenuRow, Notice, Page } from '@/components/atelier';
+import { Animated, PanResponder, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Button, ConfirmDialog, Copy, Dialog, EmptyState, Field, MenuRow, Notice, Page } from '@/components/atelier';
 import { FloatingAction, Icon, PreviewRow, SearchField, WorkspaceHeader } from '@/components/shell';
 import { useChats } from '@/features/chats/useChats';
 import { type ChatRow } from '@/database/workspace';
@@ -46,18 +46,13 @@ export default function Chats() {
   const router = useRouter();
   const { chats, error, busy, start, remove, rename, pin, archive } = useChats();
 
-  function confirmDelete(target: ChatRow) {
-    Alert.alert('Delete chat?', `Removes “${target.title}” and its messages from this device. It cannot be undone.`, [
-      { text: 'Cancel', style: 'cancel' },
-      { text: 'Delete', style: 'destructive', onPress: () => void remove(target.id) },
-    ]);
-  }
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<Filter>('all');
   const [sheetOpen, setSheetOpen] = useState(false);
   const [menuFor, setMenuFor] = useState<ChatRow | null>(null);
   const [renameFor, setRenameFor] = useState<ChatRow | null>(null);
   const [renameDraft, setRenameDraft] = useState('');
+  const [deleteTarget, setDeleteTarget] = useState<ChatRow | null>(null);
 
   function startWith(prompt: string) {
     setSheetOpen(false);
@@ -97,7 +92,7 @@ export default function Chats() {
       onOpen={() => router.push(`/chat/${chat.id}?mode=${chat.mode}`)}
       onPin={() => void pin(chat.id, !chat.pinned)}
       onArchive={() => void archive(chat.id, !chat.archived)}
-      onDelete={() => confirmDelete(chat)}
+      onDelete={() => setDeleteTarget(chat)}
       onManage={() => setMenuFor(chat)} />)}
 
     <Dialog visible={sheetOpen} title="New chat" onClose={() => setSheetOpen(false)}>
@@ -132,7 +127,7 @@ export default function Chats() {
         <MenuRow label={menuFor.archived ? 'Unarchive chat' : 'Archive chat'} description={menuFor.archived ? 'Move it back to Active.' : 'Hide it from the Active list without deleting it.'}
           onPress={() => { void archive(menuFor.id, !menuFor.archived); setMenuFor(null); }} />
         <MenuRow label="Delete chat" danger description="Removes this chat and its messages from this device."
-          onPress={() => { const target = menuFor; setMenuFor(null); if (target) confirmDelete(target); }} />
+          onPress={() => { const target = menuFor; setMenuFor(null); setDeleteTarget(target); }} />
       </>}
       <Button quiet label="Close" onPress={() => setMenuFor(null)} />
     </Dialog>
@@ -145,6 +140,15 @@ export default function Chats() {
       }} />
       <Button quiet label="Cancel" onPress={() => setRenameFor(null)} />
     </Dialog>
+
+    <ConfirmDialog visible={deleteTarget !== null}
+      title="Delete chat?"
+      message={deleteTarget ? `Removes “${deleteTarget.title}” and its messages from this device. It cannot be undone.` : ''}
+      onCancel={() => setDeleteTarget(null)}
+      onConfirm={() => {
+        if (deleteTarget) void remove(deleteTarget.id);
+        setDeleteTarget(null);
+      }} />
   </Page>;
 }
 

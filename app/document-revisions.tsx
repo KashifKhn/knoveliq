@@ -1,7 +1,7 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Alert, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { Button, Dialog, Notice, Page } from '@/components/atelier';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Button, ConfirmDialog, Dialog, Notice, Page } from '@/components/atelier';
 import { DetailHeader, Icon, Tag } from '@/components/shell';
 import { useDocumentRevisions } from '@/features/library/useDocumentRevisions';
 import type { RevisionSummary } from '@/database/workspace';
@@ -36,6 +36,7 @@ export default function DocumentRevisions() {
   const valid = Number.isSafeInteger(documentId) && documentId >= 1;
   const { history, comparison, view, error, busy, message, load, compare, viewRevision, restore, closeView } = useDocumentRevisions(valid ? documentId : 0);
   const [selected, setSelected] = useState<number | null>(null);
+  const [restoreTarget, setRestoreTarget] = useState<number | null>(null);
 
   useEffect(() => {
     if (!history || history.revisions.length === 0 || selected !== null) return;
@@ -46,10 +47,7 @@ export default function DocumentRevisions() {
   }, [history, selected, compare]);
 
   function confirmRestore(revision: number) {
-    Alert.alert(`Restore Version ${revision}?`, 'Its text becomes a new current revision. The current version stays in history.', [
-      { text: 'Cancel', style: 'cancel' },
-      { text: 'Restore', onPress: () => { void restore(revision).then(() => setSelected(null)); } },
-    ]);
+    setRestoreTarget(revision);
   }
 
   const currentPreview = history ? summaryPreview(history.currentPreview) : '';
@@ -162,6 +160,17 @@ export default function DocumentRevisions() {
       </>}
       <Button quiet label="Close" onPress={closeView} />
     </Dialog>
+
+    <ConfirmDialog visible={restoreTarget !== null}
+      title={restoreTarget !== null ? `Restore Version ${restoreTarget}?` : 'Restore version?'}
+      message="Its text becomes a new current revision. The current version stays in history."
+      confirmLabel="Restore"
+      destructive={false}
+      onCancel={() => setRestoreTarget(null)}
+      onConfirm={() => {
+        if (restoreTarget !== null) void restore(restoreTarget).then(() => setSelected(null));
+        setRestoreTarget(null);
+      }} />
   </Page>;
 }
 
