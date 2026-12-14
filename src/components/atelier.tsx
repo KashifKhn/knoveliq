@@ -254,19 +254,35 @@ export function Dialog({ visible, title, children, onClose }: PropsWithChildren<
   </Modal>;
 }
 
-export function ConfirmDialog({ visible, title, message, confirmLabel = 'Delete', cancelLabel = 'Cancel', onConfirm, onCancel }: {
+export function ConfirmDialog({ visible, title, message, confirmLabel = 'Delete', cancelLabel = 'Cancel', destructive = true, onConfirm, onCancel }: {
   visible: boolean;
   title: string;
   message: string;
   confirmLabel?: string;
   cancelLabel?: string;
+  destructive?: boolean;
   onConfirm: () => void;
   onCancel: () => void;
 }) {
   return <Dialog visible={visible} title={title} onClose={onCancel}>
     <Copy muted>{message}</Copy>
-    <Button quiet danger label={confirmLabel} onPress={onConfirm} />
+    {destructive
+      ? <Button quiet danger label={confirmLabel} onPress={onConfirm} />
+      : <Button label={confirmLabel} onPress={onConfirm} />}
     <Button quiet label={cancelLabel} onPress={onCancel} />
+  </Dialog>;
+}
+
+export function NoticeDialog({ visible, title, message, closeLabel = 'OK', onClose }: {
+  visible: boolean;
+  title: string;
+  message: string;
+  closeLabel?: string;
+  onClose: () => void;
+}) {
+  return <Dialog visible={visible} title={title} onClose={onClose}>
+    <Copy muted>{message}</Copy>
+    <Button label={closeLabel} onPress={onClose} />
   </Dialog>;
 }
 
