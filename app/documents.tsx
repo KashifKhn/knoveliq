@@ -1,7 +1,7 @@
 import { useRouter } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { Notice, Page, Dialog, MenuRow, EmptyState } from '@/components/atelier';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ConfirmDialog, Notice, Page, Dialog, MenuRow, EmptyState } from '@/components/atelier';
 import { DetailHeader, Icon, IconButton, SearchField, type IconName } from '@/components/shell';
 import { useLibrary } from '@/features/library/useLibrary';
 import { workspace, type DocumentStatus } from '@/database/workspace';
@@ -41,6 +41,7 @@ export default function AllDocuments() {
   const [filter, setFilter] = useState<Filter>('all');
   const [sort, setSort] = useState<Sort>('recent');
   const [menuFor, setMenuFor] = useState<DocumentStatus | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<DocumentStatus | null>(null);
 
   const documents = library.documents ?? [];
   const visible = useMemo(() => {
@@ -55,13 +56,6 @@ export default function AllDocuments() {
     });
     return sort === 'name' ? [...filtered].sort((a, b) => a.name.localeCompare(b.name)) : filtered;
   }, [documents, filter, query, sort]);
-
-  function remove(document: DocumentStatus) {
-    Alert.alert('Delete document?', `${document.name} is removed everywhere, including collections and chat references.`, [
-      { text: 'Cancel', style: 'cancel' },
-      { text: 'Delete', style: 'destructive', onPress: () => { void library.remove(document.id); setMenuFor(null); } },
-    ]);
-  }
 
   return <Page contentStyle={styles.page}>
     <DetailHeader title="All documents" onBack={() => (router.canGoBack() ? router.back() : router.replace('/library'))}
@@ -134,12 +128,22 @@ export default function AllDocuments() {
         <MenuRow label={menuFor.localOnly ? 'Allow in approved remote requests' : 'Mark as private (never sent anywhere)'}
           onPress={() => { void library.toggleLocalOnly(menuFor.id, !menuFor.localOnly); setMenuFor(null); }} />
         <MenuRow label="Reindex" description="Rebuild keyword and semantic indexes." onPress={() => { void library.reindex(menuFor.id); setMenuFor(null); }} />
-        <MenuRow label="Delete document" danger description="Removes the document everywhere." onPress={() => remove(menuFor)} />
+        <MenuRow label="Delete document" danger description="Removes the document everywhere."
+          onPress={() => { setDeleteTarget(menuFor); setMenuFor(null); }} />
       </>}
       <Pressable accessibilityRole="button" onPress={() => setMenuFor(null)} style={styles.closeRow}>
         <Text style={[styles.chipLabel, { color: colors.textVariant }]}>Close</Text>
       </Pressable>
     </Dialog>
+
+    <ConfirmDialog visible={deleteTarget !== null}
+      title="Delete document?"
+      message={deleteTarget ? `${deleteTarget.name} is removed everywhere, including collections and chat references.` : ''}
+      onCancel={() => setDeleteTarget(null)}
+      onConfirm={() => {
+        if (deleteTarget) void library.remove(deleteTarget.id);
+        setDeleteTarget(null);
+      }} />
   </Page>;
 }
 

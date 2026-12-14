@@ -1,7 +1,7 @@
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
-import { Button, Notice, Page } from '@/components/atelier';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Button, ConfirmDialog, Notice, Page } from '@/components/atelier';
 import { DetailHeader, Icon, Toggle } from '@/components/shell';
 import { useLibrary } from '@/features/library/useLibrary';
 import { workspace } from '@/database/workspace';
@@ -28,6 +28,7 @@ export default function DocumentDetails() {
   const library = useLibrary('');
   const [membershipIds, setMembershipIds] = useState<number[]>([]);
   const [error, setError] = useState(false);
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
 
   const loadMemberships = useCallback(() => {
     if (!valid) return;
@@ -45,11 +46,7 @@ export default function DocumentDetails() {
   if (library.documents !== null && !document) return <Page><Notice message="This document is no longer in your library." /><Button label="Back to Library" onPress={() => router.replace('/library')} /></Page>;
 
   function confirmDelete() {
-    if (!document) return;
-    Alert.alert('Delete document?', `${document.name} is removed everywhere, including collections and chat references.`, [
-      { text: 'Cancel', style: 'cancel' },
-      { text: 'Delete', style: 'destructive', onPress: () => { void library.remove(document.id).then(() => router.replace('/library')); } },
-    ]);
+    if (document) setConfirmingDelete(true);
   }
 
   return <Page contentStyle={styles.page}
@@ -134,6 +131,15 @@ export default function DocumentDetails() {
         <Icon name="chevron-right" size={20} color={colors.textVariant} />
       </Pressable>
     </>}
+
+    <ConfirmDialog visible={confirmingDelete && document !== null}
+      title="Delete document?"
+      message={document ? `${document.name} is removed everywhere, including collections and chat references.` : ''}
+      onCancel={() => setConfirmingDelete(false)}
+      onConfirm={() => {
+        setConfirmingDelete(false);
+        if (document) void library.remove(document.id).then(() => router.replace('/library'));
+      }} />
   </Page>;
 }
 

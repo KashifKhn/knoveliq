@@ -1,7 +1,7 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Alert, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
-import { Button, Card, Chip, Copy, Dialog, EmptyState, Field, MenuRow, Notice, Page, Progress } from '@/components/atelier';
+import { Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { Button, Card, Chip, ConfirmDialog, Copy, Dialog, EmptyState, Field, MenuRow, Notice, Page, Progress } from '@/components/atelier';
 import { CollectionTile, Icon, IconButton, PreviewRow, SearchField, SectionRow, SoftChip, Toggle, WorkspaceHeader } from '@/components/shell';
 import { useLibrary, type ImportItem } from '@/features/library/useLibrary';
 import { useTheme } from '@/theme';
@@ -51,6 +51,7 @@ export default function Library() {
   const [compact, setCompact] = useState(true);
   const [addOpen, setAddOpen] = useState(false);
   const [menuFor, setMenuFor] = useState<DocumentStatus | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<DocumentStatus | null>(null);
   const [createOpen, setCreateOpen] = useState(false);
   const [collectionName, setCollectionName] = useState('');
   const [collectionPrivate, setCollectionPrivate] = useState(false);
@@ -154,13 +155,19 @@ export default function Library() {
           onPress={() => {
             const target = menuFor;
             setMenuFor(null);
-            Alert.alert('Delete document?', `${target.name} is removed everywhere, including collections and chat references.`, [
-              { text: 'Cancel', style: 'cancel' },
-              { text: 'Delete', style: 'destructive', onPress: () => void library.remove(target.id) },
-            ]);
+            setDeleteTarget(target);
           }} />
       </>}
     </Dialog>
+
+    <ConfirmDialog visible={deleteTarget !== null}
+      title="Delete document?"
+      message={deleteTarget ? `${deleteTarget.name} is removed everywhere, including collections and chat references.` : ''}
+      onCancel={() => setDeleteTarget(null)}
+      onConfirm={() => {
+        if (deleteTarget) void library.remove(deleteTarget.id);
+        setDeleteTarget(null);
+      }} />
 
     <Dialog visible={library.pending !== null} title={`Review ${formatCount(pendingItems.length, 'import')}`}
       onClose={() => { setTargetCollection(null); library.cancelImport(); }}>

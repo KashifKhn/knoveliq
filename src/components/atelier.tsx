@@ -254,6 +254,22 @@ export function Dialog({ visible, title, children, onClose }: PropsWithChildren<
   </Modal>;
 }
 
+export function ConfirmDialog({ visible, title, message, confirmLabel = 'Delete', cancelLabel = 'Cancel', onConfirm, onCancel }: {
+  visible: boolean;
+  title: string;
+  message: string;
+  confirmLabel?: string;
+  cancelLabel?: string;
+  onConfirm: () => void;
+  onCancel: () => void;
+}) {
+  return <Dialog visible={visible} title={title} onClose={onCancel}>
+    <Copy muted>{message}</Copy>
+    <Button quiet danger label={confirmLabel} onPress={onConfirm} />
+    <Button quiet label={cancelLabel} onPress={onCancel} />
+  </Dialog>;
+}
+
 export function ThinkingDots({ reduceMotion = false }: { reduceMotion?: boolean }) {
   const { colors } = useTheme();
   const dots = useRef([0, 1, 2].map(() => new Animated.Value(0))).current;
