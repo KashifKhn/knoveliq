@@ -1,7 +1,7 @@
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { Button, Dialog, Field, Notice, Page, Progress } from '@/components/atelier';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Button, ConfirmDialog, Dialog, Field, Notice, Page, Progress } from '@/components/atelier';
 import { DetailHeader, Icon, IconButton, Tag } from '@/components/shell';
 import { workspace, type FlashcardRow } from '@/database/workspace';
 import { useTheme } from '@/theme';
@@ -17,6 +17,7 @@ export default function StudyFlashcards() {
   const [error, setError] = useState(false);
   const [addOpen, setAddOpen] = useState(false);
   const [manageOpen, setManageOpen] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState<FlashcardRow | null>(null);
   const [front, setFront] = useState('');
   const [back, setBack] = useState('');
   const [deck, setDeck] = useState('General');
@@ -118,16 +119,22 @@ export default function StudyFlashcards() {
             <Text style={[styles.mono, { color: colors.textVariant }]} numberOfLines={1}>{item.deck}</Text>
           </View>
           <Pressable accessibilityRole="button" accessibilityLabel={`Delete ${item.front}`} hitSlop={8}
-            onPress={() => { Alert.alert('Delete card?', 'This card will be removed from this device.', [
-              { text: 'Cancel', style: 'cancel' },
-              { text: 'Delete', style: 'destructive', onPress: () => { void workspace.flashcards.remove(item.id).then(refresh); } },
-            ]); }}>
+            onPress={() => setDeleteTarget(item)}>
             <Icon name="delete-outline" size={18} color={colors.textVariant} />
           </Pressable>
         </View>)}
       </ScrollView>
       <Button quiet label="Close" onPress={() => setManageOpen(false)} />
     </Dialog>
+
+    <ConfirmDialog visible={deleteTarget !== null}
+      title="Delete card?"
+      message="This card will be removed from this device."
+      onCancel={() => setDeleteTarget(null)}
+      onConfirm={() => {
+        if (deleteTarget) void workspace.flashcards.remove(deleteTarget.id).then(refresh);
+        setDeleteTarget(null);
+      }} />
   </Page>;
 }
 

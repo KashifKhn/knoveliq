@@ -1,9 +1,9 @@
 import { useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { Paths } from 'expo-file-system';
-import { Button, Notice, Page, Progress } from '@/components/atelier';
+import { Button, ConfirmDialog, Notice, Page, Progress } from '@/components/atelier';
 import { Icon, IconButton, SectionRow, TabsPill, Tag, WorkspaceHeader } from '@/components/shell';
 import { useModels } from '@/features/models/useModels';
 import type { CatalogEntry } from '@/models/catalog';
@@ -31,6 +31,7 @@ export default function Models() {
   const guard = useTapGuard();
   const { models, error, download, cancel, remove, chooseDefault, activeGeneration } = useModels();
   const [tab, setTab] = useState<string>('installed');
+  const [deleteTarget, setDeleteTarget] = useState<CatalogEntry | null>(null);
   const [disk, setDisk] = useState<{ used: number; total: number } | null>(null);
 
   useEffect(() => {
@@ -52,10 +53,7 @@ export default function Models() {
   const ratio = disk && disk.total > 0 ? Math.min(1, modelBytes / disk.total) : 0;
 
   function confirmRemove(entry: CatalogEntry) {
-    Alert.alert('Delete model?', `Removes ${entry.name} and its embeddings from this device.`, [
-      { text: 'Cancel', style: 'cancel' },
-      { text: 'Delete', style: 'destructive', onPress: () => void remove(entry) },
-    ]);
+    setDeleteTarget(entry);
   }
 
   return <Page tabs contentStyle={styles.content}>
@@ -165,6 +163,14 @@ export default function Models() {
       })}
     </View>}
 
+    <ConfirmDialog visible={deleteTarget !== null}
+      title="Delete model?"
+      message={deleteTarget ? `Removes ${deleteTarget.name} and its embeddings from this device.` : ''}
+      onCancel={() => setDeleteTarget(null)}
+      onConfirm={() => {
+        if (deleteTarget) void remove(deleteTarget);
+        setDeleteTarget(null);
+      }} />
   </Page>;
 }
 

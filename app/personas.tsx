@@ -1,7 +1,7 @@
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
-import { Button, Dialog, Field, Notice, Page } from '@/components/atelier';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Button, ConfirmDialog, Dialog, Field, Notice, Page } from '@/components/atelier';
 import { Icon } from '@/components/shell';
 import { workspace, type PersonaRow } from '@/database/workspace';
 import { useTheme } from '@/theme';
@@ -15,6 +15,7 @@ export default function Personas() {
   const [editing, setEditing] = useState<PersonaRow | null>(null);
   const [name, setName] = useState('');
   const [body, setBody] = useState('');
+  const [deleteTarget, setDeleteTarget] = useState<PersonaRow | null>(null);
 
   const refresh = useCallback(async () => {
     try {
@@ -45,12 +46,7 @@ export default function Personas() {
   }
 
   function remove(persona: PersonaRow) {
-    Alert.alert('Delete persona?', `“${persona.name}” will be removed. Chats that used it keep their messages.`, [
-      { text: 'Cancel', style: 'cancel' },
-      { text: 'Delete', style: 'destructive', onPress: () => {
-        void workspace.personas.remove(persona.id).catch(() => setError(true)).then(refresh);
-      } },
-    ]);
+    setDeleteTarget(persona);
   }
 
   return <Page contentStyle={styles.page}
@@ -101,6 +97,15 @@ export default function Personas() {
       <Button label={editing ? 'Save changes' : 'Create persona'} disabled={!name.trim() || !body.trim()} onPress={() => void save()} />
       <Button quiet label="Cancel" onPress={() => setEditorOpen(false)} />
     </Dialog>
+
+    <ConfirmDialog visible={deleteTarget !== null}
+      title="Delete persona?"
+      message={deleteTarget ? `“${deleteTarget.name}” will be removed. Chats that used it keep their messages.` : ''}
+      onCancel={() => setDeleteTarget(null)}
+      onConfirm={() => {
+        if (deleteTarget) void workspace.personas.remove(deleteTarget.id).catch(() => setError(true)).then(refresh);
+        setDeleteTarget(null);
+      }} />
   </Page>;
 }
 

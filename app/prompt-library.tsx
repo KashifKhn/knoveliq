@@ -1,7 +1,7 @@
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
-import { Button, Dialog, Field, Notice, Page } from '@/components/atelier';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Button, ConfirmDialog, Dialog, Field, Notice, Page } from '@/components/atelier';
 import { DetailHeader, Icon, IconButton } from '@/components/shell';
 import { workspace, type PromptRow } from '@/database/workspace';
 import { useTheme } from '@/theme';
@@ -15,6 +15,7 @@ export default function PromptLibrary() {
   const [editing, setEditing] = useState<PromptRow | null>(null);
   const [title, setTitle] = useState('');
   const [body, setBody] = useState('');
+  const [deleteTarget, setDeleteTarget] = useState<PromptRow | null>(null);
 
   const refresh = useCallback(() => {
     void workspace.prompts.list().then((rows) => { setPrompts(rows); setError(false); }).catch(() => setError(true));
@@ -40,10 +41,7 @@ export default function PromptLibrary() {
   }
 
   function remove(prompt: PromptRow) {
-    Alert.alert('Delete prompt?', `“${prompt.title}” will be removed from this device.`, [
-      { text: 'Cancel', style: 'cancel' },
-      { text: 'Delete', style: 'destructive', onPress: () => { void workspace.prompts.remove(prompt.id).then(refresh); } },
-    ]);
+    setDeleteTarget(prompt);
   }
 
   async function usePrompt(prompt: PromptRow) {
@@ -91,6 +89,15 @@ export default function PromptLibrary() {
       <Button label={editing ? 'Save changes' : 'Save prompt'} disabled={!title.trim() || !body.trim()} onPress={() => void save()} />
       <Button quiet label="Cancel" onPress={() => setEditorOpen(false)} />
     </Dialog>
+
+    <ConfirmDialog visible={deleteTarget !== null}
+      title="Delete prompt?"
+      message={deleteTarget ? `“${deleteTarget.title}” will be removed from this device.` : ''}
+      onCancel={() => setDeleteTarget(null)}
+      onConfirm={() => {
+        if (deleteTarget) void workspace.prompts.remove(deleteTarget.id).then(refresh);
+        setDeleteTarget(null);
+      }} />
   </Page>;
 }
 

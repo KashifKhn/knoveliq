@@ -1,7 +1,7 @@
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
-import { Notice, Page } from '@/components/atelier';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { ConfirmDialog, Notice, Page } from '@/components/atelier';
 import { DetailHeader, Icon, Tag } from '@/components/shell';
 import { workspace, type ProviderConfig } from '@/database/workspace';
 import { deleteItemAsync } from 'expo-secure-store';
@@ -13,6 +13,7 @@ export default function Providers() {
   const { colors } = useTheme();
   const [provider, setProvider] = useState<ProviderConfig | null>(null);
   const [error, setError] = useState(false);
+  const [confirmingRemove, setConfirmingRemove] = useState(false);
 
   const refresh = useCallback(() => {
     void workspace.providers.get().then((config) => { setProvider(config ?? null); setError(false); }).catch(() => setError(true));
@@ -22,16 +23,11 @@ export default function Providers() {
 
   function remove() {
     if (!provider) return;
-    Alert.alert('Remove provider?', 'Its API key is deleted from this device. Approved requests will stop working until you add a provider again.', [
-      { text: 'Cancel', style: 'cancel' },
-      { text: 'Remove', style: 'destructive', onPress: () => {
-        void (async () => {
-          await deleteItemAsync(provider.apiKeyRef).catch(() => undefined);
-          await workspace.providers.clear().catch(() => setError(true));
-          refresh();
-        })();
-      } },
-    ]);
+    void (async () => {
+      await deleteItemAsync(provider.apiKeyRef).catch(() => undefined);
+      await workspace.providers.clear().catch(() => setError(true));
+      refresh();
+    })();
   }
 
   if (!PROVIDER_REQUESTS_ENABLED) return <Page contentStyle={styles.page}>
@@ -70,7 +66,7 @@ export default function Providers() {
             style={[styles.outlineButton, styles.actionCell, { borderColor: colors.outline }]}>
             <Text style={[styles.outlineLabel, { color: colors.text }]}>Edit</Text>
           </Pressable>
-          <Pressable accessibilityRole="button" onPress={remove}
+          <Pressable accessibilityRole="button" onPress={() => setConfirmingRemove(true)}
             style={[styles.outlineButton, styles.actionCell, { borderColor: colors.outline }]}>
             <Text style={[styles.outlineLabel, { color: colors.error }]}>Remove</Text>
           </Pressable>
@@ -110,6 +106,13 @@ export default function Providers() {
     </View>
 
     <Text style={[styles.mono, { color: colors.textMuted }]}>Keys are stored with the device keystore and are never included in backups.</Text>
+
+    <ConfirmDialog visible={confirmingRemove}
+      title="Remove provider?"
+      message="Its API key is deleted from this device. Approved requests will stop working until you add a provider again."
+      confirmLabel="Remove"
+      onCancel={() => setConfirmingRemove(false)}
+      onConfirm={() => { setConfirmingRemove(false); remove(); }} />
   </Page>;
 }
 

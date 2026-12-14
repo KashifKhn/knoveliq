@@ -1,7 +1,7 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Alert, KeyboardAvoidingView, Pressable, StyleSheet, Text, View } from 'react-native';
-import { Button, Field, Notice, Page } from '@/components/atelier';
+import { KeyboardAvoidingView, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Button, ConfirmDialog, Field, Notice, Page } from '@/components/atelier';
 import { DetailHeader } from '@/components/shell';
 import { workspace } from '@/database/workspace';
 import { getItemAsync, setItemAsync, WHEN_UNLOCKED_THIS_DEVICE_ONLY } from 'expo-secure-store';
@@ -24,6 +24,7 @@ export default function ProviderAdd() {
   const [testing, setTesting] = useState(false);
   const [saving, setSaving] = useState(false);
   const [keyRef, setKeyRef] = useState('');
+  const [confirmingTest, setConfirmingTest] = useState(false);
 
   useEffect(() => {
     if (editing) {
@@ -121,10 +122,7 @@ export default function ProviderAdd() {
   }
 
   function confirmTest() {
-    Alert.alert('Send a test request?', 'This sends a one-word message with no library content so the app can check the URL and key.', [
-      { text: 'Cancel', style: 'cancel' },
-      { text: 'Send test', onPress: () => void test() },
-    ]);
+    setConfirmingTest(true);
   }
 
   if (!PROVIDER_REQUESTS_ENABLED) return <Page contentStyle={styles.page}>
@@ -170,6 +168,14 @@ export default function ProviderAdd() {
     <Button quiet label={testing ? 'Testing…' : 'Test connection'} disabled={!complete || testing} onPress={confirmTest} />
 
       <Text style={[styles.mono, { color: colors.textMuted }]}>OpenAI-compatible endpoints only.</Text>
+
+    <ConfirmDialog visible={confirmingTest}
+      title="Send a test request?"
+      message="This sends a one-word message with no library content so the app can check the URL and key."
+      confirmLabel="Send test"
+      destructive={false}
+      onCancel={() => setConfirmingTest(false)}
+      onConfirm={() => { setConfirmingTest(false); void test(); }} />
     </Page>
   </KeyboardAvoidingView>;
 }

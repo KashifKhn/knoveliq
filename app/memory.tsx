@@ -1,7 +1,7 @@
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
-import { Button, Dialog, Field, Notice, Page } from '@/components/atelier';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Button, ConfirmDialog, Dialog, Field, Notice, Page } from '@/components/atelier';
 import { Icon } from '@/components/shell';
 import { workspace, type MemoryRow } from '@/database/workspace';
 import { useTheme } from '@/theme';
@@ -22,6 +22,7 @@ export default function Memory() {
   const [editorOpen, setEditorOpen] = useState(false);
   const [editing, setEditing] = useState<MemoryRow | null>(null);
   const [body, setBody] = useState('');
+  const [deleteTarget, setDeleteTarget] = useState<MemoryRow | null>(null);
 
   const refresh = useCallback(async () => {
     try {
@@ -50,12 +51,7 @@ export default function Memory() {
   }
 
   function remove(memory: MemoryRow) {
-    Alert.alert('Delete memory?', 'This fact will stop being added to new answers. Existing chats are unchanged.', [
-      { text: 'Cancel', style: 'cancel' },
-      { text: 'Delete', style: 'destructive', onPress: () => {
-        void workspace.memories.remove(memory.id).catch(() => setError(true)).then(refresh);
-      } },
-    ]);
+    setDeleteTarget(memory);
   }
 
   return <Page contentStyle={styles.page}
@@ -105,6 +101,15 @@ export default function Memory() {
       <Button label={editing ? 'Save changes' : 'Save memory'} disabled={!body.trim()} onPress={() => void save()} />
       <Button quiet label="Cancel" onPress={() => setEditorOpen(false)} />
     </Dialog>
+
+    <ConfirmDialog visible={deleteTarget !== null}
+      title="Delete memory?"
+      message="This fact will stop being added to new answers. Existing chats are unchanged."
+      onCancel={() => setDeleteTarget(null)}
+      onConfirm={() => {
+        if (deleteTarget) void workspace.memories.remove(deleteTarget.id).catch(() => setError(true)).then(refresh);
+        setDeleteTarget(null);
+      }} />
   </Page>;
 }
 

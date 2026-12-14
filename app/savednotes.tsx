@@ -1,7 +1,7 @@
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
-import { Button, Dialog, Field, Notice, Page } from '@/components/atelier';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Button, ConfirmDialog, Dialog, Field, Notice, Page } from '@/components/atelier';
 import { DetailHeader, Icon, IconButton } from '@/components/shell';
 import { workspace, type NoteRow } from '@/database/workspace';
 import { useTheme } from '@/theme';
@@ -23,6 +23,7 @@ export default function SavedNotes() {
   const [editing, setEditing] = useState<NoteRow | null>(null);
   const [title, setTitle] = useState('');
   const [body, setBody] = useState('');
+  const [deleteTarget, setDeleteTarget] = useState<NoteRow | null>(null);
 
   const refresh = useCallback(() => {
     void workspace.notes.list().then((rows) => { setNotes(rows); setError(false); }).catch(() => setError(true));
@@ -48,10 +49,7 @@ export default function SavedNotes() {
   }
 
   function remove(note: NoteRow) {
-    Alert.alert('Delete note?', `“${note.title}” will be removed from this device.`, [
-      { text: 'Cancel', style: 'cancel' },
-      { text: 'Delete', style: 'destructive', onPress: () => { void workspace.notes.remove(note.id).then(refresh); } },
-    ]);
+    setDeleteTarget(note);
   }
 
   return <Page contentStyle={styles.page}>
@@ -90,6 +88,15 @@ export default function SavedNotes() {
       <Button label={editing ? 'Save changes' : 'Save note'} disabled={!title.trim() || !body.trim()} onPress={() => void save()} />
       <Button quiet label="Cancel" onPress={() => setEditorOpen(false)} />
     </Dialog>
+
+    <ConfirmDialog visible={deleteTarget !== null}
+      title="Delete note?"
+      message={deleteTarget ? `“${deleteTarget.title}” will be removed from this device.` : ''}
+      onCancel={() => setDeleteTarget(null)}
+      onConfirm={() => {
+        if (deleteTarget) void workspace.notes.remove(deleteTarget.id).then(refresh);
+        setDeleteTarget(null);
+      }} />
   </Page>;
 }
 
