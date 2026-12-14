@@ -1,14 +1,15 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Alert, FlatList, KeyboardAvoidingView, Platform, Pressable, ScrollView, Share, StyleSheet, Text, TextInput, ToastAndroid, View } from 'react-native';
+import { FlatList, KeyboardAvoidingView, Pressable, ScrollView, Share, StyleSheet, Text, TextInput, View } from 'react-native';
 import { File, Paths } from 'expo-file-system';
 import { shareAsync } from 'expo-sharing';
 import { discardCachedFile } from '@/features/media-cache';
 import * as Clipboard from 'expo-clipboard';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
-import { Button, Chip, Copy, Dialog, Field, Gem, MenuRow, Notice, Page, ThinkingDots } from '@/components/atelier';
+import { Button, Chip, ConfirmDialog, Copy, Dialog, Field, Gem, MenuRow, Notice, Page, ThinkingDots } from '@/components/atelier';
 import { Markdown } from '@/components/markdown';
 import { Icon, SearchField, type IconName } from '@/components/shell';
+import { showToast } from '@/components/toast';
 import { useChatSession, type UiMessage } from '@/features/chats/useChatSession';
 import { useCitationHealth } from '@/features/chats/useCitationHealth';
 import { useWorkspace } from '@/features/workspace/state';
@@ -39,6 +40,7 @@ export default function ChatScreen() {
   const [payloadOpen, setPayloadOpen] = useState(false);
   const [noteSaved, setNoteSaved] = useState(false);
   const [exportError, setExportError] = useState(false);
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
   const listRef = useRef<FlatList<UiMessage>>(null);
 
   const scrollToBottom = useCallback(() => {
@@ -132,7 +134,7 @@ export default function ChatScreen() {
   const copyText = useCallback(async (text: string, label: string) => {
     if (!text.trim()) return;
     await Clipboard.setStringAsync(text);
-    if (Platform.OS === 'android') ToastAndroid.show(`${label} copied`, ToastAndroid.SHORT);
+    showToast(`${label} copied`);
   }, []);
 
   if (session.chat === undefined) return <Page><Notice message="Opening chat…" /></Page>;
@@ -269,12 +271,15 @@ export default function ChatScreen() {
       <MenuRow label="Export chat as JSON" onPress={() => { setOptionsOpen(false); void exportChat(); }} />
       {!session.temporary && <MenuRow label="Delete chat" danger onPress={() => {
         setOptionsOpen(false);
-        Alert.alert('Delete chat?', 'Removes this chat and its messages from this device. It cannot be undone.', [
-          { text: 'Cancel', style: 'cancel' },
-          { text: 'Delete', style: 'destructive', onPress: () => void session.deleteChat() },
-        ]);
+        setConfirmingDelete(true);
       }} />}
     </Dialog>
+
+    <ConfirmDialog visible={confirmingDelete}
+      title="Delete chat?"
+      message="Removes this chat and its messages from this device. It cannot be undone."
+      onCancel={() => setConfirmingDelete(false)}
+      onConfirm={() => { setConfirmingDelete(false); void session.deleteChat(); }} />
 
     <Dialog visible={menuFor !== null} title="Message" onClose={() => setMenuFor(null)}>
       {menuFor?.role === 'user'

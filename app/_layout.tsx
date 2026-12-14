@@ -7,13 +7,13 @@ import { Manrope_600SemiBold } from '@expo-google-fonts/manrope/600SemiBold';
 import { useFonts } from 'expo-font';
 import { useRouter, Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect, useRef } from 'react';
-import { Alert } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
 import { ShareIntentProvider, useShareIntentContext } from 'expo-share-intent';
-import { Button, Gem, Heading, Notice, Page } from '@/components/atelier';
+import { Button, ConfirmDialog, Gem, Heading, Notice, NoticeDialog, Page } from '@/components/atelier';
 import { BootSplash } from '@/components/splash';
 import { AppErrorBoundary } from '@/components/error-boundary';
 import { LockGate } from '@/components/lock-gate';
+import { ToastHost } from '@/components/toast';
 import { importSharedFile } from '@/features/library/share';
 import { discardStaleOriginals } from '@/features/library/original';
 import { initializeLocalNotifications, syncScheduledNotificationsFromPreferences } from '@/features/notifications/local';
@@ -35,6 +35,7 @@ function ShareIntentBridge() {
   const { state } = useWorkspace();
   const router = useRouter();
   const busy = useRef(false);
+  const [notice, setNotice] = useState<{ title: string; message: string } | null>(null);
 
   useEffect(() => {
     if (!hasShareIntent || busy.current) return;
@@ -44,14 +45,14 @@ function ShareIntentBridge() {
       try {
         const file = shareIntent.files?.[0];
         if (!file) {
-          Alert.alert('Nothing to import', 'Share a PDF, TXT or Markdown file to Knoveliq.');
+          setNotice({ title: 'Nothing to import', message: 'Share a PDF, TXT or Markdown file to Knoveliq.' });
           return;
         }
         const result = await importSharedFile({ path: file.path, fileName: file.fileName, mimeType: file.mimeType, size: file.size });
         router.push('/library');
-        if (result === 'duplicate') Alert.alert('Already in your library', `${file.fileName} was imported before.`);
+        if (result === 'duplicate') setNotice({ title: 'Already in your library', message: `${file.fileName} was imported before.` });
       } catch (error) {
-        Alert.alert('Could not import the shared file', error instanceof Error ? error.message : 'Try importing it from the Library instead.');
+        setNotice({ title: 'Could not import the shared file', message: error instanceof Error ? error.message : 'Try importing it from the Library instead.' });
       } finally {
         busy.current = false;
         resetShareIntent();
@@ -59,7 +60,7 @@ function ShareIntentBridge() {
     })();
   }, [hasShareIntent, shareIntent, state, router, resetShareIntent]);
 
-  return null;
+  return <NoticeDialog visible={notice !== null} title={notice?.title ?? ''} message={notice?.message ?? ''} onClose={() => setNotice(null)} />;
 }
 
 function Root() {
@@ -94,22 +95,19 @@ function Root() {
 function Navigation() {
   const { state, load } = useWorkspace();
   const { colors, dark } = useTheme();
+  const [confirmingReset, setConfirmingReset] = useState(false);
 
   function resetWorkspace() {
-    Alert.alert('Reset this device?', 'This permanently deletes the encrypted workspace, its keys and downloaded models on this device. It cannot be undone.', [
-      { text: 'Cancel', style: 'cancel' },
-      {
-        text: 'Reset',
-        style: 'destructive',
-        onPress: () => {
-          void (async () => {
-            await releaseAllEngines().catch(() => undefined);
-            await workspace.wipe().catch(() => undefined);
-            await load();
-          })();
-        },
-      },
-    ]);
+    setConfirmingReset(true);
+  }
+
+  function doReset() {
+    setConfirmingReset(false);
+    void (async () => {
+      await releaseAllEngines().catch(() => undefined);
+      await workspace.wipe().catch(() => undefined);
+      await load();
+    })();
   }
 
   return <>
@@ -192,5 +190,14 @@ function Navigation() {
       {state.status === 'error' && <Button label="Try again" onPress={() => { void load(); }} />}
       {state.status === 'error' && <Button quiet danger label="Reset workspace" onPress={resetWorkspace} />}
     </Page>}
+
+    <ToastHost />
+
+    <ConfirmDialog visible={confirmingReset}
+      title="Reset this device?"
+      message="This permanently deletes the encrypted workspace, its keys and downloaded models on this device. It cannot be undone."
+      confirmLabel="Reset"
+      onCancel={() => setConfirmingReset(false)}
+      onConfirm={doReset} />
   </>;
 }

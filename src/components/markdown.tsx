@@ -1,11 +1,12 @@
 import { memo, useCallback, useMemo } from 'react';
-import { Linking, ToastAndroid } from 'react-native';
+import { Linking } from 'react-native';
 import {
   EnrichedMarkdownText,
   type LinkPressEvent,
   type MarkdownStyle,
 } from 'react-native-enriched-markdown';
 import { useTheme } from '@/theme';
+import { showToast } from '@/components/toast';
 import type { Evidence } from '@/rag/citations';
 
 const NO_SOURCES: readonly Evidence[] = [];
@@ -140,7 +141,7 @@ export const Markdown = memo(function Markdown({ content, sources = NO_SOURCES, 
     enableCodeBlockWrapToggle
     enableTaskListItemToggle={false}
     onLinkPress={handleLink}
-    onCopyPress={() => ToastAndroid.show('Code copied', ToastAndroid.SHORT)}
+    onCopyPress={() => showToast('Code copied')}
   />;
 });
 
