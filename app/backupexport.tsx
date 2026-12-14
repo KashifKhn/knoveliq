@@ -1,7 +1,7 @@
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
-import { Alert, StyleSheet, Text, View } from 'react-native';
-import { Button, Dialog, Field, Notice, Page } from '@/components/atelier';
+import { StyleSheet, Text, View } from 'react-native';
+import { Button, ConfirmDialog, Dialog, Field, Notice, NoticeDialog, Page } from '@/components/atelier';
 import { DetailHeader, Icon, SettingsRow, Tag } from '@/components/shell';
 import { useWorkspace } from '@/features/workspace/state';
 import { BACKUP_RESTORE_ENABLED } from '@/pilot';
@@ -26,6 +26,8 @@ export default function BackupExport() {
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [confirmingRestore, setConfirmingRestore] = useState(false);
+  const [restoredNotice, setRestoredNotice] = useState<string | null>(null);
 
   function openBackup() {
     setMode('backup');
@@ -98,8 +100,7 @@ export default function BackupExport() {
       const studyItems = summary.notes + summary.prompts + summary.cards + summary.quiz;
       const restored = `Restored ${formatCount(summary.documents, 'document')}, ${formatCount(summary.chats, 'chat')} and ${formatCount(studyItems, 'study item')}.`;
       setMessage(restored);
-      Alert.alert('Backup restored', restored);
-      router.replace('/');
+      setRestoredNotice(restored);
     } catch (failure) {
       setError(true);
       setMessage(failure instanceof Error ? failure.message : 'The backup could not be restored.');
@@ -109,10 +110,7 @@ export default function BackupExport() {
   }
 
   function confirmRestore() {
-    Alert.alert('Replace current content?', 'Restoring replaces your current documents, revision history, chats, memories, personas, bookmarks and study items. Installed models and provider settings are kept.', [
-      { text: 'Cancel', style: 'cancel' },
-      { text: 'Restore', style: 'destructive', onPress: () => void doRestore() },
-    ]);
+    setConfirmingRestore(true);
   }
 
   async function exportMarkdown() {
@@ -219,6 +217,18 @@ export default function BackupExport() {
         onPress={mode === 'restore' ? confirmRestore : () => void createBackup()} />
       <Button quiet label="Cancel" onPress={() => { setMode(null); setBackupText(null); }} />
     </Dialog>
+
+    <ConfirmDialog visible={confirmingRestore}
+      title="Replace current content?"
+      message="Restoring replaces your current documents, revision history, chats, memories, personas, bookmarks and study items. Installed models and provider settings are kept."
+      confirmLabel="Restore"
+      onCancel={() => setConfirmingRestore(false)}
+      onConfirm={() => { setConfirmingRestore(false); void doRestore(); }} />
+
+    <NoticeDialog visible={restoredNotice !== null}
+      title="Backup restored"
+      message={restoredNotice ?? ''}
+      onClose={() => { setRestoredNotice(null); router.replace('/'); }} />
   </Page>;
 }
 

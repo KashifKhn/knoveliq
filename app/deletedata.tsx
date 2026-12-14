@@ -1,7 +1,7 @@
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { Alert, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
-import { Notice, Page } from '@/components/atelier';
+import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ConfirmDialog, Notice, Page } from '@/components/atelier';
 import { DetailHeader, Icon } from '@/components/shell';
 import { useWorkspace } from '@/features/workspace/state';
 import { workspace } from '@/database/workspace';
@@ -18,6 +18,7 @@ export default function DeleteData() {
   const [typed, setTyped] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(false);
+  const [confirmingErase, setConfirmingErase] = useState(false);
 
   const refresh = useCallback(() => {
     void Promise.all([
@@ -33,25 +34,20 @@ export default function DeleteData() {
   useFocusEffect(useCallback(() => { refresh(); return () => undefined; }, [refresh]));
 
   function erase() {
-    Alert.alert('Erase everything?', 'This permanently removes your local vault from this device. There is no cloud copy unless you exported a backup.', [
-      { text: 'Cancel', style: 'cancel' },
-      { text: 'Erase', style: 'destructive', onPress: () => {
-        void (async () => {
-          setBusy(true);
-          setError(false);
-          try {
-            const { releaseAllEngines } = await import('@/engines/llm');
-            await releaseAllEngines().catch(() => undefined);
-            await workspace.wipe();
-            await load();
-            router.replace('/welcome');
-          } catch {
-            setError(true);
-            setBusy(false);
-          }
-        })();
-      } },
-    ]);
+    setBusy(true);
+    setError(false);
+    void (async () => {
+      try {
+        const { releaseAllEngines } = await import('@/engines/llm');
+        await releaseAllEngines().catch(() => undefined);
+        await workspace.wipe();
+        await load();
+        router.replace('/welcome');
+      } catch {
+        setError(true);
+        setBusy(false);
+      }
+    })();
   }
 
   const confirmed = typed.trim().toUpperCase() === 'ERASE';
@@ -87,7 +83,7 @@ export default function DeleteData() {
     {error && <Notice error message="The local vault could not be erased. Try again." />}
 
     <View style={styles.actions}>
-      <Pressable accessibilityRole="button" accessibilityLabel="Erase everything" disabled={!confirmed || busy} onPress={erase}
+      <Pressable accessibilityRole="button" accessibilityLabel="Erase everything" disabled={!confirmed || busy} onPress={() => setConfirmingErase(true)}
         style={({ pressed }) => [styles.destructive, { backgroundColor: colors.error, opacity: !confirmed || busy ? 0.45 : pressed ? 0.85 : 1 }]}>
         <Icon name="delete-forever-outline" size={20} color={colors.onBrandDepth} />
         <Text style={[styles.destructiveLabel, { color: colors.onBrandDepth }]}>{busy ? 'Erasing…' : 'Erase everything'}</Text>
@@ -97,6 +93,13 @@ export default function DeleteData() {
         <Text style={[styles.keepLabel, { color: colors.text }]}>Keep my data</Text>
       </Pressable>
     </View>
+
+    <ConfirmDialog visible={confirmingErase}
+      title="Erase everything?"
+      message="This permanently removes every encrypted workspace on this device, including each vault’s key. There is no cloud copy unless you exported a backup."
+      confirmLabel="Erase everything"
+      onCancel={() => setConfirmingErase(false)}
+      onConfirm={() => { setConfirmingErase(false); erase(); }} />
   </Page>;
 }
 

@@ -1,7 +1,7 @@
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
-import { Button, Copy, Page, ScreenHeader } from '@/components/atelier';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Button, ConfirmDialog, Copy, Page, ScreenHeader } from '@/components/atelier';
 import { Icon, Tag, type IconName } from '@/components/shell';
 import { useWorkspace } from '@/features/workspace/state';
 import { isLockEnabled } from '@/features/lock/lock';
@@ -29,6 +29,7 @@ export default function Privacy() {
   const [lockOn, setLockOn] = useState(false);
   const [error, setError] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [confirmingClear, setConfirmingClear] = useState(false);
 
   const refresh = useCallback(async () => {
     try {
@@ -49,13 +50,8 @@ export default function Privacy() {
   useFocusEffect(useCallback(() => { void refresh(); }, [refresh]));
 
   function clear() {
-    Alert.alert('Clear the audit log?', 'This removes the local record of outbound requests. It does not change anything at a provider.', [
-      { text: 'Cancel', style: 'cancel' },
-      { text: 'Clear', style: 'destructive', onPress: () => {
-        setBusy(true);
-        void workspace.audit.clear().then(refresh).catch(() => setError(true)).finally(() => setBusy(false));
-      } },
-    ]);
+    setBusy(true);
+    void workspace.audit.clear().then(refresh).catch(() => setError(true)).finally(() => setBusy(false));
   }
 
   const mode = state.status === 'ready' ? state.mode : 'sealed';
@@ -133,7 +129,14 @@ export default function Privacy() {
       {entry.status !== null && <Text style={[styles.mono, { color: colors.textMuted }]}>HTTP {entry.status}</Text>}
     </View>)}
 
-    {entries.length > 0 && <Button quiet label={busy ? 'Clearing…' : 'Clear audit log'} disabled={busy} onPress={clear} />}
+    {entries.length > 0 && <Button quiet label={busy ? 'Clearing…' : 'Clear audit log'} disabled={busy} onPress={() => setConfirmingClear(true)} />}
+
+    <ConfirmDialog visible={confirmingClear}
+      title="Clear the audit log?"
+      message="This removes the local record of outbound requests. It does not change anything at a provider."
+      confirmLabel="Clear"
+      onCancel={() => setConfirmingClear(false)}
+      onConfirm={() => { setConfirmingClear(false); clear(); }} />
   </Page>;
 }
 

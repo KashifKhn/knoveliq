@@ -1,7 +1,7 @@
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
-import { Button, Card, Copy, Field, Notice, Page, SectionHeader } from '@/components/atelier';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Button, Card, ConfirmDialog, Copy, Field, Notice, Page, SectionHeader } from '@/components/atelier';
 import { DetailHeader, Icon, Toggle } from '@/components/shell';
 import { useWorkspace, type ExecutionMode } from '@/features/workspace/state';
 import { WORKSPACE_ICONS } from '@/features/workspace/identity';
@@ -21,6 +21,7 @@ export default function EditWorkspacePassphrase() {
   const [lockEnabled, setLockEnabled] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
 
   const refresh = useCallback(() => {
     if (!vaultId) {
@@ -37,10 +38,7 @@ export default function EditWorkspacePassphrase() {
 
   function onDelete() {
     if (state.status !== 'ready') return;
-    Alert.alert('Delete this workspace?', 'This permanently erases this workspace’s encrypted database, documents and chats. Other workspaces are not affected. It cannot be undone.', [
-      { text: 'Cancel', style: 'cancel' },
-      { text: 'Delete', style: 'destructive', onPress: () => { void deleteVault(state.vaultId); } },
-    ]);
+    setConfirmingDelete(true);
   }
 
   async function onSave() {
@@ -139,6 +137,15 @@ export default function EditWorkspacePassphrase() {
         <Button quiet danger label="Delete" onPress={onDelete} />
       </View>
     </Card>}
+
+    <ConfirmDialog visible={confirmingDelete}
+      title="Delete this workspace?"
+      message="This permanently erases this workspace’s encrypted database, documents and chats. Other workspaces are not affected. It cannot be undone."
+      onCancel={() => setConfirmingDelete(false)}
+      onConfirm={() => {
+        setConfirmingDelete(false);
+        if (state.status === 'ready') void deleteVault(state.vaultId);
+      }} />
   </Page>;
 }
 
