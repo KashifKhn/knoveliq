@@ -7,7 +7,7 @@ const STOPWORDS = new Set([
   'should', 'can', 'you', 'your', 'our', 'their', 'its', 'not', 'but', 'all',
 ]);
 
-export const SUFFICIENT_SIMILARITY = 0.45;
+export const SUFFICIENT_SIMILARITY = 0.62;
 
 export function evidenceIsSufficient(question: string, evidence: readonly Evidence[]): boolean {
   if (evidence.length === 0) return false;
@@ -16,6 +16,13 @@ export function evidenceIsSufficient(question: string, evidence: readonly Eviden
     .filter((term) => term.length >= 3 && !STOPWORDS.has(term)))]
     .slice(0, 12);
   if (terms.length === 0) return true;
-  if (evidence.some((entry) => terms.some((term) => entry.excerpt.toLowerCase().includes(term)))) return true;
+  const haystack = evidence.map((entry) => entry.excerpt.toLowerCase()).join('\n');
+  const properNouns = question.split(/\s+/).slice(1)
+    .map((word) => word.replace(/[^\p{L}\p{N}]/gu, ''))
+    .filter((word) => /^[A-Z][a-z]{2,}$/.test(word))
+    .map((word) => word.toLowerCase());
+  if (properNouns.some((name) => !haystack.includes(name))) return false;
+  const matched = terms.filter((term) => haystack.includes(term)).length;
+  if (matched >= Math.ceil(terms.length / 2)) return true;
   return evidence.some((entry) => (entry.similarity ?? 0) >= SUFFICIENT_SIMILARITY);
 }

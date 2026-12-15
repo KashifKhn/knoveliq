@@ -69,7 +69,7 @@ Evaluate HNSW or another ANN index only after a measured large-library bottlenec
 | P1 | Keyword recall | Improved with quoted OR terms, phrases and identifiers; needs a labeled corpus. |
 | P1 | Excerpt truncation | Partial: windowed around literal query terms; paraphrase-only matches still truncate. |
 | P1 | Token-aware context | Implemented: the final local prompt is counted with the loaded tokenizer and evidence/history are trimmed to fit. |
-| P1 | Evidence sufficiency | Implemented for documents-only mode: a term match or strong semantic similarity is required; claim entailment remains open. |
+| P1 | Evidence sufficiency | Implemented for documents-only mode: at least half the question terms, or a semantic similarity of 0.62 or higher, is required; missing proper nouns force abstention. Claim entailment remains open. |
 | P2 | Conversational query resolution | Implemented locally for short follow-ups; original questions remain in the prompt. |
 | P2 | Quantization | Deferred until a Float32 quality baseline exists. |
 | P3 | HNSW | Deferred until a measured large-library need. |
