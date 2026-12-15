@@ -433,3 +433,10 @@ export const storageQuery = `
     (SELECT COUNT(*) FROM chunks) AS chunks,
     (SELECT COUNT(*) FROM chats) AS chats,
     (SELECT COUNT(*) FROM messages) AS messages`;
+
+export const documentExportQuery = `
+  SELECT id, name, mime, local_only AS localOnly, body FROM documents ORDER BY id`;
+
+export const chatExportQuery = `
+  SELECT id, title, mode, model_id AS modelId, persona_id AS personaId, updated_at AS updatedAt, pinned, archived
+  FROM chats ORDER BY pinned DESC, updated_at DESC`;

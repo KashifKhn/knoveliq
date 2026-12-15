@@ -25,3 +25,27 @@ test('wrong magic or non-object input is rejected', () => {
   assert.equal(isBackup(null), false);
   assert.equal(isBackup('string'), false);
 });
+
+test('a malformed row is rejected before restore can mutate data', () => {
+  const backup = validBackup();
+  (backup.tables as Record<string, unknown>).documents = [{ id: 1, name: 'only a name' }];
+  assert.equal(isBackup(backup), false);
+});
+
+test('branch source columns are accepted when present', () => {
+  const backup = validBackup();
+  (backup.tables as Record<string, unknown>).chats = [{
+    id: 1, title: 'Branch', mode: 'general', model_id: null, persona_id: null,
+    created_at: 1, updated_at: 1, pinned: 0, archived: 0, source_chat_id: 2, source_message_id: 3,
+  }];
+  assert.equal(isBackup(backup), true);
+});
+
+test('a wrongly typed message row is rejected', () => {
+  const backup = validBackup();
+  (backup.tables as Record<string, unknown>).messages = [{
+    id: 1, chat_id: 1, role: 'user', content: 42, state: 'complete', model: null,
+    destination: null, restricted: 0, evidence: '[]', retrieved: '[]', created_at: 1,
+  }];
+  assert.equal(isBackup(backup), false);
+});

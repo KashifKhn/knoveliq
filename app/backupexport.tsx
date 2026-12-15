@@ -117,7 +117,7 @@ export default function BackupExport() {
     setMessage(null);
     setError(false);
     try {
-      const chats = await workspace.chats.list();
+      const chats = await workspace.chats.exportAll();
       const blocks: string[] = ['# Knoveliq chats', ''];
       for (const chat of chats) {
         const messages = await workspace.chats.messages(chat.id).catch(() => []);
@@ -144,19 +144,16 @@ export default function BackupExport() {
     setMessage(null);
     setError(false);
     try {
-      const [counts, chats, docs] = await Promise.all([
+      const [counts, chats, documents] = await Promise.all([
         workspace.stats.storage(),
-        workspace.chats.list(),
-        workspace.documents.listWithStatus(''),
+        workspace.chats.exportAll(),
+        workspace.documents.exportAll(),
       ]);
-      const [messages, bodies] = await Promise.all([
-        Promise.all(chats.map((chat) => workspace.chats.messages(chat.id))),
-        Promise.all(docs.map((document) => workspace.documents.open(document.id))),
-      ]);
+      const messages = await Promise.all(chats.map((chat) => workspace.chats.messages(chat.id)));
       const payload = {
         exportedAt: new Date().toISOString(),
         app: 'Knoveliq',
-        documents: docs.map((document, index) => ({ id: document.id, name: document.name, mime: document.mime, localOnly: document.localOnly, body: bodies[index]?.body ?? '' })),
+        documents,
         chats: chats.map((chat, index) => ({ ...chat, messages: messages[index] })),
         counts,
       };
@@ -198,7 +195,7 @@ export default function BackupExport() {
       <View style={[styles.card, { borderColor: colors.outline, backgroundColor: colors.containerLow }]}>
         {BACKUP_RESTORE_ENABLED && <SettingsRow label="Restore from backup" description="Import a .knoveliq archive" onPress={() => void chooseRestoreFile()} />}
         <SettingsRow label="Export chats as Markdown" description="Plain text notes with citations" onPress={() => void exportMarkdown()} />
-        <SettingsRow label="Export workspace JSON" description="Structured metadata and prompts" onPress={() => void exportJson()} last />
+        <SettingsRow label="Export workspace JSON" description="All documents, chats and metadata" onPress={() => void exportJson()} last />
       </View>
     </View>
 

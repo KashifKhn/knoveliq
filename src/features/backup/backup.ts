@@ -37,7 +37,7 @@ export async function collectBackup(): Promise<BackupData> {
     db.getAllAsync<RevisionRow>(`SELECT ${REVISION_COLUMNS} FROM document_revisions`),
     db.getAllAsync<CollectionRow>('SELECT id, name, local_only, created_at FROM collections'),
     db.getAllAsync<MembershipRow>('SELECT collection_id, document_id FROM memberships'),
-    db.getAllAsync<ChatRow>('SELECT id, title, mode, model_id, persona_id, created_at, updated_at, pinned, archived FROM chats'),
+    db.getAllAsync<ChatRow>('SELECT id, title, mode, model_id, persona_id, created_at, updated_at, pinned, archived, source_chat_id, source_message_id FROM chats'),
     db.getAllAsync<ScopeRow>('SELECT chat_id, document_id, collection_id FROM chat_scopes'),
     db.getAllAsync<MessageRow>('SELECT id, chat_id, role, content, state, model, destination, restricted, evidence, retrieved, created_at FROM messages'),
     db.getAllAsync<BookmarkRow>('SELECT id, document_id, locator, excerpt, created_at FROM bookmarks'),
@@ -107,8 +107,9 @@ export async function restoreBackup(data: BackupData): Promise<RestoreSummary> {
       await db.runAsync('INSERT INTO memberships (collection_id, document_id) VALUES (?, ?)', membership.collection_id, membership.document_id);
     }
     for (const chat of tables.chats) {
-      await db.runAsync('INSERT INTO chats (id, title, mode, model_id, persona_id, created_at, updated_at, pinned, archived) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
-        chat.id, chat.title, chat.mode, chat.model_id, chat.persona_id, chat.created_at, chat.updated_at, chat.pinned, chat.archived);
+      await db.runAsync('INSERT INTO chats (id, title, mode, model_id, persona_id, created_at, updated_at, pinned, archived, source_chat_id, source_message_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+        chat.id, chat.title, chat.mode, chat.model_id, chat.persona_id, chat.created_at, chat.updated_at, chat.pinned, chat.archived,
+        chat.source_chat_id ?? null, chat.source_message_id ?? null);
     }
     for (const scope of tables.chatScopes) {
       await db.runAsync('INSERT INTO chat_scopes (chat_id, document_id, collection_id) VALUES (?, ?, ?)',

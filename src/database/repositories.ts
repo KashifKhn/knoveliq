@@ -5,6 +5,8 @@ import {
   chatBranchFamilyQuery,
   chatForkMessageQuery,
   chatScopeEntriesQuery,
+  chatExportQuery,
+  documentExportQuery,
   documentRevisionUpdateQuery,
   embeddingsUpsertQuery,
   missingEmbeddingsQuery,
@@ -114,6 +116,8 @@ export type MessageRow = {
 export type StoredModel = { id: string; purpose: 'generation' | 'embedding' | 'speech'; path: string; sha256: string; size: number; installedAt: number };
 export type ProviderConfig = { kind: 'cloud' | 'home'; label: string; baseUrl: string; model: string; apiKeyRef: string };
 export type ImportData = { name: string; text: string; bytes: Uint8Array; hash: string; mime: string; localOnly?: boolean; chunks: readonly Chunk[]; chunker?: string; collectionId?: number };
+export type ExportDocument = { id: number; name: string; mime: string; localOnly: boolean; body: string };
+export type ExportChat = { id: number; title: string; mode: string; modelId: string | null; personaId: number | null; updatedAt: number; pinned: boolean; archived: boolean };
 
 type RawMessage = Omit<MessageRow, 'evidence' | 'retrieved' | 'restricted' | 'role' | 'state'> & {
   role: string;
@@ -226,6 +230,10 @@ export const documents = {
   },
   async listWithStatus(embeddingModelId: string) {
     return (await database()).getAllAsync<DocumentStatus>(documentStatusQuery, embeddingModelId);
+  },
+  async exportAll(): Promise<ExportDocument[]> {
+    const rows = await (await database()).getAllAsync<Omit<ExportDocument, 'localOnly'> & { localOnly: number }>(documentExportQuery);
+    return rows.map((row) => ({ ...row, localOnly: row.localOnly === 1 }));
   },
   async open(id: number) {
     return (await database()).getFirstAsync<{ name: string; body: string; mime: string; revision: number }>(
@@ -400,6 +408,10 @@ export const chats = {
   },
   async list() {
     const rows = await (await database()).getAllAsync<Omit<ChatRow, 'pinned' | 'archived'> & { pinned: number; archived: number }>(chatListQuery);
+    return rows.map((row) => ({ ...row, pinned: row.pinned === 1, archived: row.archived === 1 }));
+  },
+  async exportAll(): Promise<ExportChat[]> {
+    const rows = await (await database()).getAllAsync<Omit<ExportChat, 'pinned' | 'archived'> & { pinned: number; archived: number }>(chatExportQuery);
     return rows.map((row) => ({ ...row, pinned: row.pinned === 1, archived: row.archived === 1 }));
   },
   async get(id: number) {

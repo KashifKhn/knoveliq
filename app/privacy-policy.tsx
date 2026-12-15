@@ -19,7 +19,7 @@ const SECTIONS = [
   },
   {
     title: '4. Your rights & deletion',
-    body: 'You can export your full archive in open Markdown and JSON formats or permanently shred all local keys and indexes at any time from Settings.',
+    body: 'You can export your documents and chats in open Markdown and JSON formats or erase all local keys and indexes at any time from Settings.',
   },
 ];
 
