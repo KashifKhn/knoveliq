@@ -547,7 +547,7 @@ function ScopeSheet({ open, chatId, onClose, onSave }: {
         workspace.collections.list().catch(() => [] as CollectionRow[]),
         workspace.documents.listWithStatus('').catch(() => [] as DocumentStatus[]),
         workspace.collections.membershipsAll().catch(() => [] as { collectionId: number; documentId: number }[]),
-        workspace.chats.scopeDocumentIds(chatId).catch(() => [] as number[]),
+        workspace.chats.scopeEntries(chatId).catch(() => ({ documentIds: [] as number[], collectionIds: [] as number[] })),
       ]);
       if (!active) return;
       setCollections(cols);
@@ -559,9 +559,8 @@ function ScopeSheet({ open, chatId, onClose, onSave }: {
         map.set(link.collectionId, list);
       }
       setMemberships(map);
-      const colIds = cols.filter((col) => (map.get(col.id) ?? []).some((id) => scope.includes(id))).map((col) => col.id);
-      setSelectedCols(colIds);
-      setSelectedDocs(scope.filter((id) => !colIds.some((colId) => (map.get(colId) ?? []).includes(id))));
+      setSelectedCols(scope.collectionIds);
+      setSelectedDocs(scope.documentIds);
     })();
     return () => { active = false; };
   }, [open, chatId]);
@@ -602,7 +601,7 @@ function ScopeSheet({ open, chatId, onClose, onSave }: {
         <Copy muted>{`No sources match “${query.trim()}”.`}</Copy>}
     </ScrollView>
     <Button label={selectedCount > 0 ? `Save ${selectedCount} ${selectedCount === 1 ? 'source' : 'sources'}` : 'Save sources'}
-      onPress={() => onSave([...direct], selectedCols)} />
+      onPress={() => onSave(selectedDocs, selectedCols)} />
     <Button quiet label="Cancel" onPress={onClose} />
   </Dialog>;
 }

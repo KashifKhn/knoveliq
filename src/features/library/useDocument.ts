@@ -3,7 +3,7 @@ import { workspace } from '@/database/workspace';
 import { partIndexForLocator, splitDocument } from './document-parts';
 import { pageForLocator } from './formats';
 
-export type Document = { name: string; mime: string; revision: number; currentRevision: number; page: number; parts: string[] };
+export type Document = { name: string; mime: string; revision: number; currentRevision: number; page: number; body: string; parts: string[] };
 export type State = { status: 'loading' | 'missing' | 'error' } | { status: 'ready'; document: Document };
 
 export function useDocument(id: number, locator?: number, revision?: number) {
@@ -23,6 +23,7 @@ export function useDocument(id: number, locator?: number, revision?: number) {
         revision: row.revision,
         currentRevision: row.currentRevision,
         page: pageForLocator(row.body, locator ?? 0),
+        body: row.body,
         parts,
       } });
     }).catch(() => { if (active) setState({ status: 'error' }); });

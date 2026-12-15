@@ -4,6 +4,7 @@ import {
   chatBranchMessagesQuery,
   chatBranchFamilyQuery,
   chatForkMessageQuery,
+  chatScopeEntriesQuery,
   documentRevisionUpdateQuery,
   embeddingsUpsertQuery,
   missingEmbeddingsQuery,
@@ -479,6 +480,13 @@ export const chats = {
     const direct = await db.getAllAsync<{ documentId: number }>(documentScopeQuery, chatId);
     const viaCollections = await db.getAllAsync<{ documentId: number }>(collectionScopeQuery, chatId);
     return [...new Set([...direct, ...viaCollections].map((row) => row.documentId))];
+  },
+  async scopeEntries(chatId: number): Promise<{ documentIds: number[]; collectionIds: number[] }> {
+    const rows = await (await database()).getAllAsync<{ documentId: number | null; collectionId: number | null }>(chatScopeEntriesQuery, chatId);
+    return {
+      documentIds: rows.map((row) => row.documentId).filter((id): id is number => typeof id === 'number'),
+      collectionIds: rows.map((row) => row.collectionId).filter((id): id is number => typeof id === 'number'),
+    };
   },
   async scopeSummary(chatId: number) {
     const db = await database();

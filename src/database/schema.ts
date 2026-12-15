@@ -425,6 +425,9 @@ export const collectionScopeQuery = `
   JOIN memberships m ON m.collection_id = s.collection_id
   WHERE s.chat_id = ? AND s.collection_id IS NOT NULL`;
 
+export const chatScopeEntriesQuery = `
+  SELECT document_id AS documentId, collection_id AS collectionId FROM chat_scopes WHERE chat_id = ?`;
+
 export const storageQuery = `
   SELECT (SELECT COUNT(*) FROM documents) AS documents,
     (SELECT COUNT(*) FROM chunks) AS chunks,

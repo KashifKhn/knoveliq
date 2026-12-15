@@ -573,22 +573,37 @@ export function useChatSession() {
 
   const renameChat = useCallback(async (title: string) => {
     const trimmed = title.trim().slice(0, 80);
-    if (!trimmed || temporary || !chat || chat.id === 0) return;
-    await workspace.chats.touch(chat.id, trimmed).catch(() => undefined);
-    setChat({ ...chat, title: trimmed });
+    if (!trimmed || temporary || !chat || chat.id === 0) return false;
+    try {
+      await workspace.chats.touch(chat.id, trimmed);
+      setChat({ ...chat, title: trimmed });
+      return true;
+    } catch {
+      return false;
+    }
   }, [chat, temporary]);
 
   const setPinned = useCallback(async (pinned: boolean) => {
-    if (temporary || !chat || chat.id === 0) return;
-    await workspace.chats.setPinned(chat.id, pinned).catch(() => undefined);
-    setChat({ ...chat, pinned });
+    if (temporary || !chat || chat.id === 0) return false;
+    try {
+      await workspace.chats.setPinned(chat.id, pinned);
+      setChat({ ...chat, pinned });
+      return true;
+    } catch {
+      return false;
+    }
   }, [chat, temporary]);
 
   const archiveChat = useCallback(async () => {
-    if (temporary || !chat || chat.id === 0) return;
-    await workspace.chats.setArchived(chat.id, true).catch(() => undefined);
-    if (router.canGoBack()) router.back();
-    else router.replace('/chats');
+    if (temporary || !chat || chat.id === 0) return false;
+    try {
+      await workspace.chats.setArchived(chat.id, true);
+      if (router.canGoBack()) router.back();
+      else router.replace('/chats');
+      return true;
+    } catch {
+      return false;
+    }
   }, [chat, router, temporary]);
 
   const chooseGeneration = useCallback(async (modelId: string) => {
@@ -601,17 +616,27 @@ export function useChatSession() {
   }, [chat, temporary]);
 
   const branchFrom = useCallback(async (message: UiMessage) => {
-    if (temporary || !chat || chat.id === 0) return;
-    const branchId = await workspace.chats.branch(chat.id, message.dbId ?? null, `${chat.title} · branch`).catch(() => null);
-    if (branchId) router.push(`/chat/${branchId}?mode=${chat.mode}`);
+    if (temporary || !chat || chat.id === 0 || message.dbId === undefined) return false;
+    try {
+      const branchId = await workspace.chats.branch(chat.id, message.dbId, `${chat.title} · branch`);
+      if (!branchId) return false;
+      router.push(`/chat/${branchId}?mode=${chat.mode}`);
+      return true;
+    } catch {
+      return false;
+    }
   }, [chat, router, temporary]);
 
   const saveAnswerAsNote = useCallback(async (message: UiMessage) => {
     const content = message.content.trim();
     if (message.role !== 'assistant' || !content) return false;
     const title = `Answer · ${(chat?.title ?? 'Chat').slice(0, 56)}`;
-    await workspace.notes.create(title, content, undefined, message.restricted).catch(() => undefined);
-    return true;
+    try {
+      await workspace.notes.create(title, content, undefined, message.restricted);
+      return true;
+    } catch {
+      return false;
+    }
   }, [chat]);
 
   const choosePersona = useCallback(async (personaId: number | null) => {
@@ -622,9 +647,14 @@ export function useChatSession() {
   }, [chat, temporary]);
 
   const setScope = useCallback(async (documentIds: number[], collectionIds: number[]) => {
-    if (temporary || !chat || chat.id === 0) return;
-    await workspace.chats.setScope(chat.id, documentIds, collectionIds).catch(() => undefined);
-    setScopeCount(await workspace.chats.scopeSummary(chat.id).catch(() => 0));
+    if (temporary || !chat || chat.id === 0) return false;
+    try {
+      await workspace.chats.setScope(chat.id, documentIds, collectionIds);
+      setScopeCount(await workspace.chats.scopeSummary(chat.id).catch(() => 0));
+      return true;
+    } catch {
+      return false;
+    }
   }, [chat, temporary]);
 
   const activeChatId = chat?.id ?? 0;

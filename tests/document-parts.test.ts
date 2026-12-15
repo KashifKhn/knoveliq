@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { PART_SIZE, partIndexForLocator, partStart, splitDocument } from '../src/features/library/document-parts.ts';
+import { PART_SIZE, partIndexForLocator, partStart, splitDocument, stripPageMarkers } from '../src/features/library/document-parts.ts';
 
 test('splitting a document preserves the exact text so locators stay valid', () => {
   const body = `${'a'.repeat(2000)}\n${'b'.repeat(2000)}`;
@@ -31,4 +31,13 @@ test('part start returns the cumulative character offset', () => {
   assert.equal(partStart(parts, 1), 3);
   assert.equal(partStart(parts, 2), 5);
   assert.equal(partStart(parts, 99), 6);
+});
+
+test('page markers are removed with an offset map for citation highlights', () => {
+  const text = '[Page 1]\nAlpha\n[Page 2]\nBeta';
+  const result = stripPageMarkers(text);
+  assert.equal(result.text, 'Alpha\nBeta');
+  assert.equal(result.map[text.indexOf('Alpha')], result.text.indexOf('Alpha'));
+  assert.equal(result.map[text.indexOf('Beta')], result.text.indexOf('Beta'));
+  assert.equal(result.map[text.length], result.text.length);
 });

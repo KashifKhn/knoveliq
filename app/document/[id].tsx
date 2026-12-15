@@ -5,9 +5,9 @@ import { Button, Copy, Dialog, Notice, Page } from '@/components/atelier';
 import { FloatingAction, Icon, type IconName } from '@/components/shell';
 import { workspace, type BookmarkRow, type HighlightRow } from '@/database/workspace';
 import { useDocument } from '@/features/library/useDocument';
-import { partStart } from '@/features/library/document-parts';
+import { partStart, stripPageMarkers } from '@/features/library/document-parts';
 import { discardOriginalPdf, materializeOriginalPdf } from '@/features/library/original';
-import { isPdf } from '@/features/library/formats';
+import { isPdf, pageForLocator } from '@/features/library/formats';
 import { useTheme } from '@/theme';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Pdf from 'react-native-pdf';
@@ -123,7 +123,10 @@ export default function DocumentScreen() {
   const matches = searchQuery.trim()
     ? parts.map((text, index) => ({ text, index })).filter((entry) => entry.text.toLowerCase().includes(searchQuery.trim().toLowerCase())).slice(0, 40)
     : [];
-  const pageLabel = pdf && originalOpen ? `Page ${pdfPage}${pdfPages > 0 ? ` of ${pdfPages}` : ''}` : `Passage ${Math.min(currentIndex + 1, Math.max(parts.length, 1))} of ${parts.length}`;
+  const currentPage = state.status === 'ready' ? pageForLocator(state.document.body, partStart(parts, currentIndex)) : 1;
+  const pageLabel = pdf && originalOpen
+    ? `Page ${pdfPage}${pdfPages > 0 ? ` of ${pdfPages}` : ''}`
+    : `Passage ${Math.min(currentIndex + 1, Math.max(parts.length, 1))} of ${parts.length}${pdf ? ` · p. ${currentPage}` : ''}`;
 
   return <Page scroll={false} contentStyle={styles.root}
     overlay={state.status === 'ready' && !cited && !historical ? <FloatingAction label="Ask about this page" icon="creation" iconOnly onPress={() => void ask()} disabled={asking} bottomOffset={insets.bottom + TOOLBAR_HEIGHT + FAB_GAP} /> : undefined}>
@@ -176,11 +179,16 @@ export default function DocumentScreen() {
         renderItem={({ item, index }) => {
           const start = partStart(parts, index);
           const end = start + item.length;
+          const startPage = pdf ? pageForLocator(state.document.body, start) : 1;
+          const endPage = pdf ? pageForLocator(state.document.body, Math.max(start, end - 1)) : 1;
           const marked = highlights.some((mark) => mark.start < end && mark.finish > start);
           const isCited = index === partIndex && cited;
           const highlightStart = isCited && citedStart !== undefined ? Math.max(0, Math.min(item.length, citedStart - start)) : -1;
           const highlightEnd = isCited && citedEnd !== undefined ? Math.max(0, Math.min(item.length, citedEnd - start)) : -1;
-          const hasSpan = highlightStart >= 0 && highlightEnd > highlightStart;
+          const display = stripPageMarkers(item);
+          const displayStart = highlightStart >= 0 ? display.map[highlightStart] ?? 0 : -1;
+          const displayEnd = highlightEnd >= 0 ? display.map[highlightEnd] ?? display.text.length : -1;
+          const hasSpan = displayStart >= 0 && displayEnd > displayStart;
           return <View style={[styles.paper, {
             borderColor: isCited ? colors.gold : colors.outline,
             backgroundColor: marked ? colors.tone : colors.containerLow,
@@ -188,7 +196,7 @@ export default function DocumentScreen() {
           }]}>
             <View style={[styles.paperTop, { borderBottomColor: colors.outline }]}>
               <Text style={[styles.mono, { color: colors.textVariant }]}>PASSAGE {index + 1}</Text>
-              <Text style={[styles.mono, { color: colors.textVariant }]}>p. {index + 1}</Text>
+              <Text style={[styles.mono, { color: colors.textVariant }]}>{pdf ? `pp. ${startPage}–${endPage}` : `${item.length} chars`}</Text>
             </View>
             <Text selectable style={[styles.paperBody, {
               color: colors.text,
@@ -196,10 +204,10 @@ export default function DocumentScreen() {
               lineHeight: Math.round((largeText ? 29 : 25) * fontScale),
             }]}>
               {hasSpan ? <>
-                {item.slice(0, highlightStart)}
-                <Text style={{ backgroundColor: colors.primaryContainer, color: colors.text }}>{item.slice(highlightStart, highlightEnd)}</Text>
-                {item.slice(highlightEnd)}
-              </> : item}
+                {display.text.slice(0, displayStart)}
+                <Text style={{ backgroundColor: colors.primaryContainer, color: colors.text }}>{display.text.slice(displayStart, displayEnd)}</Text>
+                {display.text.slice(displayEnd)}
+              </> : display.text}
             </Text>
           </View>;
         }} />}
