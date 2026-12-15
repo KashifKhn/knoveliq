@@ -8,6 +8,7 @@ import { buildPrompt, abstainMessage, type ChatMode, type PromptTurn } from '@/c
 import { PROVIDER_REQUESTS_ENABLED } from '@/pilot';
 import { selectHistory, type HistoryTurn } from '@/chat/history';
 import { hydrateTurnIds, regeneratePlan } from '@/chat/turns';
+import { mergeLoadedMessages } from '@/chat/load-guard';
 import { resolveQuery } from '@/chat/query';
 import { permittedFacts, permittedText, type ClassifiedText } from '@/chat/provenance';
 import { contextCharBudget, fitEvidence, fitHistory, fitPromptToTokens } from '@/chat/budget';
@@ -58,6 +59,9 @@ export function useChatSession() {
   const params = useLocalSearchParams<{ id?: string; mode?: string }>();
   const router = useRouter();
   const { state: workspaceState } = useWorkspace();
+  const workspaceStatus = workspaceState.status;
+  const workspaceMode = workspaceState.status === 'ready' ? workspaceState.mode : 'sealed';
+  const defaultGenerationModel = workspaceState.status === 'ready' ? workspaceState.generationModel : undefined;
   const chatIdParam = params.id ?? 'temp';
   const temporary = chatIdParam.startsWith('temp');
   const routeMode = (params.mode === 'documents' || params.mode === 'mixed' ? params.mode : 'general') as ChatMode;
@@ -89,6 +93,7 @@ export function useChatSession() {
   messagesRef.current = messages;
   const writesRef = useRef<Promise<void>>(Promise.resolve());
   const persistedRef = useRef(new Map<string, number>());
+  const loadEpochRef = useRef(0);
   const trackWrite = useCallback(<T,>(task: Promise<T>): Promise<T> => {
     const run = writesRef.current.then(() => task, () => task);
     writesRef.current = run.then(() => undefined, () => undefined);
@@ -123,7 +128,7 @@ export function useChatSession() {
       if (active) setPersonaOptions(savedPersonas.map((item) => ({ id: item.id, name: item.name })));
       const savedMemories = await workspace.memories.list().catch(() => []);
       if (active) { memoryRef.current = savedMemories.map(({ body, restricted }) => ({ body, restricted })); setMemoryCount(savedMemories.length); }
-      if (workspaceState.status === 'ready' && workspaceState.mode !== 'sealed') {
+      if (workspaceStatus === 'ready' && workspaceMode !== 'sealed') {
         const provider = await workspace.providers.get().catch(() => undefined);
         if (active && provider) setProviderLabel(provider.label);
       }
@@ -131,7 +136,7 @@ export function useChatSession() {
       const chosen = chooseGenerationModel(
         installed,
         chatModelId,
-        workspaceState.status === 'ready' ? workspaceState.generationModel : undefined,
+        defaultGenerationModel,
       );
       const chosenCatalog = chosen ? catalogEntry(chosen.id) : undefined;
       if (active && chosen && chosenCatalog) {
@@ -144,7 +149,7 @@ export function useChatSession() {
       }
     })();
     return () => { active = false; };
-  }, [chatIdParam, temporary, workspaceState]);
+  }, [chatIdParam, temporary, workspaceStatus, workspaceMode, defaultGenerationModel]);
 
   useEffect(() => () => {
     if (flushRef.current) clearInterval(flushRef.current);
@@ -605,8 +610,11 @@ export function useChatSession() {
   useEffect(() => {
     if (temporary || activeChatId === 0) return;
     let active = true;
+    const epoch = ++loadEpochRef.current;
     void workspace.chats.messages(activeChatId).then((rows) => {
-      if (active) setMessages(rows.map(fromRow));
+      if (active && epoch === loadEpochRef.current) {
+        setMessages((current) => mergeLoadedMessages(rows.map(fromRow), current));
+      }
     }).catch(() => undefined);
     return () => { active = false; };
   }, [activeChatId, temporary]);
