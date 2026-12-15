@@ -113,7 +113,7 @@ export type MessageRow = {
 };
 export type StoredModel = { id: string; purpose: 'generation' | 'embedding' | 'speech'; path: string; sha256: string; size: number; installedAt: number };
 export type ProviderConfig = { kind: 'cloud' | 'home'; label: string; baseUrl: string; model: string; apiKeyRef: string };
-export type ImportData = { name: string; text: string; bytes: Uint8Array; hash: string; mime: string; localOnly?: boolean; chunks: readonly Chunk[]; chunker?: string };
+export type ImportData = { name: string; text: string; bytes: Uint8Array; hash: string; mime: string; localOnly?: boolean; chunks: readonly Chunk[]; chunker?: string; collectionId?: number };
 
 type RawMessage = Omit<MessageRow, 'evidence' | 'retrieved' | 'restricted' | 'role' | 'state'> & {
   role: string;
@@ -203,6 +203,11 @@ async function importDocument(input: ImportData): Promise<number | null> {
       await db.runAsync(
         'INSERT INTO chunks (document_id, seq, locator, text, chunker, revision) VALUES (?, ?, ?, ?, ?, ?)',
         documentId, chunk.seq, chunk.locator, chunk.text, input.chunker ?? 'paragraph-v1', revision);
+    }
+    if (input.collectionId) {
+      await db.runAsync(
+        'INSERT INTO memberships (collection_id, document_id) VALUES (?, ?) ON CONFLICT DO NOTHING',
+        input.collectionId, documentId);
     }
   });
   return documentId;

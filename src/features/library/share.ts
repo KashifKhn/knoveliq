@@ -1,13 +1,18 @@
 import { File } from 'expo-file-system';
-import { workspace } from '@/database/workspace';
-import { chunkText, CHUNKER_VERSION } from '@/rag/chunker';
-import { indexEmbeddings } from '@/rag/indexer';
-import { currentEmbeddingModel } from '@/rag/search';
-import { readDocument } from './picker';
+import { readDocument, type PickedResult } from './picker';
 
 export type SharedFile = { path: string; fileName: string; mimeType: string; size: number | null };
 
-export async function importSharedFile(file: SharedFile): Promise<'imported' | 'duplicate'> {
+let pending: PickedResult | null = null;
+
+export function takePendingShare(): PickedResult | null {
+  const next = pending;
+  pending = null;
+  return next;
+}
+
+export async function queueSharedFile(file: SharedFile): Promise<PickedResult> {
+  let result: PickedResult;
   try {
     const picked = await readDocument({
       uri: file.path,
@@ -15,16 +20,17 @@ export async function importSharedFile(file: SharedFile): Promise<'imported' | '
       size: file.size ?? undefined,
       mimeType: file.mimeType,
     });
-    const chunks = chunkText(picked.text);
-    const documentId = await workspace.importDocument({ ...picked, localOnly: false, chunks, chunker: CHUNKER_VERSION });
-    if (!documentId) return 'duplicate';
-    void currentEmbeddingModel()
-      .then((model) => model ? indexEmbeddings({ documentId }) : undefined)
-      .catch(() => undefined);
-    return 'imported';
+    result = { name: file.fileName, document: picked };
+  } catch (error) {
+    result = {
+      name: file.fileName,
+      error: error instanceof Error ? error.message : 'Could not read this shared file.',
+    };
   } finally {
     discardSharedCopy(file.path);
   }
+  pending = result;
+  return result;
 }
 
 function discardSharedCopy(path: string) {
@@ -32,6 +38,6 @@ function discardSharedCopy(path: string) {
     const shared = new File(path);
     if (shared.exists) shared.delete();
   } catch {
-    // A leftover cache copy must not block the import or surface as an error.
+    // A leftover cache copy must not block review or surface as an import error.
   }
 }

@@ -14,7 +14,7 @@ import { BootSplash } from '@/components/splash';
 import { AppErrorBoundary } from '@/components/error-boundary';
 import { LockGate } from '@/components/lock-gate';
 import { ToastHost } from '@/components/toast';
-import { importSharedFile } from '@/features/library/share';
+import { queueSharedFile } from '@/features/library/share';
 import { discardStaleOriginals } from '@/features/library/original';
 import { initializeLocalNotifications, syncScheduledNotificationsFromPreferences } from '@/features/notifications/local';
 import { useWorkspace, WorkspaceProvider } from '@/features/workspace/state';
@@ -47,9 +47,12 @@ function ShareIntentBridge() {
           setNotice({ title: 'Nothing to import', message: 'Share a PDF, TXT or Markdown file to Knoveliq.' });
           return;
         }
-        const result = await importSharedFile({ path: file.path, fileName: file.fileName, mimeType: file.mimeType, size: file.size });
+        const result = await queueSharedFile({ path: file.path, fileName: file.fileName, mimeType: file.mimeType, size: file.size });
+        if (result.error) {
+          setNotice({ title: 'Could not review the shared file', message: result.error });
+          return;
+        }
         router.push('/library');
-        if (result === 'duplicate') setNotice({ title: 'Already in your library', message: `${file.fileName} was imported before.` });
       } catch (error) {
         setNotice({ title: 'Could not import the shared file', message: error instanceof Error ? error.message : 'Try importing it from the Library instead.' });
       } finally {

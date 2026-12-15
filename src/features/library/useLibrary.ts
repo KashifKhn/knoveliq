@@ -1,7 +1,8 @@
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 import { workspace, type CollectionRow, type DocumentRow, type DocumentStatus } from '@/database/workspace';
-import { pickDocuments, type PickedDocument } from './picker';
+import { pickDocuments, type PickedDocument, type PickedResult } from './picker';
+import { takePendingShare } from './share';
 import { formatCount } from '@/format';
 import { WorkspaceError } from './text';
 import { prepareKeywordIndex, indexEmbeddings } from '@/rag/indexer';
@@ -20,6 +21,17 @@ export type ImportItem = {
   passages?: number;
   resultId?: number;
 };
+
+function toImportItem(result: PickedResult, index: number): ImportItem {
+  return {
+    key: `${Date.now()}-${index}`,
+    name: result.name,
+    document: result.document,
+    error: result.error,
+    status: result.document ? 'ready' : 'failed',
+    passages: result.document ? chunkText(result.document.text).length : undefined,
+  };
+}
 
 export function useLibrary(query: string) {
   const [searchResults, setSearchResults] = useState<DocumentRow[] | null>(null);
@@ -47,6 +59,12 @@ export function useLibrary(query: string) {
     }, query ? 180 : 0);
     return () => { active = false; clearTimeout(timer); };
   }, [query]));
+
+  useFocusEffect(useCallback(() => {
+    const shared = takePendingShare();
+    if (shared) setPending([toImportItem(shared, 0)]);
+    return () => undefined;
+  }, []));
 
   useFocusEffect(useCallback(() => {
     let active = true;
@@ -89,15 +107,7 @@ export function useLibrary(query: string) {
     try {
       const results = await pickDocuments();
       if (!results) { setImportState({ busy: false }); return; }
-      const stamp = Date.now();
-      const items: ImportItem[] = results.map((result, index) => ({
-        key: `${stamp}-${index}`,
-        name: result.name,
-        document: result.document,
-        error: result.error,
-        status: result.document ? 'ready' : 'failed',
-        passages: result.document ? chunkText(result.document.text).length : undefined,
-      }));
+      const items: ImportItem[] = results.map((result, index) => toImportItem(result, index));
       setPending(items.length > 0 ? items : null);
       setImportState({ busy: false });
     } catch (error) {
@@ -139,13 +149,12 @@ export function useLibrary(query: string) {
         updatePending(item.key, { status: 'importing' });
         try {
           const chunks = chunkText(item.document.text);
-          const documentId = await workspace.importDocument({ ...item.document, localOnly, chunks, chunker: CHUNKER_VERSION });
+          const documentId = await workspace.importDocument({ ...item.document, localOnly, chunks, chunker: CHUNKER_VERSION, collectionId });
           if (!documentId) {
             duplicates += 1;
             updatePending(item.key, { status: 'duplicate' });
             continue;
           }
-          if (collectionId) await workspace.collections.addDocument(collectionId, documentId).catch(() => undefined);
           importedIds.push(documentId);
           imported += 1;
           updatePending(item.key, { status: 'imported', resultId: documentId, passages: chunks.length });
