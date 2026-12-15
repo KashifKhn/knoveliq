@@ -4,6 +4,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Button, Dialog, MenuRow, Notice, Page, Progress } from '@/components/atelier';
 import { DetailHeader, Icon, SettingsRow } from '@/components/shell';
 import { useWorkspace, type ExecutionMode } from '@/features/workspace/state';
+import { effectiveMode as resolveEffectiveMode } from '@/features/workspace/mode';
 import { workspace, type ProviderConfig } from '@/database/workspace';
 import { modelsDiskBytes } from '@/models/downloader';
 import { useTheme, type TextSize, type ThemeChoice } from '@/theme';
@@ -78,7 +79,7 @@ export default function Settings() {
 
   const ready = state.status === 'ready';
   const mode: ExecutionMode = ready ? state.mode : 'sealed';
-  const effectiveMode: ExecutionMode = PROVIDER_REQUESTS_ENABLED ? mode : 'sealed';
+  const effectiveMode: ExecutionMode = resolveEffectiveMode(mode);
   const theme = ready ? state.theme : 'system';
   const textSize = ready ? state.textSize : 'regular';
   const usedGB = disk ? (disk.used / GB).toFixed(1) : '—';

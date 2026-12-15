@@ -4,6 +4,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Button, ConfirmDialog, Copy, Page, ScreenHeader } from '@/components/atelier';
 import { Icon, Tag, type IconName } from '@/components/shell';
 import { useWorkspace } from '@/features/workspace/state';
+import { effectiveMode } from '@/features/workspace/mode';
 import { isLockEnabled } from '@/features/lock/lock';
 import { workspace, type OutboundRow } from '@/database/workspace';
 import { destinationHost, OUTCOME_LABEL, outcomeTone } from '@/privacy/audit';
@@ -54,7 +55,7 @@ export default function Privacy() {
     void workspace.audit.clear().then(refresh).catch(() => setError(true)).finally(() => setBusy(false));
   }
 
-  const mode = state.status === 'ready' ? state.mode : 'sealed';
+  const mode = state.status === 'ready' ? effectiveMode(state.mode) : 'sealed';
   const modeLabel = mode === 'sealed' ? 'Sealed · local-only' : mode === 'cloud' ? 'Open · cloud AI' : 'Home network';
 
   return <Page contentStyle={styles.page}>

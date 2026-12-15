@@ -4,8 +4,9 @@ import { textSizeOptions, themeOptions, type TextSize, type ThemeChoice } from '
 import { reconcileModels } from '@/features/models/reconcile';
 import { VAULT_CREATION_FROZEN, VAULT_DELETION_FROZEN, VAULT_SWITCHING_FROZEN } from '@/pilot';
 import { DEFAULT_WORKSPACE_ICON, DEFAULT_WORKSPACE_NAME } from './identity';
+import type { ExecutionMode } from './mode';
 
-export type ExecutionMode = 'sealed' | 'cloud' | 'home';
+export type { ExecutionMode } from './mode';
 
 type Ready = {
   onboarded: boolean;

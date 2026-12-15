@@ -4,6 +4,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Button, Card, Copy, Notice, Page, SectionHeader } from '@/components/atelier';
 import { DetailHeader, Icon, Tag } from '@/components/shell';
 import { useWorkspace, type ExecutionMode } from '@/features/workspace/state';
+import { effectiveMode } from '@/features/workspace/mode';
 import { workspaceIconName } from '@/features/workspace/identity';
 import { workspace } from '@/database/workspace';
 import { formatCount } from '@/format';
@@ -34,7 +35,7 @@ export default function Workspaces() {
 
   const name = active?.name ?? 'Personal Study';
   const icon = workspaceIconName(active?.icon ?? 'book');
-  const mode: ExecutionMode = ready ? state.mode : 'sealed';
+  const mode: ExecutionMode = ready ? effectiveMode(state.mode) : 'sealed';
 
   return <Page contentStyle={styles.page}>
     <DetailHeader title="Workspaces" onBack={() => (router.canGoBack() ? router.back() : router.replace('/settings'))}

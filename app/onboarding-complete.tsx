@@ -7,6 +7,7 @@ import { Icon } from '@/components/shell';
 import { workspace } from '@/database/workspace';
 import { useModels } from '@/features/models/useModels';
 import { useWorkspace, type ExecutionMode } from '@/features/workspace/state';
+import { effectiveMode } from '@/features/workspace/mode';
 import { useTheme } from '@/theme';
 
 const MODE_LABEL: Record<ExecutionMode, string> = { sealed: 'Sealed · On-device', cloud: 'Open · Cloud AI', home: 'Home network' };
@@ -23,7 +24,7 @@ export default function OnboardingComplete() {
     void workspace.documents.list('').then((rows) => setDocuments(rows.length)).catch(() => setDocuments(null));
   }, []);
 
-  const mode: ExecutionMode = state.status === 'ready' ? state.mode : 'sealed';
+  const mode: ExecutionMode = state.status === 'ready' ? effectiveMode(state.mode) : 'sealed';
   const active = models.find((row) => row.installed && row.entry.id === activeGeneration);
 
   async function enter() {

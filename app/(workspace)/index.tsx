@@ -4,6 +4,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Copy, Dialog, Gem, MenuRow, Notice, Page } from '@/components/atelier';
 import { AskBar, Carousel, CollectionTile, Icon, IconButton, ModePill, PreviewRow, QuickCard, SectionRow, StatusStrip, type IconName } from '@/components/shell';
 import { useWorkspace } from '@/features/workspace/state';
+import { effectiveMode, executionTone } from '@/features/workspace/mode';
 import { workspaceIconName } from '@/features/workspace/identity';
 import { workspace } from '@/database/workspace';
 import type { ChatRow, CollectionRow } from '@/database/workspace';
@@ -70,7 +71,7 @@ export default function Home() {
     return () => { active = false; };
   }, []));
 
-  const tone: ExecutionTone = state.status === 'ready' ? (state.mode === 'cloud' ? 'open' : state.mode === 'home' ? 'home' : 'sealed') : 'sealed';
+  const tone: ExecutionTone = state.status === 'ready' ? executionTone(effectiveMode(state.mode)) : 'sealed';
   const reduceMotion = state.status === 'ready' ? state.reduceMotion : false;
   const activeModel = state.status === 'ready' && state.generationModel ? catalogEntry(state.generationModel) : undefined;
 

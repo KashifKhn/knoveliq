@@ -4,6 +4,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Button, Copy, Gem, Page } from '@/components/atelier';
 import { Icon, ModePill, Tag } from '@/components/shell';
 import { useWorkspace, type ExecutionMode } from '@/features/workspace/state';
+import { effectiveMode, executionTone } from '@/features/workspace/mode';
 import { workspaceIconName } from '@/features/workspace/identity';
 import { workspace } from '@/database/workspace';
 import { formatCount } from '@/format';
@@ -30,8 +31,8 @@ export default function WorkspaceSwitcher() {
 
   const name = active?.name ?? 'Personal Study';
   const icon = workspaceIconName(active?.icon ?? 'book');
-  const mode: ExecutionMode = ready ? state.mode : 'sealed';
-  const tone: ExecutionTone = mode === 'cloud' ? 'open' : mode === 'home' ? 'home' : 'sealed';
+  const mode: ExecutionMode = ready ? effectiveMode(state.mode) : 'sealed';
+  const tone: ExecutionTone = executionTone(mode);
 
   function choose(id: string) {
     if (id === activeId) {
