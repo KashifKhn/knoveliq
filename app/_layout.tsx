@@ -95,6 +95,7 @@ function Navigation() {
   const { state, load } = useWorkspace();
   const { colors, dark } = useTheme();
   const [confirmingReset, setConfirmingReset] = useState(false);
+  const [resetError, setResetError] = useState(false);
 
   function resetWorkspace() {
     setConfirmingReset(true);
@@ -103,9 +104,14 @@ function Navigation() {
   function doReset() {
     setConfirmingReset(false);
     void (async () => {
+      setResetError(false);
       await releaseAllEngines().catch(() => undefined);
-      await workspace.wipe().catch(() => undefined);
-      await load();
+      try {
+        await workspace.wipe();
+        await load();
+      } catch {
+        setResetError(true);
+      }
     })();
   }
 
@@ -185,7 +191,8 @@ function Navigation() {
         <Stack.Screen name="tour/[id]" />
       </Stack.Protected>
     </Stack> : <Page><Gem /><Heading title="Knoveliq" />
-      <Notice error={state.status === 'error'} message={state.status === 'loading' ? 'Opening your workspace…' : 'Could not open encrypted storage. Unlock your phone and try again.'} />
+      <Notice error={state.status === 'error'} message={state.status === 'loading' ? 'Opening your workspace…' : state.message} />
+      {resetError && <Notice error message="Some local data could not be erased. Try again or restart the app." />}
       {state.status === 'error' && <Button label="Try again" onPress={() => { void load(); }} />}
       {state.status === 'error' && <Button quiet danger label="Reset workspace" onPress={resetWorkspace} />}
     </Page>}

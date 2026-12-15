@@ -22,8 +22,8 @@ const OPTIONS = { keychainAccessible: WHEN_UNLOCKED_THIS_DEVICE_ONLY };
 export class VaultError extends Error {}
 
 async function readRegistry(): Promise<VaultRegistry | null> {
-  const raw = await getItemAsync(REGISTRY_KEY).catch(() => null);
-  if (!raw) return null;
+  const raw = await getItemAsync(REGISTRY_KEY);
+  if (raw === null) return null;
   try {
     const parsed = JSON.parse(raw) as unknown;
     if (!isRegistry(parsed)) throw new VaultError('The workspace list is invalid.');
@@ -82,10 +82,8 @@ export async function renameVault(id: string, name: string, icon: string): Promi
   await writeRegistry(renameIn(await ensureRegistry(), id, name.trim().slice(0, 80) || 'Workspace', icon));
 }
 
-async function deleteVaultFiles(meta: VaultMeta): Promise<void> {
-  await deleteItemAsync(meta.keyRef).catch(() => undefined);
-  await deleteItemAsync(providerKeyRef(meta.id)).catch(() => undefined);
-  for (const ref of vaultSecretKeys(meta.id)) await deleteItemAsync(ref).catch(() => undefined);
+async function deleteVaultFiles(meta: VaultMeta): Promise<string[]> {
+  const failures: string[] = [];
   const folder = new Directory(Paths.document, 'SQLite');
   for (const name of [meta.dbFile, `${meta.dbFile}-wal`, `${meta.dbFile}-shm`]) {
     const file = new File(folder, name);
@@ -93,18 +91,30 @@ async function deleteVaultFiles(meta: VaultMeta): Promise<void> {
     try {
       file.delete();
     } catch {
-      // A leftover file must not block removing a workspace.
+      failures.push(name);
     }
   }
+  if (failures.length > 0) return failures;
+  for (const ref of [meta.keyRef, providerKeyRef(meta.id), ...vaultSecretKeys(meta.id)]) {
+    try {
+      await deleteItemAsync(ref);
+    } catch {
+      failures.push(ref);
+    }
+  }
+  return failures;
 }
 
 export async function deleteVault(id: string): Promise<void> {
   const registry = await ensureRegistry();
   const meta = registry.vaults.find((vault) => vault.id === id);
-  if (meta) await deleteVaultFiles(meta);
+  if (meta) {
+    const failures = await deleteVaultFiles(meta);
+    if (failures.length > 0) throw new VaultError('Some vault files could not be erased. Try again.');
+  }
   const next = removeVault(registry, id);
   if (next.vaults.length === 0) {
-    await deleteItemAsync(REGISTRY_KEY).catch(() => undefined);
+    await deleteItemAsync(REGISTRY_KEY);
     await ensureRegistry();
     return;
   }
@@ -112,10 +122,14 @@ export async function deleteVault(id: string): Promise<void> {
 }
 
 export async function clearVaults(): Promise<void> {
-  const registry = await readRegistry().catch(() => null);
-  if (registry) for (const meta of registry.vaults) await deleteVaultFiles(meta);
-  await deleteItemAsync(LEGACY_PROVIDER_KEY_REF).catch(() => undefined);
-  await deleteItemAsync(REGISTRY_KEY).catch(() => undefined);
+  const registry = await readRegistry();
+  const failures: string[] = [];
+  if (registry) {
+    for (const meta of registry.vaults) failures.push(...await deleteVaultFiles(meta));
+  }
+  if (failures.length > 0) throw new VaultError('Some workspace files could not be erased. Try again.');
+  await deleteItemAsync(LEGACY_PROVIDER_KEY_REF);
+  await deleteItemAsync(REGISTRY_KEY);
 }
 
 export type { VaultMeta };

@@ -20,7 +20,7 @@ type Ready = {
   vaultId: string;
   vaults: VaultMeta[];
 };
-type State = { status: 'loading' } | { status: 'error' } | ({ status: 'ready' } & Ready);
+type State = { status: 'loading' } | { status: 'error'; message: string } | ({ status: 'ready' } & Ready);
 type WorkspaceState = {
   state: State;
   load: () => Promise<void>;
@@ -74,8 +74,8 @@ export function WorkspaceProvider({ children }: PropsWithChildren) {
         vaults,
         onboarded: preferences.get('onboarded') === 'yes',
       });
-    } catch {
-      setState({ status: 'error' });
+    } catch (error) {
+      setState({ status: 'error', message: error instanceof Error ? error.message : 'Could not open encrypted storage.' });
     }
   }, []);
 

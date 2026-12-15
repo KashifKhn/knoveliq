@@ -3,16 +3,23 @@ import { deleteItemAsync, getItemAsync, setItemAsync, WHEN_UNLOCKED_THIS_DEVICE_
 import { openDatabaseAsync, type SQLiteDatabase } from 'expo-sqlite';
 import { Directory, File, Paths } from 'expo-file-system';
 import { migrations } from './schema';
+import { decideKey } from './key-policy';
 import { activeVault, clearVaults, createVault, deleteVault, switchVault, type VaultMeta } from './vaults';
 import { vectorEngineStatus } from './vectors';
 
 export class WorkspaceError extends Error {}
 
-async function readKey(ref: string): Promise<string> {
+function databaseFile(dbFile: string): File {
+  return new File(new Directory(Paths.document, 'SQLite'), dbFile);
+}
+
+async function readKey(ref: string, databaseExists: boolean): Promise<string> {
   const stored = await getItemAsync(ref);
-  if (stored !== null) {
-    if (!/^[a-f0-9]{64}$/.test(stored)) throw new WorkspaceError('The workspace key is invalid.');
-    return stored;
+  const decision = decideKey(stored, databaseExists);
+  if (decision === 'use') return stored!;
+  if (decision === 'invalid') throw new WorkspaceError('The workspace key is invalid.');
+  if (decision === 'missing') {
+    throw new WorkspaceError('The workspace key is missing. Restore a backup or reset this workspace.');
   }
   const key = Array.from(await getRandomBytesAsync(32), (byte) => byte.toString(16).padStart(2, '0')).join('');
   await setItemAsync(ref, key, { keychainAccessible: WHEN_UNLOCKED_THIS_DEVICE_ONLY });
@@ -30,7 +37,7 @@ export function database(): Promise<SQLiteDatabase> {
 
 async function open(): Promise<SQLiteDatabase> {
   const meta = await activeVault();
-  const key = await readKey(meta.keyRef);
+  const key = await readKey(meta.keyRef, databaseFile(meta.dbFile).exists);
   const db = await openDatabaseAsync(meta.dbFile, { useNewConnection: true });
   try {
     await db.execAsync(`PRAGMA key = "x'${key}'";`);
@@ -77,19 +84,27 @@ export async function removeWorkspaceVault(id: string): Promise<void> {
 
 export async function wipeWorkspace(): Promise<void> {
   await closeWorkspace();
-  await clearVaults().catch(() => undefined);
+  const failures: string[] = [];
+  try {
+    await clearVaults();
+  } catch (error) {
+    failures.push(error instanceof Error ? error.message : 'vault registry');
+  }
   for (const ref of ['knoveliq.workspace.v1', 'knoveliq.provider.key.active', 'knoveliq.lock.enabled', 'knoveliq.lock.salt', 'knoveliq.lock.hash', 'knoveliq.biometric.enabled']) {
-    await deleteItemAsync(ref).catch(() => undefined);
+    try {
+      await deleteItemAsync(ref);
+    } catch {
+      failures.push(ref);
+    }
   }
   const folder = new Directory(Paths.document, 'SQLite');
   for (const name of ['workspace.db', 'workspace.db-wal', 'workspace.db-shm']) {
     const file = new File(folder, name);
-    if (file.exists) {
-      try {
-        file.delete();
-      } catch {
-        continue;
-      }
+    if (!file.exists) continue;
+    try {
+      file.delete();
+    } catch {
+      failures.push(name);
     }
   }
   const models = new Directory(Paths.document, 'models');
@@ -97,17 +112,26 @@ export async function wipeWorkspace(): Promise<void> {
     try {
       models.delete();
     } catch {
-      // The workspace is already wiped; a leftover model file must not block deletion.
+      failures.push('models');
     }
   }
   const cache = new Directory(Paths.cache);
   if (cache.exists) {
     try {
       for (const entry of cache.list()) {
-        if (entry instanceof File && entry.name.startsWith('knoveliq-')) entry.delete();
+        if (entry instanceof File && entry.name.startsWith('knoveliq-')) {
+          try {
+            entry.delete();
+          } catch {
+            failures.push(entry.name);
+          }
+        }
       }
     } catch {
-      // A stale cache artifact must not block the workspace wipe.
+      failures.push('cache');
     }
+  }
+  if (failures.length > 0) {
+    throw new WorkspaceError('Some local data could not be erased. Try again.');
   }
 }
