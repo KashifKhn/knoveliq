@@ -111,7 +111,7 @@ export default function KnowledgeSearch() {
 const styles = StyleSheet.create({
   page: { paddingTop: 8, paddingBottom: 120, gap: 16 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  chip: { borderRadius: 12, borderWidth: 1, paddingHorizontal: 12, minHeight: 36, justifyContent: 'center' },
+  chip: { borderRadius: 12, borderWidth: 1, paddingHorizontal: 12, minHeight: 48, justifyContent: 'center' },
   chipLabel: { fontFamily: 'Manrope_500Medium', fontSize: 13, lineHeight: 18, letterSpacing: 0.1 },
   empty: { borderWidth: 1, borderRadius: 20, padding: 16, gap: 6 },
   emptyTitle: { fontFamily: 'Fraunces_500Medium', fontSize: 18, lineHeight: 24 },

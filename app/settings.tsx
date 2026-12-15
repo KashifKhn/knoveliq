@@ -32,9 +32,9 @@ const THEME_LABEL: Record<ThemeChoice, string> = {
 };
 
 const SIZE_LABEL: Record<TextSize, string> = {
-  regular: 'Compact',
-  large: 'Standard',
-  larger: 'Large',
+  regular: 'Regular',
+  large: 'Large',
+  larger: 'Larger',
 };
 
 const GB = 1024 * 1024 * 1024;

@@ -77,7 +77,7 @@ export function SettingsRow({ label, value, description, onPress, danger, last, 
 export function Toggle({ value, onChange, label, disabled }: { value: boolean; onChange: (value: boolean) => void; label: string; disabled?: boolean }) {
   const { colors } = useTheme();
   return <Pressable accessibilityRole="switch" accessibilityLabel={label} accessibilityState={{ checked: value, disabled }} disabled={disabled}
-    onPress={() => onChange(!value)} hitSlop={8}
+    onPress={() => onChange(!value)} hitSlop={{ top: 12, bottom: 12, left: 8, right: 8 }}
     style={[styles.toggleTrack, { backgroundColor: value ? colors.gold : colors.container, borderColor: value ? colors.gold : colors.outline, opacity: disabled ? 0.5 : 1 }]}>
     <View style={[styles.toggleKnob, { backgroundColor: value ? colors.onGold : colors.textVariant, alignSelf: value ? 'flex-end' : 'flex-start' }]} />
   </Pressable>;
@@ -105,6 +105,7 @@ export function ModePill({ mode, onPress }: { mode: ExecutionTone; onPress?: () 
   const { colors } = useTheme();
   const color = modeColor(colors, mode);
   return <Pressable accessibilityRole="button" accessibilityLabel={`Privacy mode: ${SEAL[mode].text}. Change mode`} onPress={onPress} disabled={!onPress}
+    hitSlop={{ top: 10, bottom: 10, left: 8, right: 8 }}
     style={({ pressed }) => [styles.modePill, { borderColor: color, backgroundColor: colors.primaryContainer, opacity: pressed ? 0.75 : 1 }]}>
     <Icon name={SEAL[mode].icon} size={14} color={color} />
     <Text style={[styles.pillLabel, { color }]}>{SEAL[mode].text}</Text>
@@ -115,7 +116,7 @@ export function SectionRow({ title, actionLabel, onAction }: { title: string; ac
   const { colors } = useTheme();
   return <View style={styles.sectionRow}>
     <Text accessibilityRole="header" style={[styles.sectionTitle, { color: colors.text }]}>{title}</Text>
-    {actionLabel && <Pressable accessibilityRole="button" onPress={onAction} hitSlop={8}>
+    {actionLabel && <Pressable accessibilityRole="button" onPress={onAction} style={styles.sectionAction}>
       <Text style={[styles.link, { color: colors.accent }]}>{actionLabel}</Text>
     </Pressable>}
   </View>;
@@ -149,10 +150,10 @@ export function AskBar({ value, onChangeText, onSubmit, onAttach, onMic }: {
     <TextInput value={value} onChangeText={onChangeText} onSubmitEditing={onSubmit} placeholder="Ask anything"
       placeholderTextColor={colors.textMuted} accessibilityLabel="Ask anything about your knowledge" returnKeyType="send"
       style={[styles.askInput, { color: colors.text, fontSize: Math.round(14 * fontScale) }]} />
-    <Pressable accessibilityRole="button" accessibilityLabel="Attach document" onPress={onAttach} hitSlop={6} style={styles.askAction}>
+    <Pressable accessibilityRole="button" accessibilityLabel="Attach document" onPress={onAttach} style={styles.askAction}>
       <Icon name="paperclip" size={20} color={colors.textVariant} />
     </Pressable>
-    <Pressable accessibilityRole="button" accessibilityLabel="Voice input" onPress={onMic} hitSlop={6} style={styles.askAction}>
+    <Pressable accessibilityRole="button" accessibilityLabel="Voice input" onPress={onMic} style={styles.askAction}>
       <Icon name="microphone-outline" size={20} color={colors.accent} />
     </Pressable>
   </View>;
@@ -356,12 +357,13 @@ const styles = StyleSheet.create({
   modePill: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, alignSelf: 'flex-start', borderRadius: radii.full, borderWidth: 1, paddingHorizontal: spacing.md, paddingVertical: spacing.xs },
   pillLabel: { fontFamily: 'Manrope_500Medium', fontSize: 13, lineHeight: 18, letterSpacing: 0.1 },
   sectionRow: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: spacing.md },
+  sectionAction: { minHeight: 48, justifyContent: 'center' },
   sectionTitle: { fontFamily: 'Fraunces_500Medium', fontSize: 18, lineHeight: 24 },
   link: { fontFamily: 'Manrope_500Medium', fontSize: 13, lineHeight: 18, letterSpacing: 0.1 },
   searchField: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: 56, borderWidth: 1, borderRadius: radii.input, paddingHorizontal: spacing.lg },
   askBar: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, minHeight: 56, borderWidth: 1, borderRadius: radii.input, paddingLeft: spacing.lg, paddingRight: spacing.sm },
   askInput: { flex: 1, minWidth: 0, fontFamily: 'Manrope_400Regular', paddingVertical: 14 },
-  askAction: { width: 40, height: 48, alignItems: 'center', justifyContent: 'center' },
+  askAction: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
   searchInput: { flex: 1, minWidth: 0, fontFamily: 'Manrope_400Regular', paddingVertical: 14 },
   softChip: { borderRadius: radii.chip, borderWidth: 1, paddingHorizontal: spacing.sm, paddingVertical: spacing.xs },
   quickCard: { flexGrow: 1, flexBasis: '45%', minHeight: 108, borderRadius: radii.card, borderWidth: 1, padding: spacing.lg, justifyContent: 'space-between', gap: spacing.md },
@@ -385,7 +387,7 @@ const styles = StyleSheet.create({
   fabIconOnly: { width: 56, height: 56, minHeight: 56, paddingHorizontal: 0, justifyContent: 'center', borderRadius: 28 },
   fabLabel: { fontFamily: 'Manrope_600SemiBold', fontSize: 14, lineHeight: 20, letterSpacing: 0.1, flexShrink: 1 },
   tabsPill: { flexDirection: 'row', borderWidth: 1, borderRadius: radii.button, padding: spacing.xs, gap: spacing.xs },
-  tabItem: { flex: 1, minHeight: 40, alignItems: 'center', justifyContent: 'center', borderRadius: radii.chip, paddingHorizontal: spacing.sm },
+  tabItem: { flex: 1, minHeight: 48, alignItems: 'center', justifyContent: 'center', borderRadius: radii.chip, paddingHorizontal: spacing.sm },
   tag: { alignSelf: 'flex-start', borderRadius: radii.full, borderWidth: 1, paddingHorizontal: spacing.sm, paddingVertical: spacing.xs },
   tabBar: { flexDirection: 'row', borderTopWidth: StyleSheet.hairlineWidth, paddingTop: spacing.sm, paddingHorizontal: spacing.md },
   tabButton: { flex: 1, minHeight: 48, alignItems: 'center', justifyContent: 'center', gap: spacing.xs },

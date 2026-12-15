@@ -130,7 +130,7 @@ const styles = StyleSheet.create({
   keyRow: { flexDirection: 'row', alignItems: 'center', gap: 6, borderTopWidth: StyleSheet.hairlineWidth, paddingTop: 10 },
   actions: { flexDirection: 'row', gap: 8 },
   actionCell: { flex: 1 },
-  outlineButton: { minHeight: 44, paddingHorizontal: 12, borderRadius: 16, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  outlineButton: { minHeight: 48, paddingHorizontal: 12, borderRadius: 16, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   outlineLabel: { fontFamily: 'Manrope_600SemiBold', fontSize: 13, lineHeight: 18 },
   addCard: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, borderWidth: 1, borderRadius: 20, padding: 16 },
   addMain: { flexDirection: 'row', alignItems: 'flex-start', gap: 12, flex: 1, minWidth: 0 },

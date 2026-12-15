@@ -61,7 +61,7 @@ const light: Palette = {
   text: '#1B1524',
   muted: '#70677B',
   textVariant: '#5E5669',
-  textMuted: '#8E8699',
+  textMuted: '#70677B',
   card: '#FFFFFF',
   containerLow: '#FFFFFF',
   container: '#F3EDE2',
@@ -97,7 +97,7 @@ const dark: Palette = {
   text: '#F4EFE7',
   muted: '#A098AC',
   textVariant: '#B3ACBF',
-  textMuted: '#7D758C',
+  textMuted: '#A098AC',
   card: '#15111C',
   containerLow: '#15111C',
   container: '#1D1826',
@@ -131,13 +131,13 @@ const dark: Palette = {
 export const spacing = { xs: 4, sm: 8, md: 12, lg: 16, page: 20, xl: 24, '2xl': 32, section: 40 } as const;
 export const radii = { sm: 8, chip: 12, button: 16, input: 18, card: 20, sheet: 28, full: 9999 } as const;
 
-type ThemeValue = { colors: Palette; dark: boolean; fontScale: number };
-const Theme = createContext<ThemeValue>({ colors: light, dark: false, fontScale: 1 });
+type ThemeValue = { colors: Palette; dark: boolean; fontScale: number; reduceMotion: boolean };
+const Theme = createContext<ThemeValue>({ colors: light, dark: false, fontScale: 1, reduceMotion: false });
 
-export function AtelierTheme({ choice, fontScale = 1, children }: PropsWithChildren<{ choice: ThemeChoice; fontScale?: number }>) {
+export function AtelierTheme({ choice, fontScale = 1, reduceMotion = false, children }: PropsWithChildren<{ choice: ThemeChoice; fontScale?: number; reduceMotion?: boolean }>) {
   const system = useColorScheme();
   const isDark = (choice === 'system' ? system : choice) === 'dark';
-  return <Theme.Provider value={{ colors: isDark ? dark : light, dark: isDark, fontScale }}>{children}</Theme.Provider>;
+  return <Theme.Provider value={{ colors: isDark ? dark : light, dark: isDark, fontScale, reduceMotion }}>{children}</Theme.Provider>;
 }
 
 export const useTheme = () => useContext(Theme);

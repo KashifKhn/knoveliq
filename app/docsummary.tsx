@@ -136,7 +136,7 @@ const styles = StyleSheet.create({
   section: { gap: 8 },
   sectionHeading: { fontFamily: 'Fraunces_500Medium', fontSize: 18, lineHeight: 24 },
   depths: { flexDirection: 'row', gap: 8 },
-  depth: { flex: 1, minHeight: 44, borderRadius: 12, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  depth: { flex: 1, minHeight: 48, borderRadius: 12, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   depthLabel: { fontFamily: 'Manrope_500Medium', fontSize: 13, lineHeight: 18 },
   body: { fontFamily: 'Manrope_400Regular', fontSize: 14, lineHeight: 20 },
   note: { borderWidth: 1, borderRadius: 20, padding: 16 },

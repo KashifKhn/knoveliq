@@ -224,7 +224,7 @@ const styles = StyleSheet.create({
   content: { paddingTop: 24, paddingBottom: 152, gap: 16 },
   threads: { fontFamily: 'JetBrainsMono_500Medium', fontSize: 12, lineHeight: 16 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingBottom: 4 },
-  chip: { borderRadius: radii.chip, borderWidth: 1, paddingHorizontal: 12, paddingVertical: 4 },
+  chip: { borderRadius: radii.chip, borderWidth: 1, paddingHorizontal: 12, paddingVertical: 4, minHeight: 48, justifyContent: 'center' },
   chipLabel: { fontFamily: 'Manrope_500Medium', fontSize: 13, lineHeight: 18, letterSpacing: 0.1 },
   swipeWrap: { borderRadius: radii.card, overflow: 'hidden' },
   swipeActions: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, flexDirection: 'row', justifyContent: 'flex-end' },

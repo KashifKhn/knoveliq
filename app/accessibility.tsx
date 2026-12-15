@@ -5,7 +5,7 @@ import { DetailHeader, SettingsRow, Toggle } from '@/components/shell';
 import { useWorkspace } from '@/features/workspace/state';
 import { textScaleFor, useTheme, type TextSize } from '@/theme';
 
-const SIZE_LABEL: Record<TextSize, string> = { regular: 'Compact', large: 'Standard', larger: 'Large' };
+const SIZE_LABEL: Record<TextSize, string> = { regular: 'Regular', large: 'Large', larger: 'Larger' };
 
 export default function Accessibility() {
   const router = useRouter();

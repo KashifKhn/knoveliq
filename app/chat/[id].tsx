@@ -174,6 +174,7 @@ export default function ChatScreen() {
       </View>
       <View style={styles.contextRow}>
         <Pressable accessibilityRole="button" onPress={() => (session.mode === 'general' ? undefined : setScopeOpen(true))}
+          hitSlop={{ top: 10, bottom: 10, left: 8, right: 8 }}
           style={[styles.contextChip, { borderColor: colors.outline, backgroundColor: colors.container }]}>
           <Icon name="folder-open-outline" size={14} color={colors.accent} />
           <Text style={[styles.contextLabel, { color: colors.text }]}>{session.mode === 'general' ? 'No sources' : session.scopeCount > 0 ? sourceLabel : 'Choose sources'}</Text>
@@ -642,9 +643,9 @@ const styles = StyleSheet.create({
   sourceText: { fontFamily: 'JetBrainsMono_500Medium', fontSize: 12, lineHeight: 16, flexShrink: 1 },
   aiFooter: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   aiActions: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  aiAction: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
-  thinkingRow: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 36 },
-  stopButton: { flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 36, paddingHorizontal: 12, borderRadius: 9999, borderWidth: 1 },
+  aiAction: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
+  thinkingRow: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 48 },
+  stopButton: { flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 48, paddingHorizontal: 12, borderRadius: 9999, borderWidth: 1 },
   stopLabel: { fontFamily: 'Manrope_500Medium', fontSize: 13, lineHeight: 18, letterSpacing: 0.1 },
   consent: { marginHorizontal: 20, marginBottom: 8, gap: 8 },
   consentSummary: { borderWidth: 1, borderRadius: 14, padding: 12, gap: 6 },
@@ -658,8 +659,8 @@ const styles = StyleSheet.create({
   composerWrap: { borderTopWidth: StyleSheet.hairlineWidth, paddingHorizontal: 20, paddingVertical: 12, gap: 8 },
   composer: { flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 56, borderWidth: 1, borderRadius: 18, paddingLeft: 16, paddingRight: 6 },
   input: { flex: 1, minWidth: 0, maxHeight: 120, fontFamily: 'Manrope_400Regular', paddingVertical: 14 },
-  composerAction: { width: 40, height: 48, alignItems: 'center', justifyContent: 'center' },
-  send: { width: 44, height: 44, borderRadius: 16, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
+  composerAction: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
+  send: { width: 48, height: 48, borderRadius: 16, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   cancelEdit: { fontFamily: 'Manrope_600SemiBold', fontSize: 13, lineHeight: 18, paddingVertical: 4 },
   scopeList: { maxHeight: 320 },
 });

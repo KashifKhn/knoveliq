@@ -86,7 +86,8 @@ function Root() {
     if (state.status === 'ready') void syncScheduledNotificationsFromPreferences().catch(() => undefined);
   }, [state.status]);
   const fontScale = state.status === 'ready' ? textScaleFor(state.textSize) : 1;
-  return <AtelierTheme choice={state.status === 'ready' ? state.theme : 'system'} fontScale={fontScale}>
+  const reduceMotion = state.status === 'ready' ? state.reduceMotion : false;
+  return <AtelierTheme choice={state.status === 'ready' ? state.theme : 'system'} fontScale={fontScale} reduceMotion={reduceMotion}>
     <AppErrorBoundary><LockGate><Navigation /></LockGate></AppErrorBoundary>
   </AtelierTheme>;
 }

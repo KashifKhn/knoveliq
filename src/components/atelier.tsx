@@ -236,15 +236,15 @@ export function MenuRow({ label, description, onPress, danger }: { label: string
 }
 
 export function Dialog({ visible, title, children, onClose }: PropsWithChildren<{ visible: boolean; title: string; onClose: () => void }>) {
-  const { colors } = useTheme();
-  return <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose} statusBarTranslucent>
+  const { colors, reduceMotion } = useTheme();
+  return <Modal visible={visible} transparent animationType={reduceMotion ? 'none' : 'slide'} onRequestClose={onClose} statusBarTranslucent>
     <Pressable style={[styles.scrim, { backgroundColor: colors.scrim }]} onPress={onClose} accessibilityLabel="Close dialog" />
     <KeyboardAvoidingView style={styles.sheetWrap} pointerEvents="box-none" behavior="padding">
       <View style={[styles.sheet, { backgroundColor: colors.surfaceHigh, borderColor: colors.border }]}>
         <View style={[styles.grabber, { backgroundColor: colors.border }]} />
         <View style={styles.sheetHeader}>
           <Copy variant="heading">{title}</Copy>
-          <Pressable accessibilityRole="button" accessibilityLabel="Close" onPress={onClose} hitSlop={12}>
+          <Pressable accessibilityRole="button" accessibilityLabel="Close" onPress={onClose} style={styles.dialogClose}>
             <Copy variant="label" muted>✕</Copy>
           </Pressable>
         </View>
@@ -376,6 +376,7 @@ const styles = StyleSheet.create({
   sheet: { maxHeight: '86%', marginHorizontal: spacing.md, marginBottom: spacing.sm, paddingHorizontal: spacing.page, paddingTop: spacing.sm, paddingBottom: spacing.xl, borderTopLeftRadius: radii.sheet, borderTopRightRadius: radii.sheet, borderWidth: 1, gap: spacing.md },
   grabber: { width: 40, height: 4, borderRadius: 2, alignSelf: 'center', marginBottom: spacing.xs },
   sheetHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.md },
+  dialogClose: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
   sheetBody: { gap: spacing.md, paddingBottom: spacing.lg },
   thinkingDots: { flexDirection: 'row', alignItems: 'center', gap: 4, height: 16 },
   thinkingDot: { width: 6, height: 6, borderRadius: 3 },

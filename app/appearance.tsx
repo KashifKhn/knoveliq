@@ -12,7 +12,7 @@ const THEMES = [
   { value: 'system', label: 'System' },
 ] as const;
 
-const SIZE_LABEL: Record<TextSize, string> = { regular: 'Compact', large: 'Standard', larger: 'Large' };
+const SIZE_LABEL: Record<TextSize, string> = { regular: 'Regular', large: 'Large', larger: 'Larger' };
 
 const DARK = { bg: '#0D0A12', border: '#2E2740', chip: '#262033', line: '#1D1826', dot: '#D8B36A', text: '#F4EFE7' };
 const LIGHT = { bg: '#FAF6EF', border: '#E6DDCE', chip: '#F3EDE2', line: '#E6DDCE', dot: '#C79A3B', text: '#1B1524' };
@@ -131,7 +131,7 @@ const styles = StyleSheet.create({
   cardTitle: { fontFamily: 'Fraunces_500Medium', fontSize: 18, lineHeight: 24 },
   mono: { fontFamily: 'JetBrainsMono_500Medium', fontSize: 12, lineHeight: 16 },
   sizes: { flexDirection: 'row', gap: 8 },
-  sizeChip: { flex: 1, minHeight: 40, borderRadius: 12, borderWidth: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 8 },
+  sizeChip: { flex: 1, minHeight: 48, borderRadius: 12, borderWidth: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 8 },
   sizeLabel: { fontFamily: 'Manrope_500Medium', fontSize: 13, lineHeight: 18, letterSpacing: 0.1 },
   preview: { fontFamily: 'Fraunces_500Medium', fontSize: 16, lineHeight: 25, paddingTop: 12, borderTopWidth: StyleSheet.hairlineWidth },
 });

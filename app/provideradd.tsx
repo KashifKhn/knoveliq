@@ -209,7 +209,7 @@ const styles = StyleSheet.create({
   page: { paddingTop: 8, paddingBottom: 120, gap: 16 },
   mono: { fontFamily: 'JetBrainsMono_500Medium', fontSize: 12, lineHeight: 16 },
   kinds: { flexDirection: 'row', gap: 8 },
-  kindChip: { flex: 1, minHeight: 44, borderRadius: 12, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  kindChip: { flex: 1, minHeight: 48, borderRadius: 12, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   kindLabel: { fontFamily: 'Manrope_500Medium', fontSize: 13, lineHeight: 18, letterSpacing: 0.1 },
   lockRow: { gap: 4 },
   body: { fontFamily: 'Manrope_400Regular', fontSize: 13, lineHeight: 18 },

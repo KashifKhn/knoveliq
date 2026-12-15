@@ -213,10 +213,10 @@ const styles = StyleSheet.create({
   cardFooter: { flexDirection: 'column', alignItems: 'stretch', gap: 8, borderTopWidth: StyleSheet.hairlineWidth, paddingTop: 10 },
   statusText: { fontFamily: 'Manrope_500Medium', fontSize: 11, lineHeight: 14, width: '100%' },
   actions: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 },
-  detailsButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
-  goldButton: { flexGrow: 1, minHeight: 44, paddingHorizontal: 16, borderRadius: 16, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
+  detailsButton: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
+  goldButton: { flexGrow: 1, minHeight: 48, paddingHorizontal: 16, borderRadius: 16, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   goldLabel: { fontFamily: 'Manrope_500Medium', fontSize: 13, lineHeight: 18, color: '#1A1206' },
-  outlineButton: { flexGrow: 1, minHeight: 44, paddingHorizontal: 12, borderRadius: 16, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  outlineButton: { flexGrow: 1, minHeight: 48, paddingHorizontal: 12, borderRadius: 16, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   outlineLabel: { fontFamily: 'Manrope_500Medium', fontSize: 13, lineHeight: 18 },
   linkCard: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
 });
