@@ -40,3 +40,9 @@ test('inherits restriction from every provided private source, even when the mod
   assert.equal(answerRestriction(evidence, new Set([2]), publicOnly), true);
   assert.equal(answerRestriction(evidence, new Set(), publicOnly), false);
 });
+
+test('inherits restriction from private memory or persona supplied to the model', () => {
+  const publicOnly = applyCitations('Only public fact [S1].', evidence, new Set());
+  assert.equal(answerRestriction(evidence, new Set(), publicOnly, true), true);
+  assert.equal(answerRestriction(evidence, new Set(), publicOnly, false), false);
+});

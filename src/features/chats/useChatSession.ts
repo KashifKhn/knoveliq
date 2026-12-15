@@ -298,7 +298,9 @@ export function useChatSession() {
       });
       const streamed = contentRef.current.length > text.length ? contentRef.current : text;
       const cited = applyCitations(streamed, evidence, input.plan.localOnly);
-      const restricted = answerRestriction(evidence, input.plan.localOnly, cited);
+      const restrictedInputs = Boolean(personaRef.current?.restricted)
+        || memoryRef.current.some((fact) => fact.restricted);
+      const restricted = answerRestriction(evidence, input.plan.localOnly, cited, restrictedInputs);
       const state: MessageRow['state'] = controller.signal.aborted ? 'stopped' : 'complete';
       patchMessage(input.assistantKey, {
         content: cited.content,

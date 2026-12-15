@@ -2,8 +2,13 @@ export type Evidence = { id: string; documentId: number; documentName: string; l
 
 export type CitedAnswer = { content: string; used: Evidence[]; unverified: boolean; restricted: boolean };
 
-export function answerRestriction(evidence: readonly Evidence[], restrictedDocIds: ReadonlySet<number>, cited: CitedAnswer): boolean {
-  return cited.restricted || evidence.some((entry) => restrictedDocIds.has(entry.documentId));
+export function answerRestriction(
+  evidence: readonly Evidence[],
+  restrictedDocIds: ReadonlySet<number>,
+  cited: CitedAnswer,
+  restrictedInputs = false,
+): boolean {
+  return restrictedInputs || cited.restricted || evidence.some((entry) => restrictedDocIds.has(entry.documentId));
 }
 
 export function applyCitations(text: string, evidence: readonly Evidence[], restrictedDocIds: ReadonlySet<number>): CitedAnswer {
