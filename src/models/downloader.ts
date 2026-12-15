@@ -4,6 +4,7 @@ import { workspace } from '@/database/workspace';
 import { WorkspaceError } from '@/database/open';
 import { recordOutboundEvent } from '@/privacy/gateway';
 import { llmEngine } from '@/engines/llm';
+import { artifactMatches } from './verify';
 
 export type DownloadPhase =
   | { status: 'idle' }
@@ -25,7 +26,18 @@ export function installedFile(entry: CatalogEntry): File {
 
 export async function isInstalled(entry: CatalogEntry): Promise<boolean> {
   const file = modelFile(entry, false);
-  return file.exists && (file.size ?? 0) > 0;
+  return artifactMatches({ exists: file.exists, size: file.size ?? undefined }, entry.size);
+}
+
+async function installVerified(entry: CatalogEntry, file: File): Promise<void> {
+  await workspace.models.install({
+    id: entry.id,
+    purpose: entry.purpose,
+    path: file.uri,
+    sha256: entry.sha256,
+    size: entry.size,
+    installedAt: Date.now(),
+  });
 }
 
 function tryDelete(file: File) {
@@ -40,7 +52,15 @@ export async function downloadModel(input: { entry: CatalogEntry; signal: AbortS
   const { entry, signal, onPhase } = input;
   const partial = modelFile(entry, true);
   const final = modelFile(entry, false);
-  if (final.exists) return;
+  if (final.exists) {
+    const valid = artifactMatches({ exists: true, size: final.size ?? undefined }, entry.size)
+      && await final.digest('SHA-256').then((digest) => digest === entry.sha256).catch(() => false);
+    if (valid) {
+      await installVerified(entry, final);
+      return;
+    }
+    tryDelete(final);
+  }
   tryDelete(partial);
   onPhase({ status: 'downloading', received: 0, total: entry.size });
   let outcome: 'sent' | 'failed' | null = null;
@@ -62,18 +82,11 @@ export async function downloadModel(input: { entry: CatalogEntry; signal: AbortS
       throw new WorkspaceError('The downloaded file has an unexpected size and was deleted.');
     }
     await partial.move(final, { overwrite: true });
-    await workspace.models.install({
-      id: entry.id,
-      purpose: entry.purpose,
-      path: final.uri,
-      sha256: entry.sha256,
-      size: final.size ?? entry.size,
-      installedAt: Date.now(),
-    });
+    await installVerified(entry, final);
     outcome = 'sent';
   } catch (error) {
+    tryDelete(partial);
     if (signal.aborted) {
-      tryDelete(partial);
       throw new WorkspaceError('The download was canceled.');
     }
     outcome = 'failed';
