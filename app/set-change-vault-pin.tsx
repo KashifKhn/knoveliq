@@ -129,7 +129,7 @@ export default function SetChangeVaultPin() {
           {confirming && <Button quiet label="Back" onPress={reset} />}
 
           <View style={[styles.sealNote, { borderColor: colors.outline, backgroundColor: colors.card }]}>
-            <Text style={[styles.sealNoteText, { color: colors.textVariant }]}>Hardware-backed SecureStore · Salted hash</Text>
+            <Text style={[styles.sealNoteText, { color: colors.textVariant }]}>SecureStore · scrypt hash</Text>
           </View>
         </>}
 

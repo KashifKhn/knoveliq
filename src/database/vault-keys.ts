@@ -15,7 +15,11 @@ export function vaultBiometricKey(vaultId: string): string {
   return vaultId === LEGACY_VAULT_ID ? 'knoveliq.biometric.enabled' : `knoveliq.biometric.${vaultId}.enabled`;
 }
 
+export function vaultThrottleKey(vaultId: string): string {
+  return vaultId === LEGACY_VAULT_ID ? 'knoveliq.lock.throttle' : `knoveliq.lock.${vaultId}.throttle`;
+}
+
 export function vaultSecretKeys(vaultId: string): string[] {
   const keys = vaultLockKeys(vaultId);
-  return [keys.enabled, keys.salt, keys.hash, vaultBiometricKey(vaultId)];
+  return [keys.enabled, keys.salt, keys.hash, vaultBiometricKey(vaultId), vaultThrottleKey(vaultId)];
 }

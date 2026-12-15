@@ -6,6 +6,7 @@ import { isLockEnabled, verifyLockPin } from '@/features/lock/lock';
 import { authenticateBiometric, biometricStatus, isBiometricEnabled, type BiometricStatus } from '@/features/lock/biometrics';
 import { MAX_PIN, MIN_PIN } from '@/features/lock/pin';
 import { EMPTY_THROTTLE, blockedSeconds, recordFailure } from '@/features/lock/throttle';
+import { clearThrottle, loadThrottle, saveThrottle } from '@/features/lock/throttle-store';
 import { useWorkspace } from '@/features/workspace/state';
 import { useTheme } from '@/theme';
 
@@ -51,12 +52,14 @@ export function LockGate({ children }: PropsWithChildren) {
     setPin('');
     setError(false);
     setThrottle(EMPTY_THROTTLE);
-    void Promise.all([isLockEnabled(vaultId), biometricStatus(), isBiometricEnabled(vaultId)]).then(([value, status, bioOn]) => {
+    void Promise.all([isLockEnabled(vaultId), biometricStatus(), isBiometricEnabled(vaultId), loadThrottle(vaultId)]).then(([value, status, bioOn, throttle]) => {
       if (!active) return;
       setEnabled(value);
       setLocked(value);
       setBiometric(status);
       setBiometricEnabled(bioOn);
+      setThrottle(throttle);
+      setNowTick(Date.now());
     }).catch(() => {
       if (!active) return;
       setEnabled(true);
@@ -130,10 +133,15 @@ export function LockGate({ children }: PropsWithChildren) {
         setLocked(false);
         setPin('');
         setThrottle(EMPTY_THROTTLE);
+        void clearThrottle(vaultId);
       } else {
         setError(true);
         setPin('');
-        setThrottle((state) => recordFailure(state, Date.now()));
+        setThrottle((state) => {
+          const next = recordFailure(state, Date.now());
+          void saveThrottle(vaultId, next);
+          return next;
+        });
         setNowTick(Date.now());
       }
     } catch {
@@ -144,7 +152,7 @@ export function LockGate({ children }: PropsWithChildren) {
   }
 
   async function unlockWithBiometric() {
-    if (busy || bioBusy || wait > 0) return;
+    if (!vaultId || busy || bioBusy || wait > 0) return;
     setBioBusy(true);
     try {
       if (await authenticateBiometric('Unlock Knoveliq')) {
@@ -152,6 +160,7 @@ export function LockGate({ children }: PropsWithChildren) {
         setPin('');
         setError(false);
         setThrottle(EMPTY_THROTTLE);
+        void clearThrottle(vaultId);
       }
     } finally {
       setBioBusy(false);
