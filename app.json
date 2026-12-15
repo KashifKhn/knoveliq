@@ -54,7 +54,9 @@
         "expo-share-intent",
         {
           "androidIntentFilters": [
-            "*/*"
+            "application/pdf",
+            "text/plain",
+            "text/markdown"
           ],
           "iosActivationRules": {
             "NSExtensionActivationSupportsFileWithMaxCount": 1,
@@ -82,7 +84,9 @@
           "photosPermission": "Knoveliq reads photos you choose to import as documents."
         }
       ],
-      "./plugins/withReleaseProguard"
+      "./plugins/withReleaseProguard",
+      "./plugins/withReleaseSigning",
+      "expo-status-bar"
     ],
     "extra": {
       "router": {

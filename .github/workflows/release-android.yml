@@ -1,0 +1,46 @@
+name: Release Android
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  bundle:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+      - run: npm ci
+      - name: Prepare release keystore
+        run: echo "${{ secrets.KNOVELIQ_RELEASE_KEYSTORE_BASE64 }}" | base64 -d > "$RUNNER_TEMP/release.keystore"
+      - name: Generate native project with release signing
+        run: npx expo prebuild -p android --no-install
+        env:
+          KNOVELIQ_RELEASE_STORE_FILE: ${{ runner.temp }}/release.keystore
+          KNOVELIQ_RELEASE_STORE_PASSWORD: ${{ secrets.KNOVELIQ_RELEASE_STORE_PASSWORD }}
+          KNOVELIQ_RELEASE_KEY_ALIAS: ${{ secrets.KNOVELIQ_RELEASE_KEY_ALIAS }}
+          KNOVELIQ_RELEASE_KEY_PASSWORD: ${{ secrets.KNOVELIQ_RELEASE_KEY_PASSWORD }}
+      - name: Build signed AAB and APK
+        working-directory: android
+        run: ./gradlew bundleRelease assembleRelease
+        env:
+          KNOVELIQ_RELEASE_STORE_FILE: ${{ runner.temp }}/release.keystore
+          KNOVELIQ_RELEASE_STORE_PASSWORD: ${{ secrets.KNOVELIQ_RELEASE_STORE_PASSWORD }}
+          KNOVELIQ_RELEASE_KEY_ALIAS: ${{ secrets.KNOVELIQ_RELEASE_KEY_ALIAS }}
+          KNOVELIQ_RELEASE_KEY_PASSWORD: ${{ secrets.KNOVELIQ_RELEASE_KEY_PASSWORD }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: knoveliq-release
+          path: |
+            android/app/build/outputs/bundle/release/*.aab
+            android/app/build/outputs/apk/release/*.apk
