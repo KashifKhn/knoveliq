@@ -5,13 +5,16 @@
 | Item | Value |
 |---|---|
 | Repository | `/home/zarqan-khn/mycoding/myprojects/knoveliq` |
-| Baseline | `f326211` (`fix(ui): theme privacy, backup and erase confirmations`) |
-| App artifact | Release-like APK, `app.knoveliq.mobile` `0.1.0` (versionCode `1`), 133,099,270 bytes |
+| Baseline audit | `f326211` (`fix(ui): theme privacy, backup and erase confirmations`) |
+| Remediation HEAD | `e9b8bd9` (`docs(audit): record remediation and current release status`) |
+| App artifact | Release-like APK, `app.knoveliq.mobile` `0.1.0` (versionCode `1`); baseline size 133,099,270 bytes |
 | Runtime checked | Android emulator `emulator-5554` (`sdk_gphone64_x86_64`), Android `targetSdk 36` |
 | Host | Node `v26.14.0`, npm `11.21.3`, JDK 21 |
 | Audit date | 2026-12-15 |
 | Scope | Full repository, developer docs, design reference, source, tests, generated Android config, installed APK |
-| Changes made | None to application source. This report replaces the previous audit file. Pre-existing working-tree design/asset changes were left untouched. |
+| Changes made | The baseline audit was read-only. Application source was remediated afterward; see the remediation table below. Pre-existing working-tree design/asset changes were left untouched. |
+| Public release | **Not approved.** The local-only pilot remains sealed; remaining blockers are listed in the remediation update. |
+| Current checks | `npm run typecheck`, 196 host tests, `npm run eval:rag`, and `npm run android:smoke` pass (2026-12-15). |
 
 **Evidence notation.** **Observed** = exercised against the installed release APK in this audit. **Confirmed in source** = deterministic code or configuration behavior, not necessarily a live incident. **Risk** = timing/device/corpus dependent and not reproduced. Historical emulator claims from the prior audit are attributed, not adopted as fresh evidence. Complexity: **S** one boundary, **M** several layers or a schema change, **L** coordinated lifecycle/data/native work; it is not a time estimate.
 
@@ -72,6 +75,8 @@ The app is worth building on. Expo, SQLite/SQLCipher, FTS5/`sqlite-vec`, and `ll
 
 ## Engineering scorecard
 
+**These scores describe the baseline `f326211` artifact, not the remediation HEAD.** Use the remediation table above for current status.
+
 0 = absent; 5 = useful with major gaps; 10 = reliable, validated and release-operable. Scores are not averaged to waive blockers.
 
 | Category | Score /10 | Evidence and rationale |
@@ -108,6 +113,8 @@ The app is worth building on. Expo, SQLite/SQLCipher, FTS5/`sqlite-vec`, and `ll
 ---
 
 ## Detailed findings
+
+**The findings below preserve the baseline `f326211` text and evidence.** Current status is in the remediation table at the top. A finding marked “Fixed” there is not a claim of public-release approval.
 
 ### KA-01 · Restricted memory and persona text can enter unrestricted persisted answers — High (latent)
 
