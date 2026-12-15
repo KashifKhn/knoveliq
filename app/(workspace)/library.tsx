@@ -24,7 +24,9 @@ function iconOf(mime: string): 'file-pdf-box' | 'language-markdown' | 'file-docu
 
 function reviewMeta(item: ImportItem): string {
   switch (item.status) {
-    case 'ready': return item.passages ? formatCount(item.passages, 'passage') : 'Ready to import';
+    case 'ready': return item.replaces !== undefined
+      ? `Updates revision ${item.replaces} of an existing file`
+      : item.passages ? formatCount(item.passages, 'passage') : 'Ready to import';
     case 'importing': return 'Importing…';
     case 'imported': return item.passages ? `Imported · ${formatCount(item.passages, 'passage')}` : 'Imported';
     case 'duplicate': return 'Already in your library';
@@ -151,7 +153,7 @@ export default function Library() {
         <MenuRow label={menuFor.localOnly ? 'Allow in approved remote requests' : 'Mark as private (never sent anywhere)'}
           onPress={() => { void library.toggleLocalOnly(menuFor.id, !menuFor.localOnly); setMenuFor(null); }} />
         <MenuRow label="Reindex" description="Rebuild keyword and semantic indexes." onPress={() => { void library.reindex(menuFor.id); setMenuFor(null); }} />
-        <MenuRow label="Delete document" danger description="Removes the document everywhere, including collections and chat references."
+        <MenuRow label="Delete document" danger description="Removes the document and its index everywhere. Existing chat answers keep the passages they quoted."
           onPress={() => {
             const target = menuFor;
             setMenuFor(null);
@@ -162,7 +164,7 @@ export default function Library() {
 
     <ConfirmDialog visible={deleteTarget !== null}
       title="Delete document?"
-      message={deleteTarget ? `${deleteTarget.name} is removed everywhere, including collections and chat references.` : ''}
+      message={deleteTarget ? `${deleteTarget.name} and its index are removed everywhere, including collections. Existing chat answers keep the passages they quoted.` : ''}
       onCancel={() => setDeleteTarget(null)}
       onConfirm={() => {
         if (deleteTarget) void library.remove(deleteTarget.id);
@@ -172,7 +174,7 @@ export default function Library() {
     <Dialog visible={library.pending !== null} title={`Review ${formatCount(pendingItems.length, 'import')}`}
       onClose={() => { setTargetCollection(null); library.cancelImport(); }}>
       {library.pending && <>
-        <Copy muted>Exact duplicates are skipped; importing a changed file with the same name keeps a previous revision. Private imports are excluded from every approved remote request.</Copy>
+        <Copy muted>Exact duplicates are skipped. A file whose name already exists updates that document as a new revision; remove it from this review to skip the update. Private imports are excluded from every approved remote request.</Copy>
         <ScrollView style={styles.reviewList} keyboardShouldPersistTaps="handled">
           {pendingItems.map((item) => <View key={item.key} style={[styles.reviewRow, { borderColor: colors.outline }]}>
             <Icon name={reviewIcon(item)} size={18}

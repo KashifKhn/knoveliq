@@ -20,9 +20,10 @@ export type ImportItem = {
   status: ImportStatus;
   passages?: number;
   resultId?: number;
+  replaces?: number;
 };
 
-function toImportItem(result: PickedResult, index: number): ImportItem {
+function toImportItem(result: PickedResult, index: number, names: ReadonlyMap<string, { revision: number }>): ImportItem {
   return {
     key: `${Date.now()}-${index}`,
     name: result.name,
@@ -30,6 +31,7 @@ function toImportItem(result: PickedResult, index: number): ImportItem {
     error: result.error,
     status: result.document ? 'ready' : 'failed',
     passages: result.document ? chunkText(result.document.text).length : undefined,
+    replaces: result.document ? names.get(result.document.name)?.revision : undefined,
   };
 }
 
@@ -62,8 +64,12 @@ export function useLibrary(query: string) {
 
   useFocusEffect(useCallback(() => {
     const shared = takePendingShare();
-    if (shared) setPending([toImportItem(shared, 0)]);
-    return () => undefined;
+    if (!shared) return;
+    let active = true;
+    void workspace.documents.nameIndex().catch(() => new Map()).then((names) => {
+      if (active) setPending([toImportItem(shared, 0, names)]);
+    });
+    return () => { active = false; };
   }, []));
 
   useFocusEffect(useCallback(() => {
@@ -107,7 +113,8 @@ export function useLibrary(query: string) {
     try {
       const results = await pickDocuments();
       if (!results) { setImportState({ busy: false }); return; }
-      const items: ImportItem[] = results.map((result, index) => toImportItem(result, index));
+      const names = await workspace.documents.nameIndex().catch(() => new Map<string, { revision: number }>());
+      const items: ImportItem[] = results.map((result, index) => toImportItem(result, index, names));
       setPending(items.length > 0 ? items : null);
       setImportState({ busy: false });
     } catch (error) {

@@ -7,6 +7,7 @@ import {
   chatScopeEntriesQuery,
   chatExportQuery,
   documentExportQuery,
+  documentNameIndexQuery,
   documentRevisionUpdateQuery,
   embeddingsUpsertQuery,
   missingEmbeddingsQuery,
@@ -234,6 +235,10 @@ export const documents = {
   async exportAll(): Promise<ExportDocument[]> {
     const rows = await (await database()).getAllAsync<Omit<ExportDocument, 'localOnly'> & { localOnly: number }>(documentExportQuery);
     return rows.map((row) => ({ ...row, localOnly: row.localOnly === 1 }));
+  },
+  async nameIndex(): Promise<Map<string, { id: number; revision: number }>> {
+    const rows = await (await database()).getAllAsync<{ id: number; name: string; revision: number }>(documentNameIndexQuery);
+    return new Map(rows.map((row) => [row.name, { id: row.id, revision: row.revision }]));
   },
   async open(id: number) {
     return (await database()).getFirstAsync<{ name: string; body: string; mime: string; revision: number }>(
