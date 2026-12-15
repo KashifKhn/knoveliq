@@ -76,7 +76,8 @@ Prerequisites: Node `^22.13 || ^24.3 || ^26 || >=27`, npm, JDK 17, and the Andro
 ```bash
 npm ci
 npm run typecheck
-npm test          # 171 host tests
+npm test          # 196 host tests
+npm run eval:rag  # deterministic retrieval/abstention harness
 ```
 
 Run the Android app:
@@ -101,6 +102,7 @@ Output: `android/app/build/outputs/apk/release/app-release.apk`. If your environ
 - **M1 — foundation and first usable workflow:** implemented and verified on an Android 14 emulator (onboarding → encrypted workspace → TXT import → keyword search → open → restart persistence, including airplane mode).
 - **M2–M6:** implemented in code, pending physical-device validation — models, library, grounded chat, providers/privacy, and data/settings.
 - **Later features:** chat organization and branching, personas, memory, generation controls, model comparison, device benchmark, knowledge map, bookmarks/highlights, original PDF layout, study tools with self-graded review, PIN lock, encrypted backup/restore, privacy audit log, and revision-aware stale-citation messaging.
+- **Release engineering:** signed-release CI workflow, dependency disposition, third-party notices, a scripted release-APK smoke pass, and a deterministic RAG/abstention harness. Store secrets and physical-device sign-off remain owner tasks.
 - **On-device generation:** verified with SmolLM2 360M and Qwen2.5 1.5B — local answers, grounded document retrieval, revision re-import, retrieved-source citations, stale-source warnings, in-session model switching and two-model comparison. A Stop crash from an unguarded native promise was found and fixed.
 - **On-device OCR:** image and camera capture via ML Kit, reviewed before import, verified online and in airplane mode. Release builds include R8 keep rules supplied by `plugins/withReleaseProguard.js`; a Library layout bug that hid new import actions was also fixed by making the page scroll.
 - **Benchmarks:** the Device benchmark now reports workspace search/list latency and, with a generation model installed, load time, time to first token, tokens and tokens per second. On the emulator, SmolLM2 360M measured ~1.5 s load, ~3.7 s to first token and ~8 tok/s.
@@ -142,4 +144,4 @@ Focused issues and pull requests are welcome. Please:
 
 ## License
 
-No license file has been added yet. Add one before redistributing or reusing this code.
+Proprietary; all rights reserved. See [LICENSE](LICENSE) and [third-party notices](docs/THIRD_PARTY_NOTICES.md). Publishing requires the release-owner decisions in [docs/RELEASE.md](docs/RELEASE.md).

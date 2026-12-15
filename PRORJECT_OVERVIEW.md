@@ -93,7 +93,9 @@ Known gaps / next steps:
 ```bash
 npm ci
 npm run typecheck      # strict TypeScript
-npm test               # 171 host tests (schema, import, retrieval, vector SQL, excerpts, keyword phrases, payload, prompts, backup crypto, revisions, search sync, citation health, knowledge map, audit/personas, memory, retrieved sources, OCR naming, voice text)
+npm test               # 196 host tests (schema, import, retrieval, vector SQL, excerpts, keyword phrases, payload, prompts, backup crypto, revisions, search sync, citation health, knowledge map, audit/personas, memory, retrieved sources, OCR naming, voice text, load guard, model verification, key policy, effective mode, PIN hash format, sufficiency)
+npm run eval:rag       # deterministic lexical retrieval/abstention harness
+npm run android:smoke  # release-APK smoke pass (requires emulator-5554)
 ```
 
 Native development (Expo dev client):

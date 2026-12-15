@@ -1,6 +1,6 @@
 # Development roadmap and validation gates
 
-**Status:** M1 in development. Start in the production Knoveliq codebase on day one. The Android app, its screens, domain logic, native adapters, migrations and automated tests evolve together. Use incremental builds of that same app for device validation and release. The milestones cover the full product roadmap; [PRODUCT](PRODUCT.md) determines which capabilities gate the first public release.
+**Status:** M1 emulator-verified; M2–M6 implemented in code with physical-device validation pending. The local-only pilot remains sealed until the audit's P0 findings close. Start in the production Knoveliq codebase on day one. The Android app, its screens, domain logic, native adapters, migrations and automated tests evolve together. Use incremental builds of that same app for device validation and release. The milestones cover the full product roadmap; [PRODUCT](PRODUCT.md) determines which capabilities gate the first public release. Current evidence lives in the [engineering audit](../KNOVELIQ_ENGINEERING_AUDIT.md).
 
 ## Phase 1 — Production Android app
 

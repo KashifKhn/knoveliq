@@ -165,7 +165,16 @@ Run these before touching the device; they catch most logic errors cheaply:
 ```bash
 npm run typecheck
 npm test
+npm run eval:rag
 ```
+
+After installing a release-like APK, run the scripted smoke pass:
+
+```bash
+npm run android:smoke
+```
+
+It launches the app, skips onboarding when present, checks Home/Settings/Privacy/Library/Knowledge Search/Models, writes screenshots to `/tmp/opencode/smoke-*.png`, and fails on a missing state or an app crash.
 
 After a device pass, report what changed, what was verified with evidence, and what remains blocked or unverified.
 

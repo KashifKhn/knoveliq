@@ -4,7 +4,7 @@
 
 Knoveliq is a local-first personal AI knowledge workspace. It runs document retrieval, indexing and local AI on the phone after required assets are installed, and lets users explicitly opt into external AI providers or their own servers.
 
-**Documentation baseline:** v0.4 · 2026-12-05 · M1 in development. Android first; iOS later. English first. Free app initially; users may pay their chosen API provider. Product name selected; legal and store clearance remains pending.
+**Documentation baseline:** v0.5 · 2026-12-15 · M1 emulator-verified; physical release validation pending. Android first; iOS later. English first. Free app initially; users may pay their chosen API provider. Product name selected; legal and store clearance remains pending. Current implementation and verification status live in the [engineering audit](../KNOVELIQ_ENGINEERING_AUDIT.md) and [release guide](../RELEASE.md).
 
 ## Read before implementation
 

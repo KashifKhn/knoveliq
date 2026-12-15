@@ -1,391 +1,627 @@
-# Knoveliq engineering audit
+# Knoveliq — Engineering Audit
 
-**Decision: do not approve a public release.** Android release-like build `0.1.0` (`versionCode 1`), repository baseline `95f0155`. Detailed findings and the feature matrix describe that baseline; the follow-up remediation was reviewed through `52481c2` on December 13, 2026. Pre-existing design and asset changes were left intact. This is an engineering assessment, not a certification or a claim of exhaustive runtime coverage.
+**Verdict: not production-ready. The local-only pilot is a defensible containment posture, but it is not a release. Do not re-enable remote providers, Home mode, vault switching, or in-place restore without closing the P0 findings below.**
+
+| Item | Value |
+|---|---|
+| Repository | `/home/zarqan-khn/mycoding/myprojects/knoveliq` |
+| Baseline | `f326211` (`fix(ui): theme privacy, backup and erase confirmations`) |
+| App artifact | Release-like APK, `app.knoveliq.mobile` `0.1.0` (versionCode `1`), 133,099,270 bytes |
+| Runtime checked | Android emulator `emulator-5554` (`sdk_gphone64_x86_64`), Android `targetSdk 36` |
+| Host | Node `v26.14.0`, npm `11.21.3`, JDK 21 |
+| Audit date | 2026-12-15 |
+| Scope | Full repository, developer docs, design reference, source, tests, generated Android config, installed APK |
+| Changes made | None to application source. This report replaces the previous audit file. Pre-existing working-tree design/asset changes were left untouched. |
+
+**Evidence notation.** **Observed** = exercised against the installed release APK in this audit. **Confirmed in source** = deterministic code or configuration behavior, not necessarily a live incident. **Risk** = timing/device/corpus dependent and not reproduced. Historical emulator claims from the prior audit are attributed, not adopted as fresh evidence. Complexity: **S** one boundary, **M** several layers or a schema change, **L** coordinated lifecycle/data/native work; it is not a time estimate.
+
+### Remediation update (2026-12-15)
+
+The baseline findings below are preserved as the audit record. The repository advanced through focused remediation commits (`5536102` through the docs/tests commit that follows this update). Current status:
+
+| Finding | Status |
+|---|---|
+| KA-01 private memory/persona provenance | Fixed (`e811103`); answers now inherit restriction from supplied memory/personas. |
+| KA-02 remote consent/destination/key binding | Fixed in code (`3e3167d`); providers remain disabled by the local-only pilot until physical/controlled-endpoint validation. |
+| KA-03 share import review + private membership | Fixed (`5891241`); share imports queue a review and membership is published in the import transaction. Observed on emulator with a private collection. |
+| KA-04 late chat load | Fixed (`ea3d030`); load is epoch-guarded and merged with live turns. Observed after force-stop/reopen with exactly one new user turn. |
+| KA-05/06 cancellation and AI lease | Fixed for retrieval/load/generation cancellation, safe handle replacement, generation gating, STT/OCR admission and removal unload (`0142a7e`). Stop observed during retrieval ending in “Stopped”. |
+| KA-07 key/registry/wipe | Fixed to fail closed (`6eeeec4`); wipe reports failures instead of silent success. |
+| KA-08 backup/restore/export | Export now uses uncapped snapshot queries; archive validation is deep; branch columns preserved; restore remains disabled by the pilot. Observed JSON export share sheet. |
+| KA-09 model artifact verification | Fixed (`4ce47e7`); size/checksum verification and DB metadata reconciliation. Installed models survived restart and hybrid search remained available. |
+| KA-10 import identity/derivatives | Membership is atomic; same-name files show “Updates revision N”; deletion copy discloses retained quoted passages. Observed on emulator. |
+| KA-11 excerpt/page truth | Fixed (`e3b23a3`); excerpts come from the body window, page markers are stripped from reading text, and PDF page ranges are real. Observed no duplicate phrase and `pp. 1–2`. |
+| KA-12 retrieval/abstention quality | Sufficiency now requires half the terms or semantic similarity ≥0.62 plus named-entity agreement; a deterministic harness and corpus were added (`b0936a3`). Observed false-positive question abstain on-device. |
+| KA-13 scope preservation | Fixed (`e3b23a3`); authored scope is saved explicitly. Observed selected source preserved after reopen. |
+| KA-14 durable chat mutations | Fixed (`e3b23a3`); false success paths removed and branch requires a persisted message. Save-as-note and branch observed. |
+| KA-15 accessibility | Fixed muted contrast, 48 dp controls, size labels and reduced-motion dialogs (`76210e7`); observed 48 dp reading controls, persisted reduce-motion, Ivory + Larger without clipping. |
+| KA-16 release artifact/CI | Signed-release config plugin, EAS config, CI and release workflows, dependency alignment, dependency disposition and notices added (`0b10f8c`). Release signing was verified with a throwaway keystore; production secrets and Play compliance remain owner tasks. |
+| KA-17 app-level testing | Added release-APK smoke script/workflow and RAG harness (`70a9465`, `b0936a3`); physical-device matrix remains open. |
+| KA-18 documentation/status | Updated README, project overview, roadmap, testing guide, RAG docs, release/dependency/notices docs and this remediation ledger. |
+| KA-19 navigation friction | Duplicate vault-PIN row removed; provider-only links hidden in the pilot; empty/read-only surfaces still need a final design pass. |
+| KA-20 effective mode labels | Fixed across Home, Settings, Privacy, Workspaces, onboarding and switcher (`5536102`). |
+| KA-21 knowledge search race | Fixed per-request gate owners and abort of obsolete searches. |
+| KA-22 library discoverability | Added a visible per-document actions button while keeping long-press. |
+| KA-23 PIN hardening | Scrypt KDF with transparent legacy upgrade, durable throttling per vault, and verified set/wrong/correct/disable flow on the emulator. N=2^13 to keep unlock responsive; the SQLCipher key remains the real boundary. |
+| KA-24 misleading labels | Fixed device-storage label, encryption wording, audit-log coverage and download outcome labels; About now distinguishes implemented vs planned voice/OCR. |
+| KA-25 engine cleanup guard | Fixed in `0142a7e`. |
+
+**Still not a public-release approval.** The local-only pilot remains the supported posture. Remaining blockers: physical Android validation (RAM, thermal, tokens/s, low-memory), production signing secrets and Play/data-safety sign-off, controlled-endpoint validation before remote/Home re-enable, restore re-enable only after a native round-trip, generation entailment on a labelled corpus, and the deferred live microphone/TTS/sync/iOS scope.
+
+---
 
 ## Executive summary
 
-Knoveliq has a viable Android-first foundation: React Native/Expo, a SQLCipher workspace with FTS5, native local inference, bundled typography, and no mandatory backend. In this audit a real Android artifact imported a TXT fixture, reopened its keyword result after an airplane-mode process restart, and answered on-device with an installed model. Both themes render and theme selection survived restart. All 131 host tests passed at baseline; 171 pass after the follow-up changes. There is no case for replacing Expo, SQLite, or llama.cpp on this evidence.
+Knoveliq is a real, coherent Android application, not a prototype shell. The release-like APK launched in 529 ms on the available emulator, opened Home, Settings, Privacy Center, Knowledge Search, Library and a PDF document, and produced no app crash in the crash buffer during this pass. The workspace is SQLCipher-encrypted, migrations are versioned, writes are serialized through one queue, imports publish documents and chunks in one transaction, FTS5 and native `sqlite-vec` cosine retrieval are wired with a JavaScript fallback, and citations carry revision/offset information. The Private Atelier visual language is visible in both themes and is consistent with the canonical design bundle.
 
-The architecture is weakest where state crosses boundaries. Remote policy sees a Boolean instead of a typed destination and a live vault context. Local-only provenance depends on which sources a model chooses to cite, even when it has already read private passages. Vault selection is global while long-running work is asynchronous. Import, indexing, chat persistence and deletion span independently fallible steps with no common commit or recovery protocol. These are release blockers even if the happy path looks polished. The observed Regenerate defect illustrates the wider problem: a successful-looking interaction can produce incorrect conversation history.
+The strongest current decision is the **local-only pilot** (`src/pilot.ts:1`). It keeps the app sealed, freezes vault switching/creation/deletion, and disables provider requests and in-place restore. That containment is why the latent remote and multi-vault defects below are not currently exploitable end to end.
 
-The UI already reflects the Private Atelier aesthetic, but reachability and styling do not prove behavior. Model and resource screens offer more lifecycle visibility than the runtime actually exposes; semantic retrieval is not the same thing as independent semantic search; retrieved-source chips are not evidence of answer entailment. Publish an explicit, narrower capability set only after the applicable product gates pass. If the provider path is deferred, revise FR-13 explicitly; do not present a local-only pilot as having met the current public-release specification.
+The architecture is still weak where state crosses a boundary:
 
-**Evidence notation:** **Observed** = directly exercised in this audit; **Confirmed in source** = deterministic code or configuration behavior, without implying a live incident; **Risk** = timing-, device-, or corpus-dependent effect not reproduced here. Historical emulator claims are attributed and do not stand in for fresh verification. Complexity: **S** one focused boundary, **M** several layers or a schema change, **L** coordinated lifecycle/data/native work; not a time estimate. Severity measures impact, not likelihood or verification level.
+- **Provenance is incomplete.** A local answer can incorporate restricted memory or persona text and still be persisted as unrestricted, because the restriction flag is derived only from retrieved evidence (`useChatSession.ts:300-313`).
+- **Remote consent is not bound to a provider revision.** The pending request fixes endpoint/body, but approval re-reads the key from whatever provider is current, and the gateway has no typed Home/Open destination model (`useChatSession.ts:392-456`, `gateway.ts:35-63`).
+- **Chat state can be overwritten by a late load.** The initial message fetch depends on the whole workspace state and can replace optimistic or streaming messages (`useChatSession.ts:96-143,572-579`).
+- **The AI resource manager does not own generation.** Only query embeddings and indexing use the gate; chat generation, benchmark, comparison, STT and OCR do not. A failed load can leave a released native handle cached (`engines/llm.ts:30-49`).
+- **Key and wipe lifecycles are not fail-closed.** A missing SecureStore key is created before checking whether a database exists; a transient registry read failure is treated as “no vaults”; wipe failures are swallowed (`database/open.ts`, `database/vaults.ts`).
+- **Model installation trusts filenames.** A present non-empty file is treated as installed, and launch reconciliation writes catalog metadata for it without re-verifying the digest (`models/downloader.ts`, `features/models/reconcile.ts`).
+- **The extracted-text PDF viewer labels character parts as pages.** Observed on the installed APK: a PDF showed “Passage 1 of 14 · p. 1” while the passage contained page 1 and page 2 text. Knowledge Search also showed a duplicated overlapping sentence in an excerpt.
 
-### Post-audit remediation update
+The app is worth building on. Expo, SQLite/SQLCipher, FTS5/`sqlite-vec`, and `llama.rn` are appropriate choices for this product. The work is to make the stated guarantees true at service boundaries, then prove them in the released artifact on physical hardware.
 
-The repository advanced from `95f0155` to `52481c2` during the follow-up passes (pilot containment, lock fail-closed, permission blocking, RAG and citation remediation). The following changes were then implemented and verified; findings not listed remain open. **Use this table, not the pre-remediation finding text or matrix rows below, for current status.**
-
-| Finding | Current status |
-|---|---|
-| KN-02 outbound boundary | Partial: the local-only pilot seals provider traffic; endpoint validation now rejects public HTTP, embedded credentials and redirects. Typed Home/Open destination binding remains open before remote re-enable. |
-| KN-01 private provenance | Partial: answers derived from private evidence are marked restricted; memory, persona and saved-note rows now carry a local-only flag, and permitted help/persona/memory is filtered before any remote payload. Unknown legacy lineage and remote re-enable remain gated. |
-| KN-06 revision/index consistency | Partial: imports and revision restore publish document, revision and chunks in one transaction; chunks carry revision. Every workspace write now shares one serialized queue, so another write cannot join an import transaction. Backup rebuild remains a separate step. |
-| KN-12 excerpt support | Partial: evidence uses the whole chunk within the budget, windows around terms when needed, resolves an exact body span, and abstains when documents-only evidence is insufficient. Claim entailment is still not verified. |
-| KN-13 citation navigation | Partial: citations carry exact start/end and revision; the viewer opens historical text, highlights the span, and jumps the original PDF to the derived page. |
-| KN-14 keyword retrieval | Partial: quoted OR terms, phrases and exact identifiers use FTS5/BM25; independent Knowledge Search now runs hybrid keyword + native/JS semantic retrieval; native scopes are batched; ranking needs a labeled corpus. |
-| Native vector search | Verified: SQLCipher + FTS5 + `sqlite-vec` load together; broad/scoped parity matched the JS reference. A follow-up benchmark on the 2-vector encrypted workspace showed `2/2`, max delta `4.0e-7`, `2 ms` vs `2 ms` including the JS load. Failed loads retry instead of caching a false negative. |
-| KN-07 chat persistence | Fixed for the observed Regenerate defect and the insert race: user/assistant writes are ordered, persisted IDs are hydrated before Regenerate, and only the following tail is removed. Temporary and persistent chats were verified after restart. Attempt-based version history remains future work. |
-| Prompt and retrieval quality | Token-aware fitting trims evidence/history against the loaded model tokenizer; short follow-ups resolve against local history; markdown headings start structural chunks; share-sheet imports schedule embeddings; all workspace writes are serialized. |
-| KN-02/03/04/05/08/09/10/11/15/16/17–21 | Open or partially contained by the local-only pilot. Plaintext exports and late PDF copies now clean up, but network capture, physical-device pressure, backup/restore, resource ownership and accessibility remain outstanding. |
-
-Host tests increased to **171** and pass; TypeScript passes. A release-like APK was rebuilt and installed; hybrid search, local generation and the vector benchmark were re-run on the AVD. This update is not a release approval.
+---
 
 ## Engineering scorecard
 
-0 = absent; 5 = useful with major gaps; 10 = reliable, validated and release-operable across supported configurations. Scores are not averaged to waive blockers.
+0 = absent; 5 = useful with major gaps; 10 = reliable, validated and release-operable. Scores are not averaged to waive blockers.
 
 | Category | Score /10 | Evidence and rationale |
 |---|---:|---|
-| Architecture | 5 | Good modular-monolith shape and native seams; global DB, policy and engine ownership undermine isolation (KN-01–03, KN-09). |
-| Code quality | 5 | Strict TypeScript and useful pure modules; large stateful hooks, swallowed failures and weak runtime validation (KN-07, KN-18). |
-| AI infrastructure | 5 | Real offline generation observed; incomplete admission, cancellation, model identity and context control (KN-09–11). |
-| RAG implementation | 4 | FTS, local embeddings and rank fusion exist; revision consistency, exact locators, abstention quality and independent hybrid search fall short (KN-06, KN-12–14). |
-| UI/UX | 6 | Recognizable editorial design in both themes, legible on tested emulator; touch/contrast and state gaps; limited visual coverage (KN-17). |
-| Navigation | 6 | Four real tabs, protected onboarding groups and working search/document links; scope and revision navigation can change meaning (KN-13, KN-16). |
-| Performance | 4 | Useful batching and chat virtualization; verified APK size, not phone latency or thermal performance; unbounded scans/copies and fixed UI limits (KN-09, KN-14, KN-15). |
-| Security | 4 | SQLCipher guard, SecureStore and authenticated backups are positive; lock fail-open path, endpoint policy and release artifact problems (KN-02, KN-04, KN-19). |
-| Privacy | 3 | Explicit request preview and single-use approval are useful; local-only inheritance, vault ownership, outbound boundaries and plaintext cleanup are not dependable (KN-01–05). |
-| Data integrity | 4 | Versioned migrations and cascade tests; no reliable cross-step consistency, recovery or verified wipe (KN-03, KN-05–08). |
-| Testing | 5 | 131 passing host tests across 27 files; critical native integration, app orchestration and failure-mode coverage missing (KN-20). |
-| Maintainability | 5 | Sensible reusable utilities; use-case seams and lifecycle state need consolidation before adding features (KN-18). |
-| Documentation | 6 | Good launch requirements, test guide and design references; status, privacy and implementation claims diverge (KN-21). |
-| Production readiness | 3 | Internal release-like APK runs; no demonstrated store artifact, physical-device matrix, privacy sign-off or release-grade recovery (KN-19–21). |
+| Architecture | 6 | Clear modular-monolith intent, typed boundaries, replaceable engines; state/session and resource ownership are not enforceable yet (KA-01–07, KA-09). |
+| Code quality | 6 | Strict TypeScript passes; small pure modules and good tests for pure logic; large stateful hooks, swallowed errors and optimistic false-success paths (KA-04, KA-05, KA-14). |
+| AI infrastructure | 5 | Real local generation and embeddings behind adapters; no central lease, cancellation from queue entry, or safe handle replacement (KA-05–06, KA-09). |
+| RAG implementation | 5 | FTS5 + native vector cosine + RRF + revision-aware locators; overlapping excerpts, fixed thresholds, unmeasured entailment (KA-11–12). |
+| UI/UX | 7 | Distinctive, coherent Private Atelier; both themes; real states. Accessibility contrast/touch/motion gaps and misleading labels (KA-15, KA-18, KA-24). |
+| Navigation | 7 | Four real tabs, protected onboarding group, deep links and detail routes work; duplicated lock/placeholder surfaces add friction (KA-19). |
+| Performance | 5 | Batching, FlatList and serialized writes; no physical-device latency/thermal/RSS evidence; global engine and unbounded scans remain (KA-06, KA-12, KA-21). |
+| Security | 5 | SQLCipher guard, SecureStore, single-use approval, endpoint validation, minimal permissions; debug-signed release, fast PIN hash, key/wipe gaps (KA-02, KA-07, KA-16, KA-23). |
+| Privacy | 5 | Pilot is sealed, local-only evidence is filtered for remote, audit log exists; provenance, share import, mode labels and audit copy are incomplete (KA-01–03, KA-20, KA-24). |
+| Data integrity | 5 | Versioned migrations, FK cascades, atomic import transaction, serialized writes; revision identity, membership, delete derivatives, restore and wipe gaps (KA-07–10). |
+| Testing | 4 | 171 host tests + typecheck pass; no app E2E, native integration, security/network or performance gate (KA-17). |
+| Maintainability | 6 | Sensible directory layout and reusable UI; 620-line session hook, 666-line chat screen, duplicated settings paths (KA-04, KA-14, KA-19). |
+| Documentation | 5 | Excellent product/architecture intentions and a real testing guide; status, privacy and capability claims drift from implementation (KA-18, KA-24). |
+| Production readiness | 3 | No store-signed artifact, no CI, no physical-device matrix, no dependency-disposition record, no license file, unresolved P0 issues (KA-16–18). |
+
+---
 
 ## System assessment
 
-| Layer | Current architecture and what to preserve |
-|---|---|
-| App and state | Expo Router protected stacks, four custom-themed tabs, root workspace context and feature hooks. Retain file-based routing; bind services and navigation state to a vault session rather than relying on React remounts for isolation. |
-| Storage | SecureStore registry and keys, a SQLCipher connection, 16 ordered migrations, parameterized queries, FTS triggers and encrypted original BLOBs. Retain the encryption check, FTS, foreign keys, and migrations. Harden write ownership, recovery and artifact handling before introducing a second store. |
-| Ingestion and retrieval | Picker/share/image OCR → document/revision rows → chunk/FTS → optional local embedding → exact JS cosine and reciprocal rank fusion → bounded evidence → answer. Keep keyword-only fallback and revision vocabulary. Make readiness and offsets truthful first. |
-| AI runtime | Static catalog, native file download/digest, llama.rn local generation and embeddings, Whisper WAV STT, token batching, a partial FIFO gate. Retain native bindings behind small adapters; give jobs and contexts one lifecycle owner. Do not infer actual CPU/GPU configuration or headroom from disk size or catalog RAM labels. |
-| External AI | One active OpenAI-compatible config per vault; local retrieval; JSON preview, digest and single-use approval; local receipt and no observed automatic cloud fallback. Preserve the exact preview and positive consent, but enforce destination, provenance and cancellation in the transport boundary. |
-| No server requirement | No mandatory account, service deployment or remote index in the reviewed first-party app paths. Native SDK egress and OS integration require observation before an absolute network claim. |
+| Layer | What exists and should be preserved | What must change |
+|---|---|---|
+| App shell and navigation | Expo Router, protected onboarding stack, four custom-themed tabs, deep links. | Keep file routing; bind navigation and services to an immutable vault session rather than React remounts. |
+| Storage | One SQLCipher DB per vault, `PRAGMA cipher_version` guard, 18 migrations, FTS triggers, encrypted original BLOBs, serialized write queue. | Separate “new workspace” from “missing key”; preserve registry on read failure; make wipe observable and retryable. |
+| Ingestion | Picker/share/image OCR → document + revision + chunks in one transaction; FTS sync triggers. | Make collection membership part of the same privacy commit; review shared imports; make same-name replacement explicit. |
+| Retrieval | FTS5/BM25, native `sqlite-vec` cosine over encrypted vectors, JS fallback, RRF fusion, scope filters, exact evidence start/end. | Do not feed overlap-prefixed chunk text into excerpts; derive page/section labels from source metadata; measure quality. |
+| AI runtime | `llama.rn` generation/embeddings, `whisper.rn` WAV STT, ML Kit OCR, token-aware prompt fitting. | One lifecycle owner for every heavyweight handle; coherent load/replace/unload; cancellation from queue entry; remove-model coordination. |
+| Remote AI | One OpenAI-compatible config, exact JSON preview, SHA-256 payload digest, single-use TTL approval, endpoint allow-list, redirect refusal, local audit. | Disabled in pilot. Before re-enable: typed mode/destination, config-revision binding, Home host enforcement, key snapshot, no provider-download bypass. |
+| Release | Generated Android project, bundled APK, minimal permissions, R8 rules. | Track a reproducible signing/CI pipeline, pin compatible dependencies, remove debug signing, record licenses and device evidence. |
+
+---
 
 ## Detailed findings
 
-### KN-01 · Private provenance is inferred from citation text — Critical
-
-**Evidence / current:** Confirmed in source. `src/rag/citations.ts:5–24` derives restriction only from recognized labels in the response; `src/features/chats/useChatSession.ts:241–278,291–339,390–406,502–507` still exposes private evidence to local generation, persists the derived flag, and reads memory as unclassified strings. `src/privacy/payload.ts:21–40` trusts the stale turn/source flags and always sends system text. `src/database/schema.ts:354–362` correctly calculates effective document/collection restrictions for the IDs it receives, but that calculation is not the provenance boundary. `src/features/library/useLibrary.ts:141–151` also treats membership attachment as best-effort, even when the chosen collection is private; `src/features/library/share.ts:8–21` imports without private review. No live disclosure was tested.
-
-**Expected / root / impact:** A derivative must inherit the strongest restriction from everything supplied to the model, independently of generated citations. Current source labels, authorization and derivative lineage are conflated. Protected content can become eligible for a later external prompt or enter the system without its intended collection restriction. Stale labels, missing provenance and existing stored history cannot be assumed safe.
-
-**Remediation:** Record the complete input lineage and protection at generation; preserve it through history, branch, note, summary, memory, export policy and restore. Re-evaluate current restrictions before consent and transport. Treat legacy unknown provenance as local-only pending a clean conversation or verified migration. Make document placement and effective privacy atomic. A first-release containment is to disable remote continuation of grounded/unknown chats and require a separate clean remote session; lower utility but easier to verify. **Complexity L; dependencies:** KN-02, KN-03, KN-06, KN-08. **Acceptance / verification:** Policy and app integration tests prove no restricted or unknown derivative can enter an outbound request, including unlabeled answers, changed collection privacy, restored or branched history, and failed private import writes. Verify zero transfer with controlled, synthetic data and a recording test transport.
-
-### KN-02 · Sealed, Open and Home Network do not form a complete outbound boundary — Critical
-
-**Evidence / current:** Confirmed in source. `app/_layout.tsx:64–80` installs policy via an effect; `src/privacy/gateway.ts:19–23,34–56` stores only `sealed`, checks before an async digest, and delegates transport with the default redirect behavior (installed `expo/src/winter/fetch/fetch.ts:80`: `follow`). `app/provideradd.tsx:46–76,80–118` accepts non-empty URLs and uses the same path for both provider kinds; `src/features/chats/useChatSession.ts:315–339,354–381` does not bind pending consent to the current vault/provider revision, and resolves a current credential separately from the preview endpoint. `src/models/downloader.ts:38–51,81–85` starts native downloads outside transport policy, even though downloads may be intentionally authorized setup actions. `src/components/markdown.tsx:22,130–158` computes image stripping and citation-link transformation but passes raw content to the renderer; the installed Android renderer implements remote loading (`node_modules/react-native-enriched-markdown/android/src/main/java/com/swmansion/enriched/markdown/spans/ImageSpan.kt:155–171`). This is a native egress path to close; no automatic request was observed in this audit. Clicked external links can also be handed off to the OS (`src/components/markdown.tsx:24–31`), which is distinct from app-initiated HTTP.
-
-**Expected / root / impact:** Mode is a transport rule, not a seal label. Sealed denies networking except a separately defined, explicit public-asset setup capability if product approves that exception. Open requires a validated cloud destination. Home must enforce the configured local-server boundary and transport rules, or stay disabled. An approval must authorize only the shown destination, exact body and current context; it must not survive policy, scope, credential, provider or vault changes. Today policy cannot distinguish Home from Open and cannot guarantee final destination or timely revocation.
-
-**Remediation:** Replace the Boolean with typed, default-deny authorization and a single-use request snapshot; validate/canonicalize endpoints, require appropriate TLS, enforce approved Home destination at transport, reject provider redirection, revoke and abort on state changes, and publish explicit download and external-app handoff rules. Disable native remote media loading for untrusted text and pass a safe structured/rendered representation; don't rely on a regex denylist as policy. Redact destination metadata before audit persistence. Keep model downloads an independent scoped capability rather than making provider consent a general networking permit. Avoid blanket Android cleartext. **Complexity L; dependencies:** KN-01, KN-03, KN-11, KN-19. **Acceptance / verification:** Add a release-mode matrix for Sealed with Internet available, mode changes, destination binding, canceled/expired consent, exact request equality and safe transport disposition. Verify static chat rendering never fetches remote media and inline citation links resolve. Use controlled endpoints and synthetic credentials; check app-owned traffic separately from OS traffic. Airplane mode alone does not verify the policy.
-
-### KN-03 · Vault switching does not isolate in-flight operations — Critical
-
-**Evidence / current:** Confirmed ownership gap; cross-vault corruption/disclosure is a timing-dependent risk, not an observed incident. `src/database/open.ts:21–33,54–74` caches one connection and closes it before changing the registry. `src/features/workspace/state.tsx:43–78,130–162` does not stop or drain background jobs before switching. Indexing acquires global repositories after awaits (`src/rag/indexer.ts:22–49,53–80`); chat final writes, provider key lookup and audit receipts also resolve the current vault (`src/features/chats/useChatSession.ts:206–218,354–381`; `app/_layout.tsx:69–80`). Numeric IDs repeat across separate databases; component `active` flags guard rendering, not side effects.
-
-**Expected / root / impact:** A job created in vault A must never read or write in vault B. The mutable global active vault doubles as both selector and authorization context, so late tasks can fail, act on a reused ID, or misattribute activity. Vault deletion has the same lifetime problem.
-
-**Remediation:** Introduce an immutable vault session with a generation/epoch, pinned connection/credential references, a cancellation registry and transition lock. Stop admission and drain or cancel before lock/switch/delete; reset navigation and make deep-link dispatch wait for the new session. For launch, a single exposed vault reduces risk until lifecycle gates are met; do not silently overwrite existing multi-vault data. **Complexity L; dependencies:** KN-02, KN-05, KN-07, KN-09. **Acceptance / verification:** Native integration with two synthetic vaults and overlapping IDs; interrupted import/index, chat, restore, download receipts and notifications are canceled or attributed to the original vault, with no cross-vault writes. Fault-inject registry and connection errors.
-
-### KN-04 · Vault PIN is a convenience lock with unsafe failure semantics — High
-
-**Evidence / current:** Confirmed in source. `src/components/lock-gate.tsx:42–84` clears lock state, ignores failures during parallel PIN/biometric initialization, then stops checking; `:98–130` resolves unlock asynchronously without a vault-session token. `src/features/lock/lock.ts:7–32` stores a salted fast hash via multiple non-atomic key writes, and `src/components/lock-gate.tsx:25,42–50` holds throttling in React state. `app/edit-workspace-passphrase.tsx:33–41` disables after confirmation without the existing PIN. The database key is loaded before the UI lock (`src/database/open.ts:10–18,30–39`); the lock screen correctly calls it a convenience lock, not a key-encryption boundary.
-
-**Expected / root / impact:** Missing or failed auth state should fail closed with recovery, and sensitive changes need current auth. Otherwise secure-store or biometric errors can falsely remove the UI barrier, and interrupted PIN changes can cause lockout. Recents redaction, screenshot policy and physical-device biometrics were not verified.
-
-**Remediation:** One per-vault lock record or journal, lock policy independent from biometric capability, epoch-bound unlock, durable throttling and reauthentication for disable/change. Continue to describe the PIN as convenience protection unless the key design changes; do not equate an app PIN with Keystore authorization. **Complexity M; dependencies:** KN-03, KN-19. **Acceptance / verification:** Verify failed and interrupted secure-store operations leave the app blocked with safe recovery; test restart throttling, app switching, biometric cancel/re-enrollment and protected setting changes on physical hardware.
-
-### KN-05 · Plaintext staging and best-effort wipe contradict deletion guarantees — High
-
-**Evidence / current:** Confirmed in source. `src/features/library/original.ts:4–27` writes plaintext cache with a document-ID name. `app/document/[id].tsx:54–69` can clean up before late materialization finishes. Startup sweeps that filename prefix only (`app/_layout.tsx:82`). Plaintext chat/export files are written with no local cleanup in `app/chat/[id].tsx:50–91` and `app/backupexport.tsx:111–156`; document/photo/audio staging has additional plugin or picker lifetimes (`src/features/library/share.ts:21–31`; `src/features/ocr/useOcr.ts:25–52`; `src/features/voice/useVoice.ts:47`); `src/features/media-cache.ts:3–10` silently ignores failure. `src/database/open.ts:76–101` and `src/database/vaults.ts:85–118` swallow deletion errors and do not include these caches. `app/deletedata.tsx:22–48,66–77` lists active-vault counts while erasing all vaults and shows completion after an attempted wipe. External exports and provider copies cannot be revoked.
-
-**Expected / root / impact:** Private sandbox access is useful but is not app-level encryption, nor a crash cleanup guarantee. The app cannot certify logical deletion when jobs, staged content, keys or files survive a failure. Per-document deletion also does not delete persisted answer excerpts in unrelated chat records; disclose that and offer targeted derivative removal.
-
-**Remediation:** Consolidate an owned artifact registry and cleanup policy, with unique per-session handles, cancellation and sweeping. Prefer a native handle/stream for decrypted PDFs; if impossible, constrain lifetime and document the limitation (or defer original viewing). Explicitly distinguish user-authorized plaintext export from app-owned staging. Make wipe retryable with observable outcomes and stop jobs first. **Complexity L; dependencies:** KN-03, KN-08, KN-13. **Acceptance / verification:** Inspect app-owned files on an authorized instrumented native build after share/cancel, PDF toggle/back/background, kill/relaunch, deletion failures and successful wipe. Verify database, keys, WAL/SHM, staged media/exports, models and pending notifications per scope. No claim of forensic flash erasure.
-
-### KN-06 · Document revisions and searchable passages are not committed together — High
-
-**Evidence / current:** Confirmed in source. `src/database/repositories.ts:164–197,239–268` commits the latest body independently of chunk replacement (`:613–621`); `src/features/library/useLibrary.ts:137–154` then indexes it. `src/database/schema.ts:344–350` and `src/database/repositories.ts:643–645` attach the current document revision to whatever chunk text still exists. Same-name identity is implicit, and exact duplicates are checked against all historical hashes (`repositories.ts:166–178`), so a same-name unrelated import can become a revision, and a historical hash can block intentional import. `src/database/schema.ts:90–104,199–206,269–275` has useful FTS trigger coverage; it does not make cross-operation updates atomic.
-
-**Expected / root / impact:** Ready text, FTS and cited revision must agree at every visible boundary. A crash or full disk can leave a committed body without matching chunks; an old excerpt can masquerade as a current revision. Filename equality is not a durable identity rule.
-
-**Remediation:** Stage and atomically publish the original, parsed body, revision-specific chunks, and privacy/membership. Keep old ready content until successful publish. Explicitly confirm replace vs import separately on a name match. Make compatible embeddings rebuildable and not part of the minimum keyword commit. Pin one encrypted DB job and writer transaction. **Complexity L; dependencies:** KN-01, KN-03, KN-08, KN-13. **Acceptance / verification:** Crash/failure injection between each stage never exposes mixed-revision evidence; duplicate policy, concurrent imports, collection linkage and rollback are deterministic and verified after restart.
-
-### KN-07 · Chat writes are detached from the turn lifecycle; Regenerate duplicates input — High
-
-**Evidence / current:** **Observed** in temporary chat: one `Say hello.` became two user turns after Regenerate. `src/features/chats/useChatSession.ts:183–219,291–306,436–459` inserts final messages asynchronously without attaching their DB IDs to the displayed answer, silently suppresses write failures, trims a tail and then invokes normal send, which inserts a new user turn. In persistent chat, stale assistant rows may not be deleted because tail deletion depends on DB IDs. `:496–507` allows a branch request without an exact persisted message ID and reports note success after a swallowed write error. `:523–531` can replace UI state with a late initial fetch.
-
-**Expected / root / impact:** One stable user turn may have multiple attempts or one atomic replacement; edits must deliberately retain or replace following history. UI success should match durable state. Mixing messages, provisional streaming snapshots and best-effort mutations makes reopening diverge from what the user saw; interruption may lose the answer or resurrect an obsolete one.
-
-**Remediation:** Give turns and attempts stable IDs and explicit states; use one mutation queue/optimistic reconciliation path and await durable acknowledgments. Implement regenerate as an attempt on an existing turn and choose version history or documented replacement. Preserve drafts, partial state and truthful errors. **Complexity L; dependencies:** KN-03, KN-09, KN-18. **Acceptance / verification:** Native test asserts count, order, exact branch point and state on screen and after force-stop/reopen across send, stop, regenerate, edit, branch, rename and delete. Inject write failures and rapid repeated input; do not show false save success.
-
-### KN-08 · Backup/restore and key recovery are incomplete — High
-
-**Evidence / current:** Confirmed in source. `src/features/backup/backup.ts:28–72,75–117,139–154` collects whole tables independently, omits branch linkage columns, replaces content on a shared `withTransactionAsync` connection and rebuilds chunk indexes afterward while ignoring failures. Installed Expo SQLite documents `withTransactionAsync` as nonexclusive (`node_modules/expo-sqlite/src/SQLiteDatabase.ts:119–140`). `src/features/backup/model.ts:17–49` checks table containers but not row data or references under a fixed content magic. `app/backupexport.tsx:60–98` reads a full file without a size guard; authenticated crypto and bounded KDF inputs are positive (`src/features/backup/crypto.ts:60–112`). `src/database/open.ts:10–18,30–51` creates a key if absent before checking whether a database already exists; `src/database/vaults.ts:24–45` conflates a failed registry read with no registry.
-
-**Expected / root / impact:** A backup must represent one coherent snapshot and preserve promised metadata; safe restore should not trade working content for incompletely indexed content. Missing key and temporary storage errors need distinct recovery. On memory-constrained phones, originals, base64, JSON and ciphertext buffers can multiply peak resident memory (not measured).
-
-**Remediation:** Version and validate the archive deeply with limits, use consistent snapshots, preserve branches/provenance, stage and validate restore before replacing, and persist rebuild state. Separate first-run key creation from a failed key read for an existing database. For launch, a strictly capped archive with explicit limitations is simpler than a streaming format, but limits must be enforced before reading and disclosed. **Complexity L; dependencies:** KN-03, KN-05, KN-06. **Acceptance / verification:** Round-trip multi-vault fixtures containing revisions, branches and evidence; test legacy archives, wrong/missing keys, interrupted restore, malformed data, oversized archive and disk-full outcomes. Old data survives failure, and only complete or explicitly pending content is exposed.
-
-### KN-09 · The resource gate is not the owner of native handles — High
-
-**Evidence / current:** Confirmed in source. `src/chat/orchestrator.ts:20–43` gates only query embedding; `src/rag/indexer.ts:22–80` gates indexing; chat generation and unload bypass it (`src/features/chats/useChatSession.ts:134–137,221–289,487–494`), as do benchmark (`src/features/benchmark/generation.ts:18–65`) and STT (`src/features/voice/transcribe.ts:20–59`). `src/engines/llm.ts:30–55,90–119` keeps global generation and embedding handles; load releases the old handle before successful replacement, but a failed load can leave the old entry cached. `:58–87` attaches an abort listener after entering generation and does not reject an already-aborted signal. App Stop acquires a controller only after preparation/load. The Resource Manager screen sums catalog recommendations and has no live job ownership (`app/resourcemanager.tsx:15–37,66–79`). CPU-only Hexagon configuration was reported by this Android build; actual inference backend on phone GPUs is unmeasured.
-
-**Expected / root / impact:** AI workloads need admission, priority, ownership and cancellation from queue entry through cleanup, including backgrounding and low-memory behavior. Per-hook cancellation and process globals can race on shared handles, retain RAM, or cause Stop to do nothing during preparation. OOM, heat and cross-screen termination behavior are unmeasured risks, not observed crashes.
-
-**Remediation:** Add a small runtime service owning one heavyweight lease initially, jobs with abort/cleanup and explicit context state, platform pressure handling, and search-only fallback. Yield indexing at bounded checkpoints; only allow parallelism after physical tests. Keep adapters and existing token batching. **Complexity L; dependencies:** KN-03, KN-07, KN-10, KN-14. **Acceptance / verification:** Stop works while queued/loading/decoding, no completion crosses vault or view lifetime, and canceled jobs release native resources. Measure repeated sessions, switches and resource pressure on low, middle and flagship device tiers; assert no unbounded RSS growth or implicit cloud fallback.
-
-### KN-10 · Download and model activation states are not authoritative — High
-
-**Evidence / current:** Confirmed in source. `src/models/catalog.ts:20–76` provides purpose, SHA-256, expected size, license and quantization. Download checks digest and size before moving a staged file (`src/models/downloader.ts:38–71`), but `:25–28,40–43` treats presence/nonzero size as installed or makes an early return. Filename-only reconcile writes trusted metadata for merely present files (`src/features/models/reconcile.ts:5–24`). Model status/abort are per-hook (`src/features/models/useModels.ts:16–39,41–72`); cancellation deletes its controller before the operation drains; different screens need not share the job. `src/models/downloader.ts:89–93` swallows file removal failure and does not coordinate native unload. Speech artifacts use the same `.gguf` naming convention even though the catalog specifies a Whisper binary.
-
-**Expected / root / impact:** Discover, queued, verify, installed, load and removed should refer to one artifact identity; corruption and interruption must not become a ready label. A process interruption can leave stale partial files or final files with missing/incorrect metadata, and a retry can overlap stale cleanup. Device compatibility and free space are advisory, not enforced admission (`app/onboarding-compatibility.tsx:18–37`).
-
-**Remediation:** One download manager and serialized state machine per artifact; immutable source revision and verified manifest, disk headroom and supported-device checks, atomic visibility with recoverable reconciliation and quarantine. Resume only if validated and supported; clean restart is acceptable. Verify unknown files and use format/purpose-specific identity instead of filename existence. **Complexity M/L; dependencies:** KN-02, KN-03, KN-09. **Acceptance / verification:** Current release app passes real install and model switching plus process death during download/verify, cancel and immediate retry, checksum mismatch, low space and active-model removal; no unverified artifact becomes loadable.
-
-### KN-11 · Transport and context lack reliable bounds — High
-
-**Evidence / current:** Confirmed in source. Local budget uses characters/token with a minimum even when input capacity is exhausted; only history and evidence are fit, not the fully rendered question/persona/memory/system (`src/chat/budget.ts:3–40`; `src/features/chats/useChatSession.ts:241–261`). Remote uses recent turns but no total input cap (`src/privacy/payload.ts:21–43`), and the general system prompt tells a remote model it runs entirely on device (`src/chat/prompt.ts:11–29`). `src/providers/adapter.ts:22–64` has no explicit deadline, output/line bounds, terminal protocol validation or reader cleanup on every exit; malformed stream events are ignored and end-of-stream can be interpreted as success. Endpoint testing leaves no caller-owned cancellation (`app/provideradd.tsx:80–119`).
-
-**Expected / root / impact:** Bound input and output using actual model context; consistently distinguish canceled, partial, transport failure and complete. Long chats, Unicode/code or saved memory can exceed context. Slow or malformed responses can leave an indefinite job or misleading completion. Model/version/provenance reporting needs a trustworthy response state.
-
-**Remediation:** Count the fully formatted prompt with the model tokenizer; reserve output and cap user text, persona/memory, history and evidence transparently. For providers, use documented context caps and a conservative bounded fallback, a typed bounded SSE reader and connect/idle/total deadlines with cleanup. Set system instructions per destination and record submitted model and reported model/version separately where available. **Complexity M; dependencies:** KN-02, KN-07, KN-09. **Acceptance / verification:** Long-context and Unicode fixture tests stay within limit; controlled stream tests cover split events, UTF-8 boundaries, empty/cut-off streams, timeout, 401/429, cancel and clean retry without implicit resend.
-
-### KN-12 · Grounding validation checks labels, not support — High
-
-**Evidence / current:** Confirmed in source. `src/chat/orchestrator.ts:24–43` abstains if there are no hits, not if results fail to answer the question; `src/rag/search.ts:7–10,21–55` uses fixed limits and a static similarity threshold without evidenced calibration. `src/rag/citations.ts:5–24` flags unknown labels only; no-label answers can be treated as unverified=false. `app/chat/[id].tsx:358–420` separates cited from retrieved evidence, which is worth preserving. `src/chat/prompt.ts:21–56` interpolates imported text into raw prompt templates; remote evidence goes in a system message (`src/privacy/payload.ts:34–36`). This is a grounding/instruction-confusion risk; no autonomous tool execution was found on this path.
-
-**Expected / root / impact:** Valid label ≠ supported claim. Untrusted evidence must not change the instruction hierarchy or authorization. Weak hits can elicit unsourced claims; retrieved chips can be mistaken for proof. The historic README already notes weak citation-format adherence, not measured answer accuracy.
-
-**Remediation:** Serialize evidence as bounded, explicitly untrusted data; keep authorization independent of model text; distinguish missing, invalid and merely retrieved sources. Abstain on insufficient evidence or use an extractive fallback when constraints cannot be met. Use measured quality before considering reranking or a more complex verifier. **Complexity M/L; dependencies:** KN-01, KN-06, KN-11, KN-13. **Acceptance / verification:** Evaluate a labeled corpus with exact matches, paraphrases, no-answer, conflicting versions and instruction-like document content. Report recall@k, cited excerpt/locator correctness, unsupported-answer rate and denominators separately; keep ROADMAP targets as targets until measured.
-
-### KN-13 · Citation navigation cannot guarantee the exact revision and PDF location — High
-
-**Evidence / current:** Confirmed in source. `src/rag/chunker.ts:9–34,54–76` prepends previous text while retaining the new chunk start and reuses the paragraph start for split segments; the stored locator need not point to the excerpt. `app/chat/[id].tsx:46–48,296–310` passes document ID and locator but not revision to the viewer. `app/document/[id].tsx:14–33,58–69,134–140` loads the current document and initializes original PDF page state without using a citation page. Search passage links likewise omit revision (`app/knowledge-search.tsx:115–119`). Observed: opening a keyword result displayed “Showing the passage this citation pointed to” although no answer/citation was involved.
-
-**Expected / root / impact:** Locate the actual excerpt in the cited immutable revision or report it unavailable. The current numeric char offset is used both as a text-navigation hint and as citation identity, so long paragraphs, boundary overlap, and revised/removed originals can lead to incorrect verification. A stale warning is useful but does not correct retargeting.
-
-**Remediation:** Store revision and an exact source span with native page/section metadata; preserve offsets through normalization and overlap. Route typed revision/locator throughout; viewer can show historical text/source or an explicit unavailable state, and open PDFs at the original page. Use a separate label for search-driven navigation. **Complexity L; dependencies:** KN-05, KN-06, KN-12. **Acceptance / verification:** Known multipage fixture with repeated text, overlap, blank pages and revision changes jumps to correct text and page or gives a truthful unavailable state after deletion; test Back to the original answer.
-
-### KN-14 · Hybrid retrieval, semantic indexing and large-library search will degrade differently — High
-
-**Evidence / current:** Confirmed implementation and potential scale risk. `app/knowledge-search.tsx:31–57` uses FTS only, post-filters a top-12 result set with MIME rows capped at 200, and cancels its timer but not an in-flight response. `src/rag/search.ts:18–43` loads and sorts all eligible vectors in JS and performs per-hit fallback reads; `src/database/repositories.ts:649–662` copies vector buffers. Indexing loads all rows before running batches, persists item by item and keeps no job/checkpoint record (`src/rag/indexer.ts:22–80`); query embedding errors do not fall back to keyword (`src/chat/orchestrator.ts:27–42`). `src/database/schema.ts:344–396` caps results and readiness, and `src/features/library/useLibrary.ts:162–185` starts background work via fire-and-forget. A single BGE artifact is catalogued; vector quality, dimension verification and model-change behavior were not exercised on the emulator.
-
-**Expected / root / impact:** FTS should work independently and stay reliable if a semantic asset fails; partial coverage must be visible. The pipeline loads whole candidate sets, mixes indexing readiness with vector presence, and independently chooses embedding model identity around asynchronous work. Older items can be unreachable in filtered results, and one broad query can monopolize the JS thread as the library grows.
-
-**Remediation:** Push filters into SQL and paginate; cancel/discard obsolete search results. Pin embedding identity with query vectors, validate dimensions and algorithm/version, track coverage and retry/checkpoint state, and fall back to keyword with a visible reason. Begin with bounded, chunked exact scoring and benchmark; use encrypted native vector acceleration only when a measured need and compatibility test justify it. **Complexity L; dependencies:** KN-03, KN-06, KN-09, KN-12. **Acceptance / verification:** With no model, broken embedding, interrupted index or changed embedding model, lexical results remain available with correct readiness label. For a representative large library, report recall and p50/p95 latency and peak RSS at predefined sizes.
-
-### KN-15 · File and list limits have inconsistent semantics — Medium
-
-**Evidence / current:** Confirmed in source. `src/features/library/picker.ts:11–33,36–51,69–119` retains all selected byte arrays and parsed text through review; unknown PDF size can reach native extraction before bounded file read, and extraction loops per page (up to configured limits) with no cancellation or extracted-text budget. TXT/Markdown use UTF-8 and a 256 KB cap; PDF UI rejects files over 8 MB/allowed page count, encrypted/password-protected and textless PDFs outside the supported workflow. Scan-photo OCR is separate from scanned-PDF import. `src/database/schema.ts:334–336,379–400` caps lists or loads entire message histories; `app/backupexport.tsx:111–156` reuses capped UI queries for portable exports, where completeness matters. Chat uses `FlatList` (`app/chat/[id].tsx:163–183`), but virtualization does not bound hydrated SQLite rows.
-
-**Expected / root / impact:** Enforce input/output limits before expensive processing, keep multi-file review bounded, and give navigable results with honest pagination. The installed Android parser reopens and parses the PDF for page count and each extraction call (`node_modules/expo-pdf-text-extract/android/src/main/java/expo/modules/pdfextractor/PdfExtractorModule.kt:117–137`), compounding work even within approved bounds. Export should include all promised items or clearly expose a deliberate subset. Otherwise large batches risk JS memory pressure, and users can discover truncated exports too late. Full native-parser CPU/memory behavior and old-Android URI interoperability remain unmeasured.
-
-**Remediation:** Cap batch count/total bytes, validate bounded size and type before native parse, preserve cancellation and page outputs, stream/paginate large data, and give export independent snapshot queries. Capping v1 supported workflows is reasonable if explicit. **Complexity M/L; dependencies:** KN-05, KN-06, KN-08, KN-14. **Acceptance / verification:** Native matrix covers content URI and failed/pathological files, cancellation, images and accepted formats; work stays bounded with many pages and documents. Export/reopen counts and source mappings match advertised scope beyond 100 chats and 200 documents.
-
-### KN-16 · Scope editing changes intent; feature surfaces exceed verified capability — High
-
-**Evidence / current:** Confirmed in source. `app/chat/[id].tsx:496–516` reconstructs selected collections by testing whether any expanded document ID overlaps; this loses whether a source was explicitly selected or inherited from a collection. `src/features/chats/useChatSession.ts:517–520,570–572` suppresses errors and substitutes an empty scope; `src/features/library/share.ts:8–19` skips review and semantic scheduling compared with picker flow. `app/edit-workspace-passphrase.tsx:72–105,119–130` labels Home as Open and offers a backup passphrase handoff, not a vault passphrase change. `app/devicesync.tsx:15–23` is design-only; `app/voicesettings.tsx:20` explicitly says no TTS. `app/settings.tsx:118–156` surfaces overlapping lock/PIN paths and deferred settings. No separate launch commitment is implied by a mockup.
-
-**Expected / root / impact:** Scope is an explicit user selection, not a derived list from which to guess intent. Reviewing and saving should never widen it. Present implemented workflows with accurate labels and hide or clearly mark deferred surfaces. Otherwise a chat can retrieve more than intended or a user may misinterpret which privacy/lock feature is active.
-
-**Remediation:** Load authored scope entries, compute expansion separately, make save errors visible, unify review and privacy choices across import entry points, consolidate lock navigation, and align all three privacy labels. Hide deferred settings from the launch path or mark intentionally as informational. **Complexity M; dependencies:** KN-01, KN-02, KN-03, KN-06. **Acceptance / verification:** UI/native tests preserve explicit selection across reopen and rename; two overlapping collections never gain membership through scope editing alone. Validate back, deep links, empty states and destructive confirmation on each entry point.
-
-### KN-17 · Private Atelier is recognizable; accessibility and component fidelity are inconsistent — Medium
-
-**Evidence / current:** Observed paired Home/Appearance renders and confirmed token drift. At 420 dpi the Home workspace switcher node bounds were `351×59 px` (about 134×22 dp) and the All chats action `143×48 px` (~54×18 dp), before any hit expansion. `app/(workspace)/index.tsx:99–103,161–162` and `src/components/shell.tsx:114–122,147–157,361–362` show compact controls; the latter includes hit slop for some controls, so node bounds are not proof of effective hit areas. Appearance reading size radios measured ~40dp tall via hierarchy. `src/theme/index.tsx:64,100` uses older muted colors rather than developer DESIGN's revised contrast values. `src/components/markdown.tsx:20–35,128–144` honors OS scaling but not in-app font scale for prose, and the sheet uses unconditional slide (`src/components/atelier.tsx:236–254`). No native focus, full contrast or touch-target certification.
-
-**Expected / root / impact:** All interactive targets should reach 48dp, all meaningful text should scale, and reduced motion should apply consistently. Token roles and stateful primitives are split between native-MD and custom controls. Small targets and low-contrast text reduce usability; text sizing and animation fluctuate by component.
-
-**Remediation:** Keep the serif hierarchy, bronze/gold, plum and layered paper surfaces; reconcile semantic contrast tokens and add a shared control/focus contract plus one accessible sheet. Resolve intended K/gem brand usage with design owner. Respect OS and in-app scale/motion without double-scaling. **Complexity M; dependencies:** KN-16, KN-20, KN-21. **Acceptance / verification:** Screenshot and hierarchy matrix at 360–390dp and wider, both themes, largest text, keyboard-up and modal states; TalkBack focus/dismiss/return, tap area and measured WCAG contrast in actual surfaces. Verify native Markdown and PDF fallback readability.
-
-### KN-18 · Screens and hooks duplicate application logic and obscure failures — Medium
-
-**Evidence / current:** Confirmed in source. `app/provideradd.tsx:48–118` owns secure-store, provider persistence and transport; `app/backupexport.tsx:36–99,111–156` owns crypto, file sharing and restore orchestration; `app/chat/[id].tsx:20–110,477–550` combines routing, export and scope concerns on top of a 573-line session hook. `src/database/repositories.ts:131–150` coerces external/persisted data with shallow guards; `src/features/workspace/state.tsx:41–78,165–178` builds broad provider state consumed by unrelated surfaces. Actual render overhead is not measured. There is no evidence of a need for a global state framework, nor enough evidence to declare unused packages based only on absent direct imports.
-
-**Expected / root / impact:** Thin views should call typed use cases with clear error/state contracts; database/native and policy entry points need enforceable boundaries. Duplicated download, import, export, lock and notification patterns hide lifecycle bugs and inconsistent handling. More screen choreography will add revisions without increasing reliability.
-
-**Remediation:** Extract only invariant-bearing services: vault lifecycle, chat attempts, import/index coordination, model jobs, provider approval and export staging. Add runtime validation at trust boundaries, split repository modules by domain as touched, and return typed errors. Use focused selectors or stable contexts if profiling shows fan-out matters. **Complexity M then incremental; dependencies:** KN-01–11. **Acceptance / verification:** Critical screens contain no direct transport or transaction logic; injected I/O errors produce actionable states and redacted local diagnostics. Static dependency rules catch new boundary violations; profile before broader rewrite.
-
-### KN-19 · The Android artifact is release-like, not a store candidate — High
-
-**Evidence / current:** Confirmed by successful APK assembly and installed manifest. Generated `android/app/build.gradle:100–118` applies debug signing to release and `android/gradle.properties:32` enables minification locally. `app.json:13–27,28–54,66–74` configures no Android backup, disabled updates, wildcard share, and several native plugins. Installed artifact requests INTERNET, CAMERA, POST_NOTIFICATIONS plus RECORD_AUDIO, SYSTEM_ALERT_WINDOW and legacy storage declarations; declaration is not runtime grant. No tracked `android/`, `ios/`, EAS config, CI workflow or main project license was found. The observed x86_64 APK weighs 132,896,331 bytes (~126.7 MiB); store-delivered arm64 package size was not measured. R8 rules are broad and marker-based (`plugins/withReleaseProguard.js:5–28`); the build was incremental. `package.json:25–56` includes a llama.rn release-candidate version range. Expo compatibility check and npm audit were non-green; see coverage.
-
-**Expected / root / impact:** Generate a repeatable store-signed artifact, justified permissions, first-party/native dependency inventories, licensed assets and privacy disclosures matching behavior. Local native changes and current docs do not establish clean-build reproducibility, suitable ABI/target compatibility, or iOS readiness.
-
-**Remediation:** Produce a clean-prebuild Android AAB pipeline with managed release signing/versioning and separate internal development/release profiles. Remove unnecessary overlay, audio and storage declarations at manifest merge, narrow share types, and verify native dependencies and privacy manifests before any iOS claim. Triage reachability of npm findings, native dependencies/SBOM and licenses (including model weights, fonts and assets); do not apply registry-suggested major downgrades blindly. **Complexity M/L; dependencies:** KN-02, KN-04, KN-05, KN-20, KN-21. **Acceptance / verification:** Clean originating checkout produces an independently installable arm64 build and signed AAB with correct permissions, no dev-only behavior, compatible native libraries and redacted diagnostics. Verify current Play requirements and data safety disclosures; release owner signs off on dependency dispositions and third-party notices.
-
-### KN-20 · Host checks leave the launch-critical integration surface untested — High
-
-**Evidence / current:** `package.json:10–14` exposes only Node tests and typecheck for host validation. For example, `tests/schema.test.ts` checks migrations/constraints using Node SQLite; `tests/approval.test.ts`, `tests/outbound.test.ts` and `tests/payload.test.ts` exercise pure approval/recorder/payload code. The “temporary-style” schema check is not a native flow. The Green suite did not detect the observed Regenerate defect. There is no tracked app E2E/visual runner, release CI, representative quality corpus or published physical-device comparison. `docs/TESTING_ANDROID.md:124–148,172–205` defines a useful manual baseline. No default hosted crash reporting is a reasonable privacy choice; `app/_layout.tsx:69–85,189–192` and widespread swallowed errors leave local failure attribution weak.
-
-**Expected / root / impact:** Launch claims need automated app-level regressions, native integration and repeatable device evidence. Passing the host test suite does not establish SQLCipher key recovery, document/PDF/OCR/voice, provider policy, device resources or accessibility. No measured end-to-end confidence for abnormal paths.
-
-**Remediation:** Add named release gates FR-01–18, one release-APK smoke suite, hermetic native SQLite/policy/failure tests, synthetic RAG corpus and dual-theme fixture snapshots. Track crash, job and migration codes locally with caps; permit explicit redacted diagnostic export. Avoid introducing default telemetry merely to satisfy observability. **Complexity L; dependencies:** start alongside P0, final gate after KN-01–19. **Acceptance / verification:** CI runs types, host tests, lint and a clean signed-candidate build; physical release matrix records exact artifact/model hashes, outcomes, screenshot and network evidence, bounded metrics and exclusions. Each P0 has an app-level regression test.
-
-### KN-21 · Documentation mixes product intent, historic evidence and current behavior — Medium
-
-**Evidence / current:** `README.md:76–79,99–124` cites 80 tests and broad guarantees; measured here: 131 tests, and privacy/data guarantees have documented blockers. `PRORJECT_OVERVIEW.md:7,84–96,117–126` uses stale paths and aggregates FR coverage; developer `README.md:7,19–28` and `ROADMAP.md:3` still describe M1 in development and candidate technologies. `app/about.tsx:54` describes OCR/offline voice as planned despite implementation, while `app/privacy-policy.tsx:10–14` makes an unsupported zero-socket and paired-LAN claim. Spec `DESIGN.md:26–69,73` and design bundle `knoveliq_design_system.md:28–69` disagree on accessibility token revisions.
-
-**Expected / root / impact:** The product spec owns requirements; implementation notes should state observed behavior, supported release scope and what evidence is current. Overstating privacy capabilities puts user trust at risk. Broken links and stale package decisions slow maintenance.
-
-**Remediation:** Maintain one status/verification ledger keyed by feature gate, artifact and platform; reconcile notices and consent language after KN-01–05, document candidate vs adopted storage/JS exact vector strategy, and record approved brand/token changes separately from the read-only mockups. **Complexity S/M; dependencies:** KN-01–05, KN-17, KN-19, KN-20. **Acceptance / verification:** Every release-facing promise maps to a testable invariant or explicit limitation; link/status check and review by engineering/privacy/design owners pass.
+### KA-01 · Restricted memory and persona text can enter unrestricted persisted answers — High (latent)
+
+- **Files:** `src/features/chats/useChatSession.ts:73-75,120-121,268-275,300-313`; `src/rag/citations.ts:5-7`; `src/database/repositories.ts:751-790`.
+- **Current:** Local generation always receives `personaRef.current?.body` and every memory body, regardless of their `restricted` flag. The final answer’s `restricted` value is computed only from retrieved evidence. Personas and memories default to `restricted = 1`.
+- **Expected:** A derivative inherits the strongest restriction from every input supplied to the model, not only from retrieved documents.
+- **Evidence:** Confirmed in source. `buildPrompt` interpolates both values (`useChatSession.ts:268-275`); `answerRestriction` sees only evidence (`citations.ts:5-7`).
+- **Root cause:** Provenance is conflated with citation/evidence rather than recorded as input lineage.
+- **Impact:** An answer containing private memory/persona text is stored as unrestricted, then becomes eligible for a future remote payload, branch, note, or export. Latent while providers are disabled; a release blocker for FR-13/FR-14.
+- **Recommended solution:** Classify persona/memory text per input, mark the answer restricted if any non-public input was used, and persist lineage alongside the message. Re-evaluate at payload time.
+- **Alternatives:** Conservative default — treat any answer generated with restricted memory/persona as restricted until a clean remote session is started. Lower utility, easier to verify.
+- **Complexity:** M. **Dependencies:** KA-02, KA-08.
+- **Acceptance:** Policy and app tests prove restricted memory/persona cannot appear in an outbound payload, including branched/restored/legacy history.
+- **Verification:** Synthetic restricted memory + persona, local answer, then attempt an approved remote continuation with a recording transport; assert exclusion.
+
+### KA-02 · Remote consent, destination and mode are not one enforceable boundary — High (latent release blocker)
+
+- **Files:** `src/privacy/gateway.ts:35-63`; `src/privacy/approval.ts:5-24`; `src/privacy/endpoint.ts:9-18`; `src/features/chats/useChatSession.ts:353-456`; `app/provideradd.tsx:82-122`; `src/models/downloader.ts:38-87`; `app/_layout.tsx:69`.
+- **Current:** The gateway stores only a snapshot Boolean (`sealed`) and validates any HTTPS URL. It has no Home/Open distinction and no configured-server host check. Pending consent fixes endpoint/body, but `approveSend` re-reads the provider config and API key from the current vault (`:401-406`) without proving they match the previewed provider. One module-global approval slot serves every request. Model downloads bypass the gateway (recorded only after the fact).
+- **Expected:** A typed, default-deny destination snapshot bound to mode, provider revision, endpoint, body digest, scope and expiry. Home must enforce the user’s configured private host. Downloads should be a separate explicit capability, not a side effect of provider mode.
+- **Evidence:** Confirmed in source. Endpoint validation rejects credentials, public HTTP and redirects, which is positive; it does not restrict cloud hosts or bind mode.
+- **Root cause:** Policy is a Boolean plus a UI decision, not a request-scoped authorization object.
+- **Impact:** A changed provider/key between preview and send can authorize the wrong destination; Home can point at an arbitrary HTTPS host; a concurrent request can consume another’s approval; model downloads are not consistently auditable as the network capability they are. All latent while `LOCAL_ONLY_PILOT` is true.
+- **Recommended solution:** Persist a single-use approval record containing mode, canonical endpoint, provider config revision, payload digest and expiry; refuse if any value changed; enforce Home host allow-list at transport; keep downloads as a separate, visibly labelled capability.
+- **Alternatives:** Keep providers disabled for the first release and remove FR-13 from the launch contract explicitly. If remote is required, implement the typed boundary first.
+- **Complexity:** L. **Dependencies:** KA-01, KA-07, KA-16.
+- **Acceptance:** Controlled-endpoint tests cover mode change, config/key change, endpoint change, expiry, concurrent consumption, Home destination mismatch, and a successful exact payload.
+- **Verification:** Mock/recording transport; assert exact body equality and zero transfer on every denial path.
+
+### KA-03 · Share-sheet import bypasses review and privacy; collection placement is best-effort — High (latent)
+
+- **Files:** `app/_layout.tsx:40-61`; `src/features/library/share.ts:10-28`; `src/features/library/useLibrary.ts:127-171`; `app/(workspace)/library.tsx:190-202`.
+- **Current:** Picker import goes through a review sheet. Shared import reads the first file and imports it directly with `localOnly: false`, without review or collection choice. `confirmImport` adds collection membership in a separate call with `.catch(() => undefined)`, so a private collection membership can silently fail after the document is already committed as public.
+- **Expected:** Every import entry point offers the same review/privacy decision, and effective privacy is atomic with the import. A failed private placement must fail the import or force the document to local-only.
+- **Evidence:** Confirmed in source. `share.ts:19` hardcodes `localOnly: false`; `useLibrary.ts:148` swallows membership failure.
+- **Root cause:** Import and privacy placement are two independent commits; share is a faster but less safe path.
+- **Impact:** Private content can become eligible for remote inclusion when providers return; users may not know a shared file skipped review. Conservative default is currently protected only by the sealed pilot.
+- **Recommended solution:** Route share import through a pending review state (even a compact one), carry local-only/private-collection choice into `importDocument`, and add membership inside that transaction or roll back.
+- **Alternatives:** Reject share import while sealed or mark every shared import local-only until reviewed.
+- **Complexity:** M. **Dependencies:** KA-01, KA-10.
+- **Acceptance:** Shared import shows the same privacy controls; membership failure leaves the document private or the import fails; integration test proves no public derivative of a private collection.
+- **Verification:** Share intent with a TXT fixture into a private collection; inspect document and collection flags.
+
+### KA-04 · A late chat load can replace live messages and stream state — High
+
+- **Files:** `src/features/chats/useChatSession.ts:96-143,572-579`; `app/chat/[id].tsx:151-213`.
+- **Current:** The initial chat/messages effect depends on the whole `workspaceState` object. Any workspace state change (theme, text size, default model, mode) re-runs the effect. The message fetch unconditionally calls `setMessages(rows.map(fromRow))`, even if the user has already appended, streamed, or edited messages.
+- **Expected:** Load messages once per chat identity, then merge or ignore a stale response. In-session state should not be replaced by an older database snapshot.
+- **Evidence:** Confirmed in source. The effect’s dependency array includes `workspaceState` (`:143`); the fetch has only an `active` flag, not a generation/epoch guard (`:572-579`).
+- **Root cause:** UI state and durable state are updated by independent async paths with no turn/epoch ownership.
+- **Impact:** Changing theme/model while a chat is open can reset the visible thread, duplicate optimistic turns, or interrupt a streaming answer; the user may see a different history from what was persisted. This is the same class as the previously observed Regenerate duplication.
+- **Recommended solution:** Key the load by chat ID and a session epoch; ignore loads started before the current epoch; merge by stable message IDs; keep a single mutation queue/reconciliation path.
+- **Alternatives:** Disable the in-session settings that trigger `workspaceState` changes until reload; simpler but still leaves the race on cold navigation.
+- **Complexity:** M. **Dependencies:** KA-14.
+- **Acceptance:** Rapid send + theme/model change + force-stop/reopen preserves exactly one ordered thread with no lost or duplicated turns.
+- **Verification:** Native instrumentation/fault injection around the message query; assert UI and DB order after each action.
+
+### KA-05 · Stop does not cancel retrieval or model preparation — Medium
+
+- **Files:** `src/features/chats/useChatSession.ts:286-288,326-390,472-474`; `src/chat/orchestrator.ts:27-44`; `src/engines/llm.ts:38-49,64-94`.
+- **Current:** `send` marks streaming, performs query embedding, retrieval, and `ensureLoaded`, and only then creates the `AbortController`. Stop during “Thinking…”/loading aborts nothing. `generate` also does not reject an already-aborted signal.
+- **Expected:** Cancellation is available from queue entry, covers retrieval/load/generation, and releases acquired resources.
+- **Evidence:** Confirmed in source. The Stop control is visible while `streaming` is true, but `abortRef` is null during preparation.
+- **Root cause:** Per-hook cancellation is narrower than the actual job.
+- **Impact:** Stop appears broken on slow devices or large libraries; work continues and may later mutate UI/DB after the user stopped.
+- **Recommended solution:** Create the controller at job admission; pass its signal to gate acquisition, embedding, retrieval, load and generation; check before each stage; await cleanup.
+- **Alternatives:** Hide Stop until generation begins and label the earlier phase non-cancellable; honest but poor UX.
+- **Complexity:** M. **Dependencies:** KA-06.
+- **Acceptance:** Stop works while queued, loading, retrieving and decoding, and no completion lands after cancellation.
+- **Verification:** Native test with an artificial slow gate and slow load.
+
+### KA-06 · The AI Resource Manager does not own native handles — High
+
+- **Files:** `src/resources/gate.ts:8-40`; `src/engines/llm.ts:30-49,53-127`; `src/chat/orchestrator.ts:29-40`; `src/rag/indexer.ts:29-50`; `src/features/chats/useChatSession.ts:145-148,253,534-541`; `src/features/benchmark/generation.ts:26-66`; `app/compare.tsx:66-92`; `src/features/voice/transcribe.ts:20-59`; `src/features/models/useModels.ts:74-83`.
+- **Current:** The gate is used for query embedding and indexing only. Chat generation, benchmark, comparison, Whisper and OCR bypass it. `llmEngine` keeps process-global generation/embedding handles. `load` releases the old handle before attempting the new one and leaves the module variable pointing at the released context if the new load fails. Chat unmount unloads the global generation handle; removing the active model does not unload it.
+- **Expected:** One lease owner for every heavyweight job and native handle, with admission, priority, cancellation, pressure handling and cleanup.
+- **Evidence:** Confirmed in source. `load` (`llm.ts:38-49`) assigns only after success; `generation` is not cleared on failure. No gate call exists in benchmark/compare/STT/OCR.
+- **Root cause:** Per-screen hooks and module globals substitute for a runtime service.
+- **Impact:** Concurrent screens can race on one handle; a failed switch can leave a dead context; memory/power are not released deterministically; removing a model during generation can break the next call.
+- **Recommended solution:** Introduce a small runtime service owning one heavyweight lease initially: job records, abort/cleanup, explicit context state, pressure handling, safe load/replace/unload, and search-only fallback. Keep the existing adapters and token batching.
+- **Alternatives:** Serialize by UI navigation (one AI screen at a time) as a short-term containment; still needs handle cleanup correctness.
+- **Complexity:** L. **Dependencies:** KA-05, KA-07, KA-09.
+- **Acceptance:** No two jobs use a handle concurrently; failed loads release the old handle or keep it valid; remove/switch/unload cannot leave a stale context; cancellation frees native resources.
+- **Verification:** Repeated load/unload/switch cycles on a physical mid-range device with RSS and crash monitoring.
+
+### KA-07 · Vault/key discovery and wipe are not fail-closed — High
+
+- **Files:** `src/database/open.ts:11-20,24-54,78-113`; `src/database/vaults.ts:24-46,85-119`; `src/features/workspace/state.tsx:131-167`; `app/deletedata.tsx:36-51`; `app/_layout.tsx:100-111`.
+- **Current:** `readKey` creates and stores a new random key whenever SecureStore has no entry, before checking whether a database already exists. If the key entry was lost, the existing DB can no longer open and the only offered recovery is a wipe. `readRegistry` conflates a read error with “no registry”; `ensureRegistry` then writes a fresh default and can orphan existing vault databases. `wipeWorkspace` catches registry/file/cache failures; `deleteVault` and `clearVaults` swallow deletion errors. The UI navigates to Welcome after an attempted wipe.
+- **Expected:** Distinguish first-run key creation from missing-key recovery; preserve the registry on transient read failure; make wipe observable, retryable and truthful; never present a partial wipe as success.
+- **Evidence:** Confirmed in source. Vault creation/switching/deletion are frozen in the pilot, which limits exposure but does not make the code correct.
+- **Root cause:** The keyed registry is treated as best-effort metadata rather than the root of the data lifecycle.
+- **Impact:** Data loss or apparent loss after SecureStore/registry failure; orphaned encrypted databases; users may believe all data is erased when some remains.
+- **Recommended solution:** On existing DB with missing key, fail into a distinct recovery state (not a new key). Treat registry read failure as an error, never as absence. Make wipe a journaled job that reports each artifact category; retry failed categories; only show complete when the verification pass succeeds.
+- **Alternatives:** Single-vault build for the first release, with the same fail-closed key semantics. Lower scope, easier verification.
+- **Complexity:** L. **Dependencies:** KA-06, KA-08.
+- **Acceptance:** Missing key, corrupt registry, disk-full and interrupted wipe produce distinct visible states; no existing DB is silently inaccessible or orphaned.
+- **Verification:** Fault-inject SecureStore and file deletion on an authorized build; inspect DB/model/cache artifacts after restart.
+
+### KA-08 · Backup/restore and portable export are incomplete or misleading — High (latent)
+
+- **Files:** `src/features/backup/backup.ts:33-74,76-158`; `src/features/backup/model.ts:41-49`; `src/features/backup/crypto.ts:60-112`; `app/backupexport.tsx:40-174`; `app/privacy-policy.tsx:22`; `src/database/repositories.ts:221-222`; `src/database/schema.ts:397-402,409-414`.
+- **Current:** In-place restore is disabled by the pilot. Backup collection reads whole tables and base64-encodes originals in memory. Restore does not validate row fields, does not restore branch source columns, replaces content before proving the archive is complete, and rebuilds search separately. Workspace JSON/Markdown export uses UI-capped queries: 200 documents (`documentStatusQuery`) and 100 chats (`chatListQuery`). The privacy policy promises a “full archive”.
+- **Expected:** A coherent, versioned snapshot with deep validation, size limits, branch/provenance preservation, staged restore, and either full export or an explicit, disclosed subset.
+- **Evidence:** Confirmed in source. `isBackup` checks only that table containers are arrays. Export limits are visible in the SQL.
+- **Root cause:** Backup is a convenience feature layered on capped UI reads, not a first-class data lifecycle.
+- **Impact:** Silent truncation; memory pressure on large libraries; when restore is re-enabled, a malformed or partial archive can replace working content with incompletely indexed data.
+- **Recommended solution:** Version the archive, validate with limits before reading, snapshot consistently, stage and validate before replacement, preserve branch/provenance fields, and use uncapped snapshot queries for export with honest scope labels.
+- **Alternatives:** Keep restore disabled for launch and label export as a capped portable subset. Simpler, but must be explicit.
+- **Complexity:** L. **Dependencies:** KA-07, KA-10.
+- **Acceptance:** Multi-vault fixture with revisions/branches round-trips exactly or fails without touching current data; oversized/malformed/wrong-passphrase archives are rejected before mutation; export counts match advertised scope beyond 100 chats/200 documents.
+- **Verification:** Host + native round-trip and failure injection.
+
+### KA-09 · Model install state trusts filenames, not verified bytes — High
+
+- **Files:** `src/models/downloader.ts:25-28,38-87`; `src/features/models/reconcile.ts:5-25`; `src/features/models/useModels.ts:28-39,74-83`; `src/models/catalog.ts:20-78`.
+- **Current:** `isInstalled` means “file exists and size > 0”. `reconcileModels` treats a present file as installed and writes the catalog SHA-256 into the DB without re-verifying the file. `downloadModel` returns early if the final file exists. A network failure can leave a `.part` file until the next attempt. Removing a model deletes its file/DB row without unloading the native context.
+- **Expected:** Discover → download → verify digest/size → atomically publish → installed. Corrupt or interrupted artifacts are quarantined, never loadable. Removal coordinates unload.
+- **Evidence:** Confirmed in source. The download path does verify digest/size before moving the staged file; the install/readiness path does not.
+- **Root cause:** Presence is used as a proxy for verified identity.
+- **Impact:** A corrupted or partial model can be shown as installed and handed to `llama.rn`/Whisper, causing load failures or crashes; a removed active model can leave a context reading a deleted file.
+- **Recommended solution:** One serialized artifact state machine per model, deep verification on reconcile, quarantine on mismatch, recoverable partial cleanup, and engine unload before removal.
+- **Alternatives:** Verify on every launch (slower but simpler) and hide installed state until verified.
+- **Complexity:** M. **Dependencies:** KA-06.
+- **Acceptance:** Corrupt/short/partial files never appear loadable; process death during download/verify is recoverable; removing/installing an active model is safe.
+- **Verification:** Inject checksum mismatch, truncated file, interrupted download, low disk and removal during load on a physical device.
+
+### KA-10 · Import identity, membership and derivative deletion are not one lifecycle — Medium
+
+- **Files:** `src/database/repositories.ts:164-208,321-323`; `src/features/library/useLibrary.ts:127-171`; `src/database/schema.ts:52-63,81-103`.
+- **Current:** Same-name imports become revisions of the existing document; same-hash imports under another name are rejected as duplicates (historical hashes included); collection membership is a separate best-effort write; deleting a document leaves persisted evidence excerpts inside messages (JSON `evidence`/`retrieved`) and chat scope rows cascade away.
+- **Expected:** Explicit replace-vs-import on name collisions, atomic privacy/membership publish, and a disclosed/available state for citations derived from deleted sources.
+- **Evidence:** Confirmed in source. `importDocument:167-179`; `useLibrary:148`; `messages` evidence is JSON.
+- **Root cause:** Filename is used as durable identity; derivatives are not tracked as references.
+- **Impact:** An unrelated same-name file can replace a document; a deliberate re-import of historical content can be blocked; deleted-source excerpts remain readable in chat and export.
+- **Recommended solution:** Confirm replacement explicitly, distinguish content identity from display name, include membership in the import transaction, and offer targeted derivative removal or an “unavailable source” state.
+- **Complexity:** M. **Dependencies:** KA-03, KA-08.
+- **Acceptance:** Import policy is deterministic and visible; a private collection cannot lose privacy on a failed write; deleting a source explains and controls retained excerpts.
+- **Verification:** Host schema tests plus native import/delete flows.
+
+### KA-11 · PDF extracted-text pages and citation excerpts are not truthful — High
+
+- **Files:** `src/features/library/document-parts.ts:1-22`; `src/features/library/useDocument.ts:19-27`; `app/document/[id].tsx:126,190-202`; `src/rag/chunker.ts:29-34,54-78`; `src/rag/search.ts:97-111`; `src/rag/excerpt.ts:5-32`.
+- **Current:** The extracted-text viewer splits the body into fixed 1,400-character parts and labels them “PASSAGE n” and “p. n”, where `n` is the part index, not the source page. Imported `[Page N]` markers are rendered inline. Chunk text prepends overlap from the previous chunk while keeping the new chunk’s locator, so an excerpt can begin in the overlap and duplicate text.
+- **Expected:** A passage shows its real page/section; internal markers are not reading content; an evidence excerpt is a contiguous body span with exact start/end.
+- **Evidence:** **Observed** on the installed APK. Opening `Week_01.pdf` displayed “Passage 1 of 14” and “p. 1”, but the passage contained page 1 and page 2 content (`[Page 1] … [Page 2] …`). Knowledge Search displayed a duplicated sentence: “In modern introductory AI, the rational-agent viewpoint is especially useful: an agent receives information / In modern introductory AI, …”.
+- **Root cause:** Character windowing is presented as pagination; chunk overlap is not accounted for when excerpting or locating.
+- **Impact:** Users and citations can point to the wrong page; evidence looks corrupted/duplicated; claim verification is harder.
+- **Recommended solution:** Store/import page or section metadata separately, render it as navigation rather than body text, generate excerpts from the intersection of the requested chunk span with the body (never the overlap prefix), and persist exact excerpt start/end.
+- **Alternatives:** Hide the extracted-text page label until real page mapping exists; show “Passage” only.
+- **Complexity:** M. **Dependencies:** KA-12.
+- **Acceptance:** A known multipage PDF opens at the cited page, the extracted view does not claim a false page, and excerpts are contiguous and non-duplicated.
+- **Verification:** Fixture with repeated text, overlap, blank pages and revision changes; compare visible page/excerpt with the source PDF.
+
+### KA-12 · Retrieval and grounding quality are uncalibrated — High
+
+- **Files:** `src/rag/search.ts:12-13,77`; `src/rag/vector.ts:1-3`; `src/rag/sufficiency.ts:10-21`; `src/rag/citations.ts:9-29`; `src/chat/prompt.ts:11-19`; `app/chat/[id].tsx:396-447`.
+- **Current:** Evidence is considered sufficient if any content term appears in an excerpt or a vector similarity reaches 0.45. Citation validation checks labels only. Documents-only abstention runs before prompt fitting. There is no labelled corpus, recall@k, unsupported-answer rate, or entailment check. The UI distinguishes cited from retrieved sources, which is valuable.
+- **Expected:** Measured retrieval and answer support on a representative corpus; explicit unsupported-answer accounting; abstention based on evidence support, not presence.
+- **Evidence:** Confirmed in source. The threshold values are constants with no calibration artifact; tests cover mechanics, not quality.
+- **Root cause:** Quality is asserted qualitatively rather than measured.
+- **Impact:** Plausible-looking answers can be unsupported; retrieved-source footers prevent false citation claims but do not prove entailment. Product targets remain targets.
+- **Recommended solution:** Build the synthetic/labelled corpus, measure keyword/semantic/hybrid recall@k and locator correctness, then measure answer support. Keep thresholds configurable by corpus. Add an extractive fallback for documents-only mode when generation is weak.
+- **Alternatives:** Restrict documents-only chat to extractive answers until a corpus passes; simple and truthful.
+- **Complexity:** L. **Dependencies:** KA-11, KA-15.
+- **Acceptance:** Report recall@k, locator/excerpt correctness, unsupported-answer rate and denominators separately; no quality claim without measured evidence.
+- **Verification:** Versioned corpus + runner; evaluate multiple models.
+
+### KA-13 · Scope editing loses authored intent and can widen retrieval — High
+
+- **Files:** `app/chat/[id].tsx:527-607`; `src/features/chats/useChatSession.ts:564-568`; `src/database/repositories.ts:465-488`.
+- **Current:** The scope sheet reconstructs selected collections by testing whether any expanded document ID overlaps; it then saves every expanded document as a direct document selection plus the collection IDs. Authored “this collection” intent becomes a materialized snapshot. Save errors are swallowed, and the UI reports success.
+- **Expected:** Load the authored scope, present collection vs direct-document selections faithfully, and save exactly what the user selected.
+- **Evidence:** Confirmed in source. `:562-564` derives collections; `:583,604-605` materializes `direct`. `setScope` catches.
+- **Impact:** A chat can retrieve more than intended; new collection members are not picked up; scope drifts after restart. A privacy/scope bug, not just UX.
+- **Recommended solution:** Load authored scope entries, compute expansion separately for preview, save the explicit entries, surface errors, and test overlapping collections.
+- **Alternatives:** Store only expanded document IDs and label the chat that way; simpler but should be explicit.
+- **Complexity:** M. **Dependencies:** KA-10.
+- **Acceptance:** Reopening a chat preserves exactly the authored selection; two overlapping collections never gain membership through scope editing alone.
+- **Verification:** UI/native test with overlapping collections and restart.
+
+### KA-14 · Chat mutations can report success on failure; branch can copy the whole chat — Medium
+
+- **Files:** `src/features/chats/useChatSession.ts:476-555`; `src/database/repositories.ts:414-433,594-616`.
+- **Current:** `saveAnswerAsNote` swallows a write failure and returns `true`. Rename, pin, archive and `setScope` swallow failures and update UI/state. `branchFrom` passes `message.dbId ?? null`; with `null`, the repository uses `MAX_SAFE_INTEGER`, copying every message, not the intended branch point.
+- **Expected:** Durable results are awaited and surfaced; branching requires a persisted message ID.
+- **Evidence:** Confirmed in source. `:549-555`; `:543-547`; `:414-433`.
+- **Root cause:** Optimistic UI without reconciliation or typed mutation results.
+- **Impact:** Users see a saved note or renamed chat that did not persist; branching from a just-streamed answer can produce a full-chat clone. This is the same family as the previously observed Regenerate defect.
+- **Recommended solution:** Return typed results, disable actions until the message is persisted, and branch by stable ID. Show actionable failures.
+- **Alternatives:** Flush writes before enabling actions; acceptable short-term.
+- **Complexity:** M. **Dependencies:** KA-04.
+- **Acceptance:** Every visible success has a durable row after restart; branch contains exactly the messages up to the chosen point.
+- **Verification:** Fault injection at each write + force-stop/reopen.
+
+### KA-15 · Accessibility tokens and controls fail the stated bar — High (FR-17)
+
+- **Files:** `src/theme/index.tsx:64,100`; `src/components/atelier.tsx:240-254`; `src/components/shell.tsx:356-368,388`; `app/appearance.tsx:134`; `app/accessibility.tsx`; `app/docsummary.tsx:139`; `app/knowledge-search.tsx:114`; `app/(workspace)/models.tsx:217-219`; `app/chat/[id].tsx:646-648`.
+- **Current:** `textMuted` is `#8E8699` on light and `#7D758C` on dark, used for placeholders and metadata. Measured WCAG contrast: 3.24:1 on ivory, 2.99:1 on linen; 4.48:1 on dark background, 3.96:1 on dark container. Several controls are 36–44 dp tall: filter chips (36), reading-size chips (40), depth chips (44), model/provider buttons (44), stop pill (36), chat icon actions (40). The shared `Dialog` always uses `animationType="slide"` and does not consult reduce-motion.
+- **Expected:** 4.5:1 normal text, 3:1 large text, 48 dp hit areas, and reduced-motion respected by sheets.
+- **Evidence:** Contrast computed from the implemented tokens. Dimensions read from styles. Some controls have `hitSlop`, which can enlarge effective area but does not guarantee 48 dp; node bounds are the safer acceptance measure.
+- **Root cause:** Decorative muted role reused for informational text; visual size treated as hit size; motion preference applied only to the Gem/shimmer.
+- **Impact:** Low-vision users may not read metadata; motor-impaired users face small targets; vestibular users still get slide animation. This gates FR-17.
+- **Recommended solution:** Add semantic control/focus roles, raise muted contrast to at least the developer DESIGN values, enforce 48 dp, and route sheet animation through the motion preference. Reconcile `DESIGN.md` and the design bundle.
+- **Alternatives:** Use the developer DESIGN.md muted values (`#70677B` light, `#A098AC` dark) as the accessibility floor.
+- **Complexity:** M. **Dependencies:** KA-18.
+- **Acceptance:** Measured contrast and effective hit areas pass on both themes at 360–390 dp and largest text; sheet motion respects reduce-motion.
+- **Verification:** TalkBack traversal, contrast measurement on actual surfaces, hierarchy bounds, 200% font scale, reduce-motion on.
+
+### KA-16 · The Android artifact is release-like, not store-ready — High
+
+- **Files:** `android/app/build.gradle:97-118`; `android/gradle.properties:32,37,44,46,79-81`; `app.json:13-24,54-63`; `package.json`; repository root.
+- **Current:** The generated release variant signs with the debug keystore. R8/minify is enabled. The installed manifest requests only `INTERNET` and `READ_EXTERNAL_STORAGE` (maxSdk 32); `RECORD_AUDIO` and `SYSTEM_ALERT_WINDOW` are removed, which is good. The share intent filter accepts `*/*`. `android/` is gitignored and generated; there is no tracked CI, EAS config, signing setup, license file or SBOM. `npx expo install --check` reports nine version mismatches; `npm audit --omit=dev` reports seven moderate advisories (zero high/critical), mostly transitive.
+- **Expected:** A reproducible clean-prebuild, release-signed AAB/APK pipeline with pinned compatible dependencies, a dependency/license disposition, narrow intents, and retained native configuration.
+- **Evidence:** Observed installed package/version and permissions; confirmed Gradle signing/minify and dependency-check results. The APK is 133,099,270 bytes; ABI composition was not inspected.
+- **Root cause:** Local, incremental release process rather than a release pipeline.
+- **Impact:** The artifact cannot be published; debug signing is unacceptable; dependency drift can cause runtime/native mismatches; `*/*` shares the app as a target for unrelated files.
+- **Recommended solution:** Add a clean prebuild + signed release CI, managed versioning, internal/release profiles, a reviewed permission/intent set, dependency pins, lockfile verification, license/notice files, and an SBOM.
+- **Alternatives:** EAS Build with a managed release profile if the project accepts Expo’s hosted build path.
+- **Complexity:** L. **Dependencies:** KA-02, KA-17.
+- **Acceptance:** A fresh checkout produces an independently installable arm64 build and signed AAB; permissions/intents are justified; dependency dispositions recorded.
+- **Verification:** Clean-room build, `apksigner verify`, manifest inspection, dependency audit review.
+
+### KA-17 · Testing stops at host logic; launch-critical integration is untested — High
+
+- **Files:** `package.json:10-14`; `tests/`; `docs/TESTING_ANDROID.md`.
+- **Current:** `npm run typecheck` passes and `npm test` runs 171 Node host tests across schema, import, retrieval, payload, approval, backup crypto, revisions, vector SQL and UI helpers. There is no app E2E, native integration suite, network/security test, visual regression, performance gate or CI.
+- **Expected:** Release-gate tests for the actual artifact: chat lifecycle, import/share/privacy, model lifecycle, native SQLCipher/vector, provider policy, delete-all, backup/restore, and accessibility.
+- **Evidence:** Commands run in this audit: typecheck passed; 171 tests passed. A limited device pass verified Home/Settings/Privacy/Knowledge Search/Library/PDF; it did not exercise cold onboarding, model download, generation, backup, vault switching, OCR/voice or destructive flows.
+- **Root cause:** Host tests cover pure logic well, but no automation owns the native/app boundary.
+- **Impact:** Defects such as Regenerate duplication and the late-load clobber survive a green suite; release confidence is not measurable.
+- **Recommended solution:** Add a release-APK smoke suite, hermetic native tests for SQLCipher/vectors/policy, a synthetic RAG corpus, dual-theme snapshots and a physical-device matrix. Keep local-only diagnostics; do not add default telemetry.
+- **Alternatives:** Start with one scripted release smoke path (import → search → document → restart) and expand.
+- **Complexity:** L. **Dependencies:** starts with P0; final gate after KA-01–16.
+- **Acceptance:** CI runs types, host tests, lint and a signed candidate build; each P0 has an app-level regression; physical release evidence is recorded.
+- **Verification:** Run the suite from a clean checkout and on a physical device.
+
+### KA-18 · Documentation and user-facing claims drift from behavior — Medium
+
+- **Files:** `README.md`; `PRORJECT_OVERVIEW.md`; `docs/Knoveliq_Developer_Docs/docs/ROADMAP.md:3`; `docs/Knoveliq_Developer_Docs/docs/DESIGN.md:26-69`; `docs/knoveliq_ui_ux_design_system/knoveliq_design_system.md:28-73`; `app/privacy-policy.tsx:22`; `app/about.tsx:54`; `app/settings.tsx:33-37`; `src/theme/index.tsx:11-15`.
+- **Current:** ROADMAP still says “M1 in development”. README and PRORJECT describe broad guarantees that the audit qualifies. `DESIGN.md` uses muted colors `#70677B`/`#A098AC`; the design bundle and implementation use `#8E8699`/`#7D758C`. The privacy policy promises a “full archive” though export is capped. About says OCR/offline voice are planned although both are implemented; it also groups device sync/iOS as planned, which is correct. Settings/appearance call the sizes “Compact/Standard/Large” in one place and “Regular/Large/Larger” in another.
+- **Expected:** One status/verification ledger keyed by feature gate and artifact; release-facing claims map to a testable invariant or an explicit limitation.
+- **Evidence:** Confirmed by reading docs and screens; observed Settings shows “System · Compact”.
+- **Root cause:** Narrative docs evolve separately from implementation and from the design bundle.
+- **Impact:** Trust and maintenance cost; privacy claims can overpromise; readers cannot tell implemented vs verified.
+- **Recommended solution:** Reconcile tokens, status and capability labels; publish a verification ledger; mark deferred features consistently.
+- **Complexity:** S/M. **Dependencies:** KA-01–05, KA-15–17.
+- **Acceptance:** Every release promise maps to a test or limitation; links/status review passes.
+- **Verification:** Doc lint/status review by engineering, design and privacy owners.
+
+### KA-19 · Duplicated and placeholder surfaces create friction — Medium
+
+- **Files:** `app/settings.tsx:123,146`; `app/workspaces.tsx:79-97`; `app/devicesync.tsx`; `app/voicesettings.tsx:20`; `app/(workspace)/models.tsx:75-111`; `app/(workspace)/index.tsx:100-105`.
+- **Current:** Settings exposes both “App lock” and “Vault PIN” routes to the same lock lifecycle. “Workspaces” is reachable though switching/creation are frozen. “Device sync” and “Voice playback” are planned placeholder routes. The Models “Providers” tab contains model setup, catalog, downloads, resource manager and benchmark links regardless of pilot state. Home still offers a workspace switcher that leads to a read-only screen.
+- **Expected:** One lock entry path, and deferred surfaces hidden or explicitly marked.
+- **Evidence:** Observed Settings; confirmed routes.
+- **Root cause:** Features were added incrementally without a navigation contract.
+- **Impact:** Dead ends and duplicated settings make users unsure what is active.
+- **Recommended solution:** Consolidate lock settings, gate/hide deferred routes from the release path, and keep placeholders in a clearly labelled “planned” area.
+- **Complexity:** S/M. **Dependencies:** KA-18.
+- **Acceptance:** No duplicate destructive/auth path; no route promises unavailable behavior without a label.
+- **Verification:** Route inventory + reachability matrix.
+
+### KA-20 · The Home mode badge can disagree with effective policy — Medium
+
+- **Files:** `app/(workspace)/index.tsx:73,146-155`; `app/settings.tsx:81,147`; `src/features/workspace/state.tsx:40,53,102-105`; `app/_layout.tsx:69`.
+- **Current:** `configureGateway` forces sealed under the pilot, and Settings shows “Sealed · local-only”, but Home derives its pill from persisted `state.mode`. If a legacy workspace has `mode = cloud/home`, Home can display “Open”/“Home network” while requests are still sealed. The mode dialog hides those options but the persisted value remains.
+- **Expected:** UI displays the effective mode, not the stored preference, whenever policy overrides it.
+- **Evidence:** Confirmed in source. Settings computes `effectiveMode`; Home does not.
+- **Root cause:** Stored preference and effective policy are separate values with no shared presenter.
+- **Impact:** A privacy label can misstate where answers run. This is exactly the kind of reassurance/behavior mismatch the product forbids.
+- **Recommended solution:** Derive one `effectiveMode` for all surfaces and show the pilot override explicitly; normalize or clear legacy remote mode on launch.
+- **Alternatives:** Force `mode` to sealed during pilot load and preserve the previous choice separately.
+- **Complexity:** S. **Dependencies:** KA-02.
+- **Acceptance:** Every mode label equals the gateway’s effective policy.
+- **Verification:** Seed a legacy `cloud` preference and compare Home, Settings, Chat and Privacy.
+
+### KA-21 · Knowledge Search can silently lose semantic retrieval on fast input — Medium
+
+- **Files:** `src/features/library/useKnowledgeSearch.ts:28-80`; `src/resources/gate.ts:8-13`.
+- **Current:** Each query effect uses the fixed gate owner `knowledge-search` and does not abort an in-flight retrieval. A new query can race the old holder; `acquireGate` rejects “already holds”, the embedding is skipped, and results come back keyword-only. The engine label is honest (`keyword`), but the user’s semantic search silently degrades.
+- **Expected:** Cancel obsolete searches and either reuse or queue the embedding job; never fail silently due to self-contention.
+- **Evidence:** Confirmed in source.
+- **Root cause:** A hook-local lifecycle is mapped onto a global gate with a constant owner.
+- **Impact:** Inconsistent results while typing; the user cannot tell whether semantic retrieval ran.
+- **Recommended solution:** Use a per-request owner, abort the previous controller, debounce before gate acquisition, and surface a “semantic unavailable” state when appropriate.
+- **Alternatives:** Skip embedding for queries within a short debounce window.
+- **Complexity:** S/M. **Dependencies:** KA-06.
+- **Acceptance:** Rapid typing produces one current result, no self-deadlock, and an accurate engine label.
+- **Verification:** Instrument gate acquisitions and query completions.
+
+### KA-22 · Library document actions are long-press-only and the overview is partial — Medium
+
+- **Files:** `app/(workspace)/library.tsx:108-125,139-161`.
+- **Current:** The document menu (details, revisions, privacy, reindex, delete) is opened only by a 400 ms long-press on a row. There is no visible affordance; the row’s accessibility label is only the document name. The “Recently added” section renders `documents.slice(0, 4)`.
+- **Expected:** A visible, labelled action affordance and a clear path to all documents.
+- **Evidence:** Confirmed in source; the “All documents” link exists, which mitigates the partial list.
+- **Root cause:** Interaction was optimized for a visual mock rather than discoverability.
+- **Impact:** Users may never find privacy/reindex/delete; screen-reader users cannot discover the menu.
+- **Recommended solution:** Add a row menu button with an accessibility label/hint, or use a visible overflow icon; keep long-press as a shortcut.
+- **Complexity:** S. **Dependencies:** KA-15.
+- **Acceptance:** Every document action is reachable via a visible, labelled control in both themes and with TalkBack.
+- **Verification:** Touch + screen-reader walkthrough.
+
+### KA-23 · The PIN is a convenience lock with fast hashing and volatile throttling — Medium
+
+- **Files:** `src/features/lock/lock.ts:7-33`; `src/features/lock/throttle.ts:1-15`; `src/components/lock-gate.tsx:44-69,124-159`; `app/applock.tsx:71-73`.
+- **Current:** The PIN is stored as `SHA-256(salt:pin)` in SecureStore. Throttling is React state (`failures`, `blockedUntil`) and resets on restart. The lock fails closed if state cannot be read, which is positive. Disabling biometric unlock does not require the PIN. The UI correctly calls it a convenience lock and does not claim key encryption.
+- **Expected:** A slow KDF, durable throttling, and reauthentication for sensitive lock changes.
+- **Evidence:** Confirmed in source.
+- **Root cause:** A UI barrier is implemented like a session convenience, not an authentication boundary.
+- **Impact:** An attacker with an unlocked device and extraction capability can brute-force a 4-digit PIN; relaunch resets the attempt counter. This is a secondary risk, not a substitute for the SQLCipher key.
+- **Recommended solution:** Use a memory-hard KDF (or platform Keystore gate), persist throttle state with integrity, and require the current PIN to disable biometrics. Keep the truthful “convenience lock” copy.
+- **Alternatives:** Require 6–8 digits by default and document the 4-digit risk.
+- **Complexity:** M. **Dependencies:** KA-07.
+- **Acceptance:** Restart cannot reset the delay; PIN verification is expensive; sensitive changes reauthenticate.
+- **Verification:** Physical-device lock tests including interrupted SecureStore writes.
+
+### KA-24 · Several user-facing labels misdescribe the data they show — Medium
+
+- **Files:** `app/settings.tsx:103-115`; `app/storage.tsx:44-52,87`; `app/privacy.tsx:82-83,106-108`; `src/database/open.ts:40`; `src/privacy/gateway.ts:57`.
+- **Current:** Settings labels device-wide used/total disk as “Workspace total”; Storage correctly says device usage includes other apps. Privacy says the audit log stores only “destination host, provider label, model, truncated digest, outcome and time” and describes it as provider attempts, but the implementation stores the full destination URL and also records successful/failed model downloads. The “Sent” outcome for a download can look like user content was sent. “Device encryption · AES-256 · Hardware keystore” conflates the SQLCipher database cipher with SecureStore key custody.
+- **Expected:** Labels match what is stored/displayed, with downloads distinguished from provider content transfer.
+- **Evidence:** **Observed** on the installed APK. Privacy showed `huggingface.co`, the full model URL, `[Model download]`, a digest and “Sent”/“Failed” entries; Settings showed “Workspace total 2.6 / 10 GB”.
+- **Root cause:** Copy written for one intended source (provider requests) was reused after downloads and host storage were added.
+- **Impact:** Users cannot accurately audit what left the device or how much space the app owns; a privacy promise looks inaccurate.
+- **Recommended solution:** Separate “provider requests” from “model downloads” in the log, use “destination”/URL wording, show the full artifact category, label device storage vs workspace storage, and describe encryption/key custody precisely.
+- **Complexity:** S. **Dependencies:** KA-02, KA-18.
+- **Acceptance:** Copy matches stored fields and actual categories; no absolute claim without evidence.
+- **Verification:** Screenshot/string review against the database schema and outbound recorder.
+
+### KA-25 · Engine utility cleanup can throw on unavailable native modules — Low
+
+- **Files:** `src/engines/llm.ts:123-127`.
+- **Current:** `releaseAllEngines` evaluates `llama()` synchronously inside `Promise.resolve(llama().releaseAllLlama())`. If the native module is unavailable, `llama()` throws before the promise chain, so the `.catch` does not protect the cleanup path.
+- **Expected:** Cleanup is best-effort even when the native module is absent (for example, a JS-only host or a failed native load).
+- **Evidence:** Confirmed in source.
+- **Root cause:** Native resolution is treated as infallible inside a best-effort cleanup helper.
+- **Impact:** Low; affects reset/delete flows on an incomplete build. Wrap the call in a guarded helper.
+- **Recommended solution:** Move `llama()` inside a try/catch or make `releaseAllEngines` check availability first.
+- **Complexity:** S. **Dependencies:** none.
+- **Acceptance:** Reset works when native AI modules are unavailable.
+- **Verification:** Host/unit test with a missing module.
+
+---
 
 ## Feature completeness matrix
 
-Status applies to the **specific workflow in the row**, for the current audit build. “Complete and verified” does not extend to untested device tiers or adjacent features. “Broken” means a required invariant is contradicted by the implementation or observed behavior; it does not imply every use fails.
+Status applies to the specific workflow in the row, on this baseline. “Complete and verified” does not extend to untested devices or adjacent behavior.
 
-| Requirement / feature | Status | Evidence and boundary |
+| Feature / requirement | Status | Evidence and boundary |
 |---|---|---|
-| FR-01 Account-free first run, skip model, ready workspace | Implemented but unverified | Welcome, protected stack and onboarding routes in source; existing onboarded AVD, no fresh profile run. Prior M1 result is historical. |
-| FR-02 Persistent chat create/rename/reopen/delete and ordering | Partially implemented | Schema/repository/UI present; best-effort persistence, caps and fault/restart gaps. KN-07, KN-15. |
-| FR-03 General, local temporary prompt → answer | Complete and verified | SmolLM2 360M produced a real answer with airplane mode enabled. Applies to one prompt/model, not all chat behavior. |
-| FR-03 Document/mixed chat and file/collection scope | Partially implemented | Scope resolution and retrieval present; scope re-edit can widen, and answer quality unverified. KN-12, KN-16. |
-| FR-04 Streaming, Stop, edit | Partially implemented | Native callbacks and Stop path present; setup cancellation and persistence incomplete. Historical Stop verification is not a fresh result. KN-07, KN-09. |
-| FR-04 Regenerate without duplicating prompt | Complete and verified (post-audit fix) | Baseline duplicate was reproduced. The current plan reuses the last user turn and deletes only the following tail; re-verified in temporary and persistent chats, including force-stop/reopen. Attempt-based version history remains future work. KN-07. |
-| FR-05 Local model switching and actual answer metadata | Partially implemented | One model label observed; unload safety, version identity and switching with multiple models still need current verification. KN-09–11. |
-| FR-06 Review and import one device-local TXT | Complete and verified | Android document picker → private import review → `Imported · 1 passage` → Library keyword readiness. |
-| FR-06 Markdown, text PDF, and picker failure behavior | Implemented but unverified | Routes and parser present; no native Markdown/PDF/invalid-file pass on this artifact. |
-| FR-06 OS share import | Partially implemented | First file only; privacy/review/indexing differs from picker. KN-01, KN-16. |
-| FR-07 Collections, dedupe and revisions | Partially implemented | CRUD/schema and tested host constraints; same-name replacement, private placement and revision consistency gaps. KN-01, KN-06. |
-| FR-08 Keyword/semantic index job recovery | Partially implemented | Two indexing stages and retry UI; no durable job lifecycle or atomic ready revision boundary. KN-06, KN-14. |
-| FR-09 Offline keyword query → matching TXT after restart | Complete and verified | Imported fixture searched by `nimbus` and reopened in airplane mode following force-stop; generation model was installed but no embedding model shown. |
-| FR-09 Keyword-only journey with neither model installed | Implemented but unverified | Host/schema evidence and historic emulator claim; not rerun by deleting the installed model. |
-| FR-09 Hybrid chat retrieval and independent semantic search | Implemented and emulator-verified | Chat and standalone Knowledge Search both combine FTS with native/JS cosine; keyword-only remains available. Ranking quality still needs a labeled corpus. KN-14. |
-| FR-10 Citation support, abstention and stale status | Partially implemented | Citation metadata and unit tests; no current grounded corpus run, weak evidence thresholds and possible false assurance. KN-12–13. |
-| FR-11 Exact historical/PDF-page citation opening | Implemented and emulator-verified | Citations carry exact start/end and revision; the viewer loads historical text, highlights the span, and opens the original PDF at the derived page. Claim support remains a separate quality check. KN-13. |
-| FR-12 Catalog and installed model display | Implemented but unverified | Installed state visible for SmolLM2; no fresh acquisition/verification run; catalog RAM is advisory. |
-| FR-12 Verified lifecycle, recovery and safe removal | Partially implemented | Staged native download with digest, but install reconciliation and cancel/retry semantics unsafe. KN-09–10. |
-| FR-13 OpenAI-compatible configuration, connection test and SSE | Partially implemented | Masked key/adapter/preview present; endpoint constraints, bounds and current live success not proven. KN-02, KN-11. |
-| FR-14 Mode enforcement and local-only provenance | Partially contained | The local-only pilot seals provider traffic and freezes vault switching; private derivatives inherit local-only, and memory/persona/note provenance is filtered. Remote re-enable still needs the typed destination boundary. KN-01–03. |
-| FR-14 Online activity receipt | Partially implemented | Bounded encrypted audit table and UI; async attribution, redaction and coverage gaps. KN-02–03. |
-| FR-15 Temporary general chat excluded from durable list | Complete and verified | Starting from zero threads, local temporary chat and Regenerate did not leave a persistent thread after force-stop. No DB audit for all derivative/remote paths. |
-| FR-16 Workspace SQLCipher + platform keys | Implemented but unverified | Active release-like app persisted; raw SQLite encryption, wrong-key and recovery were not independently inspected. |
-| FR-16 Delete one newly imported TXT | Complete and verified | Removed audit's imported row using All Documents; existing fixture remained. Post-delete database/citation cleanup was not inspected on device. |
-| FR-16 Encrypted backups, portable exports, delete-all | Partially implemented | Crypto verified on host, not a current native backup round-trip; archive fidelity, export scope and wipe status gaps. KN-05, KN-08, KN-15. |
-| FR-17 Theme selection and restart persistence | Complete and verified | System resolved dark, selected Ivory Atelier, saw updated UI and confirmed checked state after force-stop. Restored System at end. |
-| FR-17 Larger text, reduced motion, screen-reader and keyboard | Partially implemented | Settings exposed; native prose/modal contract and release verification incomplete. KN-17. |
-| FR-17 Device storage overview | Implemented but unverified | Storage/settings routes and disk-byte queries present; no low-disk or cleanup validation. |
-| FR-18 Resource Manager and resume/recovery | Partially implemented | Partial embedding gate and view; recurring workload, ownership and interruption gaps. KN-09–11, KN-14. |
-| Image OCR/picker/camera, editable review | Implemented but unverified | ML Kit source and release rules present; historical Android recognition results documented. Permission-denial branch verified; no successful recognition rerun. |
-| English WAV transcription and review/hand-off | Implemented but unverified | Whisper source, normalization tests, documented WAV result; no transcript produced in this audit. |
-| Live microphone and offline TTS | Missing | File-based voice only. Playback route is informational. |
-| Saved notes, prompts, personas, memory, flashcards, quiz | Implemented but unverified | Native forms and repositories present; host tests cover some storage/formatting. Provenance and temporary-chat semantics are separate blockers. |
-| Chat pin/archive/search/branch, summary and knowledge map | Partially implemented | Real code and historic results; branch fidelity, summary grounding and caps remain. KN-07–08, KN-12, KN-15. |
-| Model comparison and Device benchmark | Implemented but unverified | Both call the real runtime; not run for this audit, no physical performance approval. |
-| Vault creation/switching, PIN/biometrics | Partially implemented | Per-vault database and key naming exist; switching, fail-closed auth and wipe under operations not trustworthy. KN-03–05. |
-| Local notifications, tour, help and legal screens | Implemented but unverified | Local scheduling and routes identifiable; permission, lock-screen previews and content accuracy need release review. |
-| Encrypted device sync | Placeholder | Informational route and design document only. |
-| Public iOS build and release | Missing | iOS bundle config exists; no maintained native project or native build/device evidence in this audit. |
+| FR-01 account-free onboarding, skip model | Implemented but unverified | Welcome/onboarding routes and skip path exist; no fresh-profile run in this audit. |
+| FR-02 persistent chats create/rename/reopen/delete | Partially implemented | Schema/UI present; late-load clobber, swallowed mutations and branch-point defects (KA-04, KA-14). |
+| FR-03 general chat, local answer | Implemented but unverified | Prior emulator evidence; not re-run here. |
+| FR-03 document/mixed chat and scope | Partially implemented | Retrieval works (Knowledge Search observed); scope re-edit widens; answer quality unmeasured (KA-13). |
+| FR-04 streaming, Stop, edit, regenerate | Partially implemented | Streaming UI present; Stop cannot cancel retrieval/load; Regenerate fix is historical and not re-tested (KA-05, KA-14). |
+| FR-05 local/remote model switching + actual metadata | Partially implemented | Local metadata stored; remote disabled; engine lifecycle unsafe (KA-06). |
+| FR-06 picker import TXT/PDF/Markdown | Complete and verified (core path) | Library shows three documents; PDF viewer opens; import transaction present. Share path differs (KA-03). |
+| FR-06 share-sheet import | Partially implemented | Works but bypasses review/privacy (KA-03). |
+| FR-06 OCR and camera review | Implemented but unverified | ML Kit code and cleanup present; permission-denial flow historically verified; not re-run. |
+| FR-07 collections, dedupe, revisions | Partially implemented | CRUD and revisions exist; membership best-effort; name identity implicit (KA-03, KA-10). |
+| FR-08 index status/cancel/retry/reindex | Partially implemented | UI and cooperative checks; no durable job/checkpoint; engine/gate gaps (KA-06, KA-21). |
+| FR-09 offline keyword + hybrid search | Complete and verified (keyword/hybrid) | **Observed:** “Keyword + semantic” returned fixture matches. Independent semantic search documented. Ranking unmeasured. |
+| FR-09 keyword-only with no models | Implemented but unverified | Host tests and historical claim; not re-run by removing the model. |
+| FR-10 citations, staleness, abstention | Partially implemented | Revision/offset/stale UI present; overlap duplication and no entailment (KA-11, KA-12). |
+| FR-11 source preview + PDF page | Partially implemented | Citation sheet and historical text work; extracted-text page labels are false (KA-11). |
+| FR-12 model catalog/download/verify | Implemented but unverified | Catalog + digest download code; not re-run; reconcile/trust defect (KA-09). |
+| FR-13 external provider | Disabled (pilot) | UI explicitly disabled; consent/destination defects remain for re-enable (KA-02). |
+| FR-14 central privacy enforcement | Partial containment | Gateway + local-only filter + audit; provenance and share gaps (KA-01–03). |
+| FR-15 temporary chats | Implemented but unverified | Source and historical evidence; not re-run. |
+| FR-16 SQLCipher workspace + keys | Implemented but unverified | Observed app persistence; raw encryption/wrong-key not inspected; key lifecycle risk (KA-07). |
+| FR-16 encrypted backup/export/delete-all | Partially implemented | Export exists; restore disabled; export truncates; wipe status not guaranteed (KA-07, KA-08). |
+| FR-17 themes, text size, accessibility | Partially implemented | Both themes render; contrast/touch/motion gaps (KA-15, KA-18). |
+| FR-17 storage overview | Partially implemented | Screen works; device/workspace labeling wrong (KA-24). |
+| FR-18 resource-aware inference/recovery | Partially implemented | Gate covers only indexing/query embedding; no central lifecycle (KA-05, KA-06). |
+| Voice WAV transcription | Implemented but unverified | whisper.rn code, cleanup and notification present; not re-run. |
+| Live microphone / TTS | Missing | File-based only; playback route marked planned. |
+| Study notes/prompts/flashcards/quiz | Implemented but unverified | Routes and repositories present; not re-run. |
+| Personas/memory | Partially implemented | CRUD and restriction flags; provenance leak (KA-01). |
+| Pin/archive/search/branch/summary/knowledge map | Partially implemented | Real code; branch/persistence and citation quality gaps (KA-04, KA-14, KA-11). |
+| Model comparison / device benchmark | Implemented but unverified | Real runtime calls; not re-run; resource ownership gaps (KA-06). |
+| Vaults/PIN/biometrics | Partial containment | Vault creation/switch/delete frozen; PIN works but is convenience-only (KA-07, KA-23). |
+| Notifications/tour/help/legal | Implemented but unverified | Local scheduling and routes exist; permission/preview/content not re-run. |
+| Encrypted device sync | Placeholder | Design-only route. |
+| Public iOS release | Missing | No iOS native project/build. |
 
-## Design and route coverage
+---
 
-The PNGs are the visual baseline; compare equivalent data and states before judging pixel differences. Native safe areas, system bars, keyboard insets and required touch targets can justify deviations. There is no pixel-parity claim across the full route inventory: visual inspection here used paired Home and Appearance references, selective screenshots, and a route/sheet inventory for the rest. Routes grouped below cover the file surface, including sheets/variants that do not correspond to new navigation destinations. **Pair** = visual landmarks compared in both themes; **Smoke** = selected native state observed; **Inventory** = matched from route, component or artboard index, not end-to-end visual validation.
+## Verification performed
 
-| Routes / UI surfaces | Artboard family | Coverage and next comparison |
+### Host checks
+
+| Check | Command | Result |
 |---|---|---|
-| Root splash, welcome, onboarding privacy/offline/knowledge/compatibility/provider/download/import/complete | `splash`, `onboarding*` | Inventory. Test cold first run, skip path, no disk/model, system picker, completion/Back; compare progress and CTA treatment. |
-| Home, tab shell | `home` | Pair. Preserves editorial greeting, gold seal, quick actions, type and tab order. K mark replaces gem, workspace switcher is unframed, ask copy is shorter, line icons heavier, and solid dock occupies stronger tonal band. Empty data differs from mock content intentionally. At 1080 px/420 dpi the logical width was about 411dp, not a 390dp pixel-match fixture. |
-| Chats, chat/ID and temp routes, branching | `chats_history`, `new_conversation`, `general_conversation`, `chat`, `temporary_conversation`, `conversation_branching`, actions/model/scope/consent/source sheets | Smoke for empty history and Ivory temporary chat. Editorial response, quiet user turn and model attribution present. Compare dark chat, keyboard and all sheets against references; exercise long answer layout, S1 and error states. |
-| Library, documents, collection/ID, OCR | `library`, `all_documents`, `collection_detail`, `create_edit_collection`, `import_review`, `import_processing`, `camera_scan_ocr` | Smoke for populated TXT list, add sheet, review, private import and delete. Compare visual density and modal controls in both themes; verify layout/focus under keyboard and batch/failure content. |
-| Document/ID, details, revisions, bookmarks, summary, knowledge-search, graph | `document_viewer`, `document_details`, `document_revision_history`, `highlights_bookmarks`, `document_summary`, `knowledge_search`, `knowledge_graph` | Smoke for single-passage search/viewer, including false citation wording on search navigation. Inventory for others. Check both themes with long paragraphs, revision conflict, original PDF navigation and no results. |
-| Models, discover, model/ID, model-setup, downloads, providers, provideradd, homeserver, resourcemanager, benchmark, compare | `models`, `discover_models`, `model_details`, `model_setup`, `download_manager`, `providers`, `add_provider`, `home_network_server`, `ai_resource_manager`, `device_benchmark`, `model_comparison` | Smoke for populated Models/Installed; inventory for others. Validate real job phases and accessibility of model cards; compare provider sheet destination and consent controls. |
-| Settings, appearance, accessibility, privacy, localonly, applock/lock gate, backup/export, deletedata, notifications, storage | `settings`, `appearance_settings`, `accessibility`, `privacy_center`, `mode_privacy`, `online_activity_log`, `local_only_rules`, `app_lock_settings`, `locked_authentication`, `backup_export`, `restore_from_backup`, `delete_all_data`, `notifications`, `storage_management` | Pair for Appearance: theme thumbnails and reading controls closely follow composition in both themes; native header/insets, divider width and preview wrapping differ. Reading-size labels/defaults differ from sample. Remaining rows inventory: compare populated error states, disclosures and readable type before release. |
-| Workspaces, workspace-switcher, create-workspace, edit-workspace-passphrase, set-change-vault-pin, change-vault-pin | Corresponding vault/workspace boards, including the three working-tree additions | Inventory. Explicitly validate narrow screen and sheet focus, Home label, current PIN auth and truthful backup passphrase distinction. |
-| Generation, personas, memory, study, flashcards, quiz-config, study-quiz, quiz-results, savednotes, prompt-library | `generation_settings`, persona/edit persona, `memory_manager`, `study_tools`, flashcards/quiz/notes/prompt references | Inventory. Inspect forms, keyboard, feedback, persistence, and disabled states using comparable content. |
-| Voice, voicesettings, devicesync | `voice_mode`, `voice_transcription_review`, `voice_playback_settings`, `encrypted_device_sync` | Inventory. Do not style around functionality that is not shipped; verify handoff and offline WAV, leave live voice and playback/sync gated. |
-| About, about-us, privacy-policy, terms, help, tour/ID | License/help/about/legal and four `spotlight_tour_*` boards | Inventory. Confirm route/back/focus and content credibility. External feedback is a user-initiated handoff. |
+| TypeScript | `npm run typecheck` | **Passed** (strict; no output). |
+| Host tests | `npm test` | **171 passed**, 0 failed/skipped/cancelled, ~0.85 s. |
+| Expo compatibility | `npx expo install --check` | **9 mismatches**: `expo`, `expo-dev-client`, `expo-file-system`, `expo-router`, `expo-secure-store`, `expo-sqlite`, `expo-status-bar`, `react-native`, `react-native-screens`. No changes applied. |
+| Dependency advisory | `npm audit --omit=dev --json` | **7 moderate, 0 high, 0 critical**. Transitive: `@expo/fingerprint`, `minimatch`, `css-select`, `css-what`; direct via `expo`, `expo-share-intent`, `react-native-svg`. Not an SBOM or native-advisory result. |
+| Token contrast | Computed WCAG contrast from theme values | Light muted **3.24:1** on background / **2.99:1** on linen; dark muted **4.48:1** / **3.96:1**. Light developer muted (`#70677B`) is **4.98:1**. |
 
-The high-value visual decision is to preserve the existing design language and fix role-level consistency. Do not enforce mock sample strings, static data or decorative depth at the expense of privacy clarity, legibility and real states. Next visual pass should track screenshot pairs with deterministic data, native bar exclusions, measured effective hit targets and recorded platform font/motion settings.
+### Device evidence (Android emulator, release APK)
+
+| Check | Result |
+|---|---|
+| Package/version | `app.knoveliq.mobile`, versionName `0.1.0`, versionCode `1`, first install 2026-12-11, last update 2026-12-14. |
+| Activity launch | `Status: ok`, `TotalTime: 529 ms` (single sample, not a percentile). |
+| Home | Rendered; privacy pill **“Sealed · local-only”**; four quick actions; recent chats; `Personal Study` workspace. |
+| Settings | Rendered; pilot notice present; “Workspace total 2.6 / 10 GB”; theme “System · Compact”; App lock “Off”. |
+| Privacy Center | Rendered; default mode “Sealed · local-only”; “AES-256 · Hardware keystore”; “Online activity log · 4 requests”. Scrolled log showed model downloads with full `huggingface.co` URLs and “Sent”/“Failed” outcomes, not provider requests. |
+| Knowledge Search | Rendered; badge “Keyword + semantic”; fixture results across three documents; **observed duplicated overlapping sentence in a PDF excerpt**. |
+| Library | Rendered; 3 documents, 0 collections; all three labelled “Keyword + semantic”. |
+| Document viewer | Opened `Week_01.pdf`; header “Passage 1 of 14”; node label “p. 1”; first passage contained `[Page 1]` and `[Page 2]` text. |
+| Crash buffer | No `app.knoveliq.mobile` fatal entry during the pass. A `com.android.systemui` crash exists and is unrelated. |
+| Requested permissions | `INTERNET`, `READ_EXTERNAL_STORAGE` (maxSdk 32). `RECORD_AUDIO` and `SYSTEM_ALERT_WINDOW` are removed. |
+| Memory | Idle total PSS ~188 MB (sample; no model loaded during this check). |
+
+### Not verified in this audit
+
+Fresh-profile onboarding; physical Android hardware; provider/Home requests (disabled); vault creation/switching/deletion (frozen); in-place restore (disabled); cold model download and switching; local generation/Stop/Regenerate; OCR/camera; Whisper; backup round-trip; delete-all; biometrics; notifications; network capture; SQLCipher raw-file/wrong-key inspection; large-library/chat stress; low-memory/thermal behavior; iOS.
+
+---
 
 ## Documentation versus implementation
 
-| Intended or published claim | Audit result | Decision |
+| Claim or intent | Current result | Decision |
 |---|---|---|
-| M1 is in development vs. historically emulator-verified | Runtime proves a selected TXT import/search/restart subset and local inference in this audit. Fresh onboarding with no assets and physical-device verification remain open. | Split implementation, emulator and physical sign-off in status. |
-| One outbound gateway; Sealed no egress; Home only own server | Partial provider guard, separate unmediated model-download path and no typed Home enforcement; no app-traffic capture. | Specify download exception explicitly, enforce current mode/destination/provenance in transport. |
-| Exact payload preview and local-only excluded | Preview/JSON/hash/single-use pieces exist; consent context and derived restrictions are broken. | Preserve positive consent; fail closed for unknown lineage and stale approvals. |
-| Encrypted originals and ephemeral/deleted plaintext | SQLite encryption configured and guarded, but cache artifacts and cleanup differ across viewer/export/import. | Retain SQLCipher, centralize controlled staging and verify fault paths. |
-| AI Resource Manager owns heavy tasks and model lifecycle | FIFO gate is useful for embeddings; no central generation/STT/benchmark ownership, admission or recovery. | Add one lease owner and postpone concurrent engines until benchmarked. |
-| Vector store candidate `sqlite-vec`, independent hybrid search | Native `sqlite-vec` scalar cosine over existing encrypted embeddings is now the production RAG path when bundled, with the JavaScript scan retained as fallback/reference; `vec0` is not adopted. Independent Knowledge Search remains lexical. | Document current trade-off; keep encrypted scoring until measured large-library need justifies `vec0` or ANN. |
-| Citations lead to exact historical excerpt and original page | Revision-aware historical text and PDF page mapping now exist. The stored locator is still the chunk start rather than the excerpt span, and claim support is not verified. | Separate retrieved material from supported claims; store and highlight exact excerpt ranges. |
-| Import and model setup have complete cancellation/retry | Happy path and some cancel controls exist; no integrated interruption recovery or readiness guarantee. | Gate on action-to-cleanup lifecycle tests. |
-| Both themes and font sizing are complete | Paired sampled views show the intended style; contrast tokens, semantic role sizing and accessible sheets remain partial. | Use native design exception decisions plus automated coverage, not pixel parity for its own sake. |
-| Live voice, Home discovery, sync, iOS portability | WAV STT and manual server forms exist; live mic, TTS, discovery and transport/sync are absent; iOS target config is not a build. | Clearly distinguish conditional/future features. |
-| Multi-vault, vault PIN and passphrase | Multiple encrypted workspaces and PIN implementation present; edit screen manages backup passphrase handoff, not live key rotation. | Align copy, assess lifecycle isolation, keep key rotation out of scope unless specified. |
+| M1 is in development (ROADMAP) vs app status | The app is beyond M1 in many screens but lacks release validation. | Replace “in development” with an implementation/emulator/physical matrix. |
+| Sealed mode has no app-initiated traffic; one gateway | Providers are blocked by the pilot; model downloads intentionally use the network and are recorded. | State the download exception everywhere; do not call downloads part of provider consent. |
+| Exact payload consent | Preview/digest/single-use pieces exist, but key/config and mode are not bound; providers are disabled. | Keep disabled until a typed request snapshot is implemented. |
+| Local-only material is always excluded | Evidence filter and restricted flags exist; restricted memory/persona can still influence unrestricted local answers; shared imports skip privacy. | Fix provenance and share review before re-enabling remote. |
+| Encrypted originals; plaintext cleaned | SQLCipher and app-private PDF cache cleanup exist; process-death cleanup is startup-swept; wipe can be partial. | Disclose private-cache lifetime and make wipe verification truthful. |
+| AI Resource Manager owns heavy tasks | The gate covers indexing and query embedding only; generation/benchmark/STT/OCR are outside it. | Either implement ownership or narrow the claim. |
+| Citations resolve to the exact revision/page/excerpt | Revision-aware text and PDF page mapping exist; overlap duplication and false “p.” labels remain. | Store exact spans and real page metadata; fix excerpt generation. |
+| Full export in open formats | JSON/Markdown export is capped at 100 chats/200 documents and omits some metadata. | Label as a portable subset or add uncapped snapshot export. |
+| OCR, offline voice, sync, iOS | OCR and file-based WAV voice are implemented; live capture, TTS, sync and iOS are not. About text mixes these. | Split implemented, implemented-but-unverified, and planned. |
+| Design tokens are the approved values | Implementation follows the design bundle, but `DESIGN.md` uses different muted values and contrast fails. | Reconcile to the accessibility floor. |
+
+---
 
 ## Prioritized improvement roadmap
 
 | Priority / order | Work | Exit criteria and dependencies |
 |---|---|---|
-| P0.1 Contain current exposure | Block unproven remote continuation and Home; avoid claims of all-vault wipe or exact PDF navigation; freeze rollout of multi-vault workflows until isolation is tested. KN-01–05, KN-13, KN-21. | Fail closed in interim build; any temporary scope change documented and owner-approved. Create app-level regressions before enabling paths. |
-| P0.2 Establish shared ownership | Pin vault sessions and transactional writer scope; coordinate switch, lock, wipe and job cancellation. KN-03–06, KN-08–09. | No stale job crosses vault/lock/wipe boundaries; durable or explicit failed result; typed recovery for missing keys/data and proven wipe semantics. |
-| P0.3 Prove remote and local integrity | Rebuild mode+provenance enforcement, transactional index publication, exact revision navigation, and coherent chat attempts including Regenerate. KN-01–02, KN-06–07, KN-13, KN-16. | Controlled consent checks, historical locator corpus, persisted turn/recovery tests. P0.2 supplies identity and ownership. |
-| P0.4 Release artifact and minimum acceptance | Set clean build/signing/permissions, security/license triage, release claims and app integration gates. KN-19–21. | Reproducible candidate, independent manifest verification and required FR-01–18 pass. Start pipeline in parallel; sign-off after P0/P1 launch gates. |
-| P1 AI, backup and retrieval reliability | Add runtime lease, model lifecycle verification, provider bounds, validated restore and indexing fallback. Separate capture/parse from durable indexing. Establish retrieval/entailment evaluation. KN-08–15. | Strict failure-injection and physical-device readiness for supported corpus and models. Minimal variations; no normal-looking partial restores. |
-| P2 Quality, performance and maintainability | Paginate and profile library/chat/history; consolidate typed screen/use-case boundaries; address UI/touch/focus/motion; expand reference-aligned fixtures. KN-14–18, KN-20–21. | Report physical latency/memory plus accessibility conformance for every shipped core surface. Accessibility requirements of FR-17 still gate launch; P2 labels the remaining polish. |
-| P3 Optional refinements | Better ranking/native vector acceleration if measured; license-reviewed model expansion; live voice/TTS, device sync, and iOS after scope and hardware validation. | No new outbound or native runtime path before policy/lifecycle contracts are in place. |
+| **P0.1 — Keep containment** | Keep `LOCAL_ONLY_PILOT` sealed and providers/Home/vault switching/restore disabled until the P0 findings close. Align every mode label with effective policy. KA-02, KA-20, KA-24. | No path can send provider traffic or expose a false privacy label. |
+| **P0.2 — Make provenance and lifecycle true** | Fix restricted memory/persona lineage; typed remote request snapshot (mode/endpoint/provider revision/key); fail-closed key/registry/wipe; model verify/reconcile; central AI lease and cancellation. KA-01, KA-02, KA-06, KA-07, KA-09. | App-level regression tests prove no restricted derivative leaves, no stale job crosses a boundary, and no unverified model is loadable. |
+| **P0.3 — Repair chat and citation truth** | Epoch-guarded chat load; durable mutation results; exact branch points; contiguous excerpts; real page/section labels; scope preservation. KA-04, KA-11, KA-13, KA-14. | Force-stop/reopen and fixture tests show one ordered thread and correct page/excerpt. |
+| **P0.4 — Release artifact and minimum gates** | Clean signed build/CI, pinned dependencies, license/SBOM, narrow intents, app smoke suite, physical-device matrix. KA-16, KA-17. | Independently installable candidate + signed AAB; P0 regressions pass on the artifact. |
+| **P1 — Privacy/data completeness** | Share-review/privacy atomicity; membership in import transaction; staged backup/restore or explicit subset; derivative deletion policy; measured retrieval/entailment corpus. KA-03, KA-08, KA-10, KA-12. | Controlled tests for private share, restore failure and cited corpus; no silent truncation. |
+| **P2 — UX, accessibility, performance** | Contrast/touch/motion fixes; visible document actions; remove duplicate/placeholder paths; physical latency/RSS/thermal baselines; paginated/scalable search. KA-15, KA-18, KA-19, KA-21, KA-22. | WCAG AA on actual surfaces, 48 dp targets, reduce-motion, recorded device metrics. |
+| **P3 — Optional scope** | Live microphone/TTS, encrypted sync, iOS, `vec0`/ANN only if measured, richer ranking, more models. | No new outbound/native path before policy and lifecycle contracts are in place; device/licence evidence recorded. |
 
-Treat priority as sequencing, not permission to ship an unresolved launch requirement. Start tests alongside fixes. Reassess the scope of a limited pilot separately from public release.
+Do not treat priority as permission to ship an unresolved launch requirement. Start tests alongside each fix, not after.
 
-## Performance evidence and benchmark plan
-
-- **Measured now:** x86_64 incremental release-like APK 132,896,331 bytes; ADB cold activity launches in individual samples returned `TotalTime` of 675, 696 and 762 ms. These measure activity launch on one already provisioned emulator, not first usable content, install-to-ready, or a formal percentile. Generation output was checked, but TTFT, decode speed, RSS, thermal state, UI FPS and battery were not measured. The approximately 8 tokens/s reported in the README is a historical emulator run, not a result of this audit.
-- **Source-based performance risks:** fonts/DB migrations/reconcile on startup (`app/_layout.tsx:26–29`; `src/features/workspace/state.tsx:43–62`); global context-driven recomputation; JS scan/sort of vectors; many native round trips for index writes and page extraction; eager backup/original copies; native handle overlap; all-chat hydration even with `FlatList`. No empirical rank of these risks on a physical phone yet.
-- **Device tiers:** Start with 4 GB/search-only candidate, 6–8 GB/midrange and 12 GB+/flagship on supported Android releases. Test release arm64, synthetic short/long prompts, one small and one larger quantified catalog artifact, and small/medium/large mixed-document corpora. Record build/model SHA, quantization, context, backend/threads, free bytes, OS, peak RSS/PSS and available memory; five cold/warm repetitions, median plus range and p95 when enough samples. Measure startup-to-ready, first-token and decode phases, frame jank, search/index rates, sustained battery/thermal trends and cancellation cleanup. Report search-only as a legitimate supported tier, not a fallback to cloud. Set thresholds after baselining and before release verification.
+---
 
 ## Audit coverage and reproducibility
 
-### Repository checklist
+### Repository coverage
 
-| Area | Inspected / level | Limits |
-|---|---|---|
-| Governance, product and design docs | Root `AGENTS.md` (no nested match), `README.md`, `PRORJECT_OVERVIEW.md`, `docs/TESTING_ANDROID.md`, `docs/DEVICE_SYNC_DESIGN.md`, `docs/Knoveliq_Developer_Docs/README.md` and its five owning specs. `docs/knoveliq_ui_ux_design_system/` README/index, tokens and selected paired PNGs. | All artboard families inventoried via the index; no claim that each HTML export, brand asset or PNG pair received pixel inspection. Preserve pre-existing mockup changes and use controlling developer specs for launch behavior. |
-| Routes and shared UI | Route inventory under `app/` including both layouts, tabs, dynamic detail routes and later settings/study/voice/vault routes. Deeper path review on Home/Library/Chats/Models, chat scope/citations, document/PDF, search, provider, backup/wipe, appearance, onboarding, lock and resource flows. `src/theme/`, `src/components/` relevant shell, theme, sheets, native Markdown and lock gate reviewed. | Not every route and transient state manually exercised; low-risk secondary routes received inventory or targeted source inspection. |
-| Domain, persistence and native boundaries | `src/database/` open, registry/keys, schema and repository paths; `src/chat/`, `src/privacy/`, `src/providers/`, `src/rag/`, `src/resources/`, `src/engines/`, `src/models/`; `src/features/` chat, workspace, library, voice/OCR, model, backup/lock, benchmark, generation and notification paths. | Prioritized invariant-bearing call chains and looked at installed Expo dependency source only where transport/transaction semantics affected findings. No line-by-line third-party/native kernel audit; not all secondary helpers have independent findings. |
-| Build, config and assets | `package.json`, npm lockfile via dependency checks, `tsconfig.json`, `app.json`, `metro.config.js`, `plugins/withReleaseProguard.js`; selected local generated Android Gradle, minification and manifest settings plus installed package manifest via ADB. `assets/images/` inventoried and brand mark observed in app; user-added brand directories left alone. | Excluded generated build internals, dependencies generally and non-contributing binaries, other than APK evidence and selected design images. No iOS native project in checkout or Xcode validation. No reproducible clean-prebuild/AAB check. |
-| Tests and release | `tests/` inventory and full execution; relevant case behavior checked against code. No tracked release CI, EAS config, E2E or known visual runner found. | Node SQLite does not exercise SQLCipher integration; no coverage percentage collected. |
-
-### Commands and results
-
-| Check | Command or method | Result |
-|---|---|---|
-| Snapshot | `git status --short`, `git rev-parse --short HEAD`, `git ls-files` | Baseline `95f0155`; follow-up through `52481c2`. Existing modified design indices and untracked design/brand assets were preserved. No application source change made by audit. |
-| Environment | `node --version`, `npm --version`, `java -version`, `adb devices -l` | Node 26.14.0, npm 11.21.3, JDK 21.0.11; `emulator-5554`, x86_64, Android API 34, logical density 420. No physical target listed. |
-| Host types | `npm run typecheck` | Passed, TypeScript strict/no output. |
-| Host tests | `npm test` | 131 passed, 0 failed/skipped, 27 test files. Host only. Follow-up: 171 passed, including vector-SQL, excerpt, sufficiency, provenance, query-resolution, write-queue and chunker tests. |
-| Dependency advisory | `npm audit --omit=dev --json` | Seven moderate dependency entries, zero reported high/critical. Root/transitive groups: `expo` and `expo-share-intent` via `@expo/fingerprint`/`minimatch`; `react-native-svg` via `css-select`/`css-what`. Runtime reachability, native advisories and false positives not resolved; do not treat npm results as an SBOM or full vulnerability scan. The registry's suggested fixes included major downgrades. |
-| Expo compatibility | `npx expo install --check` | Nine mismatches: `expo`, `expo-dev-client`, `expo-file-system`, `expo-router`, `expo-secure-store`, `expo-sqlite`, `expo-status-bar`, `react-native`, `react-native-screens`. No dependency changes applied. |
-| Android release-like assembly | From `android/`: `./gradlew :app:assembleRelease -x lint -PndkVersion=27.0.12077973 -PreactNativeArchitectures=x86_64` | Passed incrementally in 10 s, 27 executed/1104 up-to-date; Gradle deprecation warning. JS bundle and R8 tasks present. Artifact SHA-256 `7ebc255ce7d624c219cb69fe868d9f10bb91f178baafb982c2517528acf32bc9` matched the installed APK, so reinstall was unnecessary. |
-| Android full lint | From `android/`: `./gradlew :app:lintRelease -q -PndkVersion=27.0.12077973 -PreactNativeArchitectures=x86_64` | Tool timed out at 120 s; no full lint verdict. No JS lint script in package manifest. |
-| Native package | `adb -s emulator-5554 shell pm path app.knoveliq.mobile`, package dump, host/device `sha256sum`, host `stat` | Package `app.knoveliq.mobile`, minSdk 24, targetSdk 36. Reported permission declarations and APK size above. Permission declaration review is distinct from camera/notification behavior testing. |
-| Emulator interaction | ADB wake, `am start -W`, `am force-stop`, UIAutomator hierarchy + `xmllint`, node-centered taps and `exec-out screencap -p`; airplane mode changed through `cmd connectivity airplane-mode` | Verified only journeys listed below. `xmlstarlet` unavailable; used `xmllint`. Logged no output from `logcat -d -b crash -t 30` at checks; this is not proof of no ANR or crash under other conditions. |
-
-### Native journey evidence
-
-| Journey / scenario | Audit result |
+| Area | Inspected |
 |---|---|
-| Existing workspace startup and navigation | Opened Home, Library, Models, appearance/settings subroute and Chats; used deep links for repeatable search, temp chat and appearance. Warm ADB links delivered intents to the existing instance; do not assume each link restarts the activity. Not a fresh install/onboarding pass. |
-| Import, keyword readiness, source, restart and delete | Opened Android file picker from Library, selected existing fixture `knoveliq-test.txt`, saw one passage, selected Import as private, and saw Keyword ready. Force-stopped, relaunched offline to `knoveliq:///knowledge-search?q=nimbus`, saw one match and opened the correct text. Deleted only the newly imported record; prior `Restore Fixture.txt` remained. Offline lookup also reopened the prior fixture (`zephyrquasar`) in a separate check. |
-| Local generation and Regenerate | Airplane mode, fresh temporary conversation with installed SmolLM2 360M Instruct, `Say hello.` → `I'm ready to greet you.` and `Answered by SmolLM2 360M Instruct`. Regenerate resulted in two identical user turns. After force-stop, Chats still showed `0 threads`; no persistent temp thread observed. |
-| Appearance | System selected initially and dark rendering; selected Ivory Atelier, observed changed native palette, and confirmed the radio was still checked after force-stop. Restored System; airplane mode restored to off; removed the audit UI hierarchy from shared storage. |
-| Camera permission denial | Opened Scan & OCR Review, chose Take photo, and denied the Android camera prompt. App reported “Camera permission is required to take a photo” and retained the Choose image alternative. No picture was taken. |
-| Final combined pass | Rebuilt and installed the release-like APK after the RAG, chat, import, provenance, token and write-queue changes. Knowledge Search reported `Keyword + semantic` and returned both imported fixtures; temporary local generation answered; persistent chat Regenerate preserved the original user turn after force-stop/reopen; the Device benchmark reported native sqlite-vec with `2/2` parity and `2 ms` vs `2 ms`. No crash buffer output at the checks. |
-| Screenshots | Local temporary evidence (not repository artifacts): `/tmp/opencode/knoveliq-audit-home.png`, `knoveliq-audit-home-ivory.png`, `knoveliq-audit-appearance-night.png`, `knoveliq-audit-appearance-ivory.png`, `knoveliq-audit-import-review.png`, `knoveliq-audit-import-reopen.png`, `knoveliq-audit-chat-ivory.png`, `knoveliq-audit-regenerate.png` and selected document/search captures. |
-| Abnormal and destructive scenarios still open | No fresh AVD or wipe of pre-existing audit environment. No notification permission-denial exercise, process death during import/restore/model verification, memory/storage exhaustion, backup round-trip, invalid model, long corpus or conversation, live inference Stop, RAG citation generation, biometric operation, or rapid-operation stress. Do not classify these as passed. |
-| Outbound, private storage and cross-vault | Defensive source review only. No live cloud or Home transaction, no network capture or private-cache forensics, no key/registry/DB fault injection, no real-content disclosure tests. Non-root AVD limits app-private inspection. Ship only after controlled release validation and agreement on policy semantics. |
-| Physical devices and iOS | No physical Android or macOS/Xcode context verified; no benchmark/thermal/battery conclusions or iOS readiness claim. |
+| Governance/product/design | Root `AGENTS.md`, `README.md`, `PRORJECT_OVERVIEW.md`, `docs/TESTING_ANDROID.md`, `docs/RAG_SYSTEM.md`, `docs/DEVICE_SYNC_DESIGN.md`, `docs/Knoveliq_Developer_Docs/` (README, PRODUCT, ARCHITECTURE, DESIGN, ROADMAP, BEST_PRACTICES), design-system README/token files, 91 screen families and 182 PNG / 183 HTML inventory. |
+| Application source | All `src/**` files listed in the tree and all `app/**` routes at least by source; deep review of chat, document, library, models, settings, privacy, backup, lock, vault, OCR, voice and workspace state. |
+| Database/native | Schema/migrations, open/close/wipe, vault registry/keys, repositories, write queue, vectors, FTS queries, engines, resource gate, model downloader/reconcile, privacy gateway/approval/payload/audit. |
+| Configuration/release | `package.json`, lockfile presence, `tsconfig.json`, `app.json`, `metro.config.js`, config plugin, generated Gradle config, manifest, ProGuard rules, installed package/permissions. |
+| Tests | All 171 host tests and test inventory; no tracked E2E/visual/CI runner found. |
+| Design comparison | Token values, typography, spacing, radii, motion, screen inventory; visual state checks on Home, Settings, Privacy, Knowledge Search, Library and Document viewer. |
+
+### Exclusions and limits
+
+- No application source was modified. Pre-existing modified/untracked design and brand assets were preserved.
+- `node_modules`, generated build internals and binary assets were not audited line by line; installed dependency source was consulted only where needed.
+- The 182 design PNGs were inventoried but not pixel-compared one by one; the audit relies on the design tokens, screen inventory and the sampled native screens.
+- No physical Android device, network capture, raw database inspection, iOS build or large-corpus benchmark was available.
+- The emulator carries previous audit data; the pass was not a fresh-install onboarding test.
+- `adb` device checks were performed sequentially where precision mattered; one parallel command pair raced and was discarded.
+
+### Remaining uncertainties
+
+- Actual SQLCipher encryption parameters, wrong-key behavior and raw-file contents.
+- Real provider/Home behavior and exact destination enforcement (disabled).
+- Multi-vault isolation under concurrent jobs (frozen).
+- Physical-device latency, TTFT, tokens/s, RSS, thermal and battery.
+- Retrieval quality/entailment and OCR/STT accuracy on representative corpora.
+- Store-signing, ABI splits, app size and Play policy compliance.
+
+---
 
 ## Final engineering verdict
 
-1. **Is the architecture fundamentally sound?** Yes as a technology and deployment foundation. No as an implemented isolation model: the modular monolith needs enforceable state and policy boundaries.
-2. **What are the biggest risks?** Private data losing its classification, unproven exact-destination enforcement, vault-switch races, misleading deletion/restore success, and revision drift in chat evidence. Native resource failures are a further unknown on target phones.
-3. **What should be refactored?** Vault/session ownership, privacy gateway and lineage, turn persistence, atomic import/index publication, native model resource management, and restore staging. Narrow the highest-impact route responsibilities as each boundary is fixed.
-4. **What should be preserved?** Expo Router and Android-first delivery, SQLCipher/FTS/migrations, local inference and speech adapters, the no-model keyword path, explicit single-use consent, read-only design assets, existing host tests, and the Private Atelier type and palette.
-5. **What is unnecessarily complicated?** Many separate entry points for lock, model and import workflows without shared ownership; manually reconciled view states obscure reality. An alternate framework, hosted vector system, broad state framework or sync service would add moving parts before fixing the core contracts.
-6. **What prevents production readiness?** Critical privacy and isolation gaps, incorrect or incomplete data lifecycle guarantees, citation integrity failures, no reproducible store release artifact, and incomplete launch evidence across physical devices, network policy and accessibility.
-7. **What comes before new features?** Freeze scope; contain risky remote and vault paths; formalize ownership, durable transactions and recovery; fix chat/persistence and citation provenance; automate release-gate regressions and verify on physical Android.
-8. **What would you do differently?** Establish an immutable vault session and default-deny egress contract first, build one vertical slice with testable storage and citation semantics, then add capabilities only when they pass artifact-specific evidence gates. Ship search-only on devices that cannot safely run the local AI tier.
-9. **Can it become reliable, premium, privacy-first on this foundation?** Yes. The current Android artifact and design system are worth building on. Reliability depends on making the promises true at service boundaries and validating them in the released artifact, not on adding more screens or replacing the stack.
+1. **Is the existing architecture fundamentally sound?**
+   Yes as a stack and module shape. No as an implemented isolation/privacy model: provenance, vault session, resource ownership and destructive lifecycle guarantees are not yet enforceable end to end.
+
+2. **What are the biggest technical risks?**
+   Restricted memory/persona entering unrestricted answers; unbound remote consent/destination; chat state being overwritten; unsafe engine handle replacement; missing-key/registry/wipe data loss; corrupt model being treated as installed; false PDF page/excerpt claims.
+
+3. **Which components should be refactored?**
+   Vault/session ownership, privacy lineage and typed request authorization, chat turn/attempt persistence, atomic import/scope publishing, AI runtime lease/cancellation, model artifact state, and export/restore staging.
+
+4. **Which components should be preserved?**
+   Expo Router and Android-first delivery, SQLCipher/FTS/migrations, the serialized write queue, native `sqlite-vec` cosine with JS fallback, local inference/speech adapters, the no-model keyword path, single-use consent primitives, bundled typography, and the Private Atelier design language.
+
+5. **Is anything unnecessarily complicated?**
+   Multiple lock entry paths and multiple import/export entry points without a shared contract. A new framework, hosted vector service, broad state library or sync service would add moving parts before the core lifecycle is correct.
+
+6. **What prevents production readiness?**
+   P0 privacy/data-lifecycle defects, false citation/page labels, no store-signed reproducible artifact/CI, no physical-device evidence, no app-level regression gates, and documentation that overstates capability.
+
+7. **What should be fixed before new features?**
+   Keep the pilot sealed; fix provenance and remote authorization; make chat load/mutations durable; fix key/registry/wipe and model verification; implement the AI lease; correct excerpt/page truth; then build the release pipeline and physical test matrix.
+
+8. **What would you do differently?**
+   Start with an immutable vault session and a typed, default-deny destination object; build one vertical slice with testable storage/citation/privacy semantics; make every success state durable and every failure state truthful; then add screens only when their boundary tests pass. Ship search-only as a legitimate device tier.
+
+9. **Can Knoveliq become a reliable, premium, privacy-first AI application on this foundation?**
+   Yes. The artifact runs, the design is distinctive, and the storage/retrieval/AI seams are appropriate. Reliability will come from making the promises true at service boundaries and proving them on the released artifact and physical hardware, not from adding more features or replacing the stack.
