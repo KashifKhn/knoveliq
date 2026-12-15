@@ -1,0 +1,43 @@
+name: Android smoke
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+      - run: sdkmanager --install "ndk;27.1.12297006" "platforms;android-36" "build-tools;36.0.0"
+      - run: npm ci
+      - run: npx expo prebuild -p android --no-install
+      - name: Build release-like APK
+        working-directory: android
+        run: ./gradlew :app:assembleRelease -x lint -PreactNativeArchitectures=x86_64
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          script: |
+            adb install -r android/app/build/outputs/apk/release/app-release.apk
+            npm run android:smoke
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: android-smoke-screenshots
+          path: /tmp/opencode/smoke-*.png
+          if-no-files-found: ignore
