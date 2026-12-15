@@ -80,8 +80,8 @@ export default function Privacy() {
       <ControlRow label="App lock" value={lockOn ? 'PIN enabled' : 'Off'} onPress={() => router.push('/applock')} />
       <View style={[styles.row, styles.rowBorder, { borderBottomColor: colors.outline }]}>
         <View style={styles.rowMain}>
-          <Text style={[styles.rowLabel, { color: colors.text }]}>Device encryption</Text>
-          <Text style={[styles.rowValue, { color: colors.sealed }]}>AES-256 · Hardware keystore</Text>
+          <Text style={[styles.rowLabel, { color: colors.text }]}>Encryption at rest</Text>
+          <Text style={[styles.rowValue, { color: colors.sealed }]}>SQLCipher AES-256 · Keystore-backed keys</Text>
         </View>
         <Icon name="shield-check" size={18} color={colors.sealed} />
       </View>
@@ -105,7 +105,7 @@ export default function Privacy() {
     <View style={styles.section}>
       <Text style={[styles.sectionHeading, { color: colors.text }]}>Online activity log</Text>
       <Text style={[styles.caption, { color: colors.textVariant }]}>
-        Each entry is recorded on this device. Only the destination host, provider label, model, truncated digest, outcome and time are stored — never message content or documents.
+        Each entry is recorded on this device. Only the destination, provider label, model, truncated digest, outcome and time are stored — never message content or documents. The log covers provider requests and model downloads.
       </Text>
     </View>
 
@@ -119,7 +119,7 @@ export default function Privacy() {
       <View style={styles.entryTop}>
         <View style={styles.entryOutcome}>
           <Icon name={OUTCOME_ICON[entry.outcome] ?? 'cloud-outline'} size={16} color={outcomeTone(entry.outcome) === 'error' ? colors.error : outcomeTone(entry.outcome) === 'muted' ? colors.textVariant : colors.sealed} />
-          <Tag label={OUTCOME_LABEL[entry.outcome] ?? entry.outcome} tone={outcomeTone(entry.outcome) === 'error' ? 'error' : 'sealed'} />
+          <Tag label={outcomeLabel(entry)} tone={outcomeTone(entry.outcome) === 'error' ? 'error' : 'sealed'} />
         </View>
         <Text style={[styles.mono, { color: colors.textMuted }]}>{formatTime(entry.createdAt)}</Text>
       </View>
@@ -139,6 +139,14 @@ export default function Privacy() {
       onCancel={() => setConfirmingClear(false)}
       onConfirm={() => { setConfirmingClear(false); clear(); }} />
   </Page>;
+}
+
+function outcomeLabel(entry: OutboundRow): string {
+  if (entry.providerLabel === 'Model download') {
+    if (entry.outcome === 'sent') return 'Downloaded';
+    if (entry.outcome === 'failed') return 'Download failed';
+  }
+  return OUTCOME_LABEL[entry.outcome] ?? entry.outcome;
 }
 
 function ControlRow({ label, value, onPress }: { label: string; value: string; onPress?: () => void }) {

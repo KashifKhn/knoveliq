@@ -104,7 +104,7 @@ export default function Settings() {
       <Pressable accessibilityRole="button" accessibilityLabel="Open storage breakdown" onPress={() => router.push('/storage')}
         style={({ pressed }) => [styles.card, styles.storageCard, { borderColor: colors.outline, backgroundColor: colors.containerLow, opacity: pressed ? 0.8 : 1 }]}>
         <View style={styles.storageTop}>
-          <Text style={[styles.rowTitle, { color: colors.text }]}>Workspace total</Text>
+          <Text style={[styles.rowTitle, { color: colors.text }]}>Device storage</Text>
           <View style={styles.storageRight}>
             <Text style={[styles.mono, { color: colors.textVariant }]}>{usedGB} / {totalGB} GB</Text>
             <Icon name="chevron-right" size={18} color={colors.textVariant} />
@@ -121,7 +121,7 @@ export default function Settings() {
       <Text accessibilityRole="header" style={[styles.sectionHeading, { color: colors.text }]}>Privacy & preferences</Text>
       <View style={[styles.card, { borderColor: colors.outline, backgroundColor: colors.containerLow }]}>
         <SettingsRow label="Privacy Center" onPress={() => router.push('/privacy')} />
-        <SettingsRow label="App lock" value={lockEnabled ? 'On' : 'Off'} onPress={() => router.push('/applock')} />
+        <SettingsRow label="App lock & vault PIN" value={lockEnabled ? 'On' : 'Off'} onPress={() => router.push('/applock')} />
         <SettingsRow label="Backup and export" onPress={() => router.push('/backupexport')} />
         <SettingsRow label="Accessibility" onPress={() => router.push('/accessibility')} />
         <SettingsRow label="Notifications" onPress={() => router.push('/notifications')} last />
@@ -144,7 +144,6 @@ export default function Settings() {
       <Text accessibilityRole="header" style={[styles.sectionHeading, { color: colors.text }]}>Workspace</Text>
       <View style={[styles.card, { borderColor: colors.outline, backgroundColor: colors.containerLow }]}>
         <SettingsRow label="Workspaces" value={state.status === 'ready' ? state.workspaceName : 'Personal Study'} onPress={() => router.push('/workspaces')} />
-        <SettingsRow label="Vault PIN" value={lockEnabled ? 'On' : 'Off'} onPress={() => router.push('/set-change-vault-pin')} />
         <SettingsRow label="Execution mode" value={PROVIDER_REQUESTS_ENABLED ? MODE_LABEL[mode] : 'Sealed · local-only'} onPress={() => setModeOpen(true)} />
         {PROVIDER_REQUESTS_ENABLED && mode !== 'sealed' && <SettingsRow label="Remote provider" value={provider?.label ?? 'Not configured'} onPress={() => router.push('/providers')} />}
         <SettingsRow label="Device sync" value="Planned" onPress={() => router.push('/devicesync')} last />

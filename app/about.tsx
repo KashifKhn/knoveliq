@@ -51,7 +51,7 @@ export default function About() {
 
     <View style={[styles.card, { borderColor: colors.outline, backgroundColor: colors.container }]}>
       <Copy variant="label">On-device by default</Copy>
-      <Copy muted>OCR, offline voice, encrypted device sync and the iOS release are planned and require native modules and physical-device validation, so they are not claimed here.</Copy>
+      <Copy muted>OCR and file-based offline voice are implemented and still need physical-device validation. Live microphone capture, TTS, encrypted device sync and the iOS release remain planned.</Copy>
     </View>
   </Page>;
 }

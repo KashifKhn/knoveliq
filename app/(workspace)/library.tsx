@@ -122,8 +122,14 @@ export default function Library() {
             onLongPress={() => setMenuFor(document)} delayLongPress={400}>
             <PreviewRow icon={iconOf(document.mime)} title={document.name}
               subtitle={`${kindOf(document.mime)} · ${document.chunks === 0 ? 'Not indexed' : document.chunks > document.embedded ? 'Keyword ready' : 'Keyword + semantic'}`}
-              trailingNode={<Icon name={document.chunks === 0 ? 'alert-circle-outline' : 'check-circle-outline'} size={18}
-                color={document.chunks === 0 ? colors.warning : colors.sealed} />} />
+              trailingNode={<View style={styles.docTrailing}>
+                <Icon name={document.chunks === 0 ? 'alert-circle-outline' : 'check-circle-outline'} size={18}
+                  color={document.chunks === 0 ? colors.warning : colors.sealed} />
+                <Pressable accessibilityRole="button" accessibilityLabel={`Actions for ${document.name}`}
+                  onPress={() => setMenuFor(document)} style={styles.docMenu}>
+                  <Icon name="dots-horizontal" size={18} color={colors.textVariant} />
+                </Pressable>
+              </View>} />
           </Pressable>)}
       </View>
 
@@ -234,6 +240,8 @@ const styles = StyleSheet.create({
   indexing: { borderWidth: 1, borderRadius: 20, padding: 16, gap: 8 },
   toggleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, minHeight: 48 },
   toggleMain: { flex: 1, minWidth: 0, gap: 2 },
+  docTrailing: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  docMenu: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
   reviewList: { maxHeight: 280 },
   reviewRow: { flexDirection: 'row', alignItems: 'center', gap: 10, borderTopWidth: StyleSheet.hairlineWidth, paddingVertical: 10 },
   reviewMain: { flex: 1, minWidth: 0, gap: 2 },

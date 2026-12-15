@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { embeddingEngine } from '@/engines/llm';
 import { catalogEntry } from '@/models/catalog';
 import { acquireGate, releaseGate } from '@/resources/gate';
@@ -25,8 +25,10 @@ const IDLE: KnowledgeSearchState = { status: 'idle', engine: 'keyword', matches:
 
 export function useKnowledgeSearch(query: string): KnowledgeSearchState {
   const [state, setState] = useState<KnowledgeSearchState>(IDLE);
+  const sequence = useRef(0);
   useEffect(() => {
     let active = true;
+    const controller = new AbortController();
     const trimmed = query.trim();
     if (!trimmed || !keywordQuery(trimmed)) {
       setState(IDLE);
@@ -39,11 +41,12 @@ export function useKnowledgeSearch(query: string): KnowledgeSearchState {
         const model = await currentEmbeddingModel().catch(() => undefined);
         const entry = model ? catalogEntry(model.id) : undefined;
         if (model && entry?.embeddingDim) {
-          const owner = 'knowledge-search';
+          const owner = `knowledge-search:${++sequence.current}`;
           try {
-            await acquireGate(owner);
+            await acquireGate(owner, controller.signal);
             try {
               await embeddingEngine.ensureLoaded({ id: model.id, path: model.path, context: entry.context });
+              if (controller.signal.aborted) return;
               questionVector = (await embeddingEngine.embed([trimmed]))[0];
             } finally {
               releaseGate(owner);
@@ -52,9 +55,10 @@ export function useKnowledgeSearch(query: string): KnowledgeSearchState {
             questionVector = undefined;
           }
         }
+        if (controller.signal.aborted) return;
         try {
           const result = await retrieve({ query: trimmed, documentIds: [], questionVector });
-          if (!active) return;
+          if (!active || controller.signal.aborted) return;
           setState({
             status: 'ready',
             engine: model && result.vectorReady ? 'hybrid' : 'keyword',
@@ -69,12 +73,13 @@ export function useKnowledgeSearch(query: string): KnowledgeSearchState {
             })),
           });
         } catch {
-          if (active) setState({ status: 'error', engine: 'keyword', matches: [] });
+          if (active && !controller.signal.aborted) setState({ status: 'error', engine: 'keyword', matches: [] });
         }
       })();
     }, 220);
     return () => {
       active = false;
+      controller.abort();
       clearTimeout(timer);
     };
   }, [query]);
