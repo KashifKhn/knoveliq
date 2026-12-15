@@ -1,4 +1,4 @@
-import { GatewayError, sendAuthorizedJson } from '@/privacy/gateway';
+import { GatewayError, sendAuthorizedJson, type ProviderKind, type RemoteMode } from '@/privacy/gateway';
 
 export type StreamCallbacks = { onToken: (token: string) => void };
 
@@ -8,6 +8,9 @@ export type ProviderCall = {
   body: string;
   signal: AbortSignal;
   onToken: (token: string) => void;
+  mode: RemoteMode;
+  providerKind: ProviderKind;
+  configSignature: string;
   meta?: { providerLabel?: string; model?: string };
 };
 
@@ -25,6 +28,9 @@ export async function streamProviderChat(input: ProviderCall): Promise<string> {
     body: input.body,
     headers: { Authorization: `Bearer ${input.apiKey}` },
     signal: input.signal,
+    mode: input.mode,
+    providerKind: input.providerKind,
+    configSignature: input.configSignature,
     meta: input.meta,
   });
   if (!response.ok) {

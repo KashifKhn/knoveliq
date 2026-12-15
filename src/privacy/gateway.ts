@@ -1,11 +1,11 @@
 import { digest, CryptoDigestAlgorithm } from 'expo-crypto';
 import { fetch } from 'expo/fetch';
-import { consumeApproval } from './approval';
-import { isAllowedEndpoint } from './endpoint';
+import { consumeApproval, type ProviderKind } from './approval';
+import { isAllowedEndpoint, type RemoteMode } from './endpoint';
 import { recordOutboundEvent } from './outbound';
 
 export { approve, revokeApproval } from './approval';
-export type { Approval } from './approval';
+export type { Approval, ProviderKind, RemoteMode } from './approval';
 export { recordOutboundEvent, setOutboundRecorder } from './outbound';
 export type { OutboundOutcome, OutboundRecord } from './outbound';
 
@@ -17,14 +17,18 @@ export class GatewayError extends Error {
   }
 }
 
-let sealed = true;
+let readMode: () => RemoteMode = () => 'sealed';
 
-export function configureGateway(input: { isSealed: () => boolean }) {
-  sealed = input.isSealed();
+export function configureGateway(input: { getMode: () => RemoteMode }) {
+  readMode = input.getMode;
+}
+
+export function currentMode(): RemoteMode {
+  return readMode();
 }
 
 export function isSealed() {
-  return sealed;
+  return currentMode() === 'sealed';
 }
 
 export async function payloadDigest(body: string): Promise<string> {
@@ -32,17 +36,35 @@ export async function payloadDigest(body: string): Promise<string> {
   return Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('');
 }
 
-export async function sendAuthorizedJson(input: { url: string; body: string; headers: Record<string, string>; signal: AbortSignal; meta?: { providerLabel?: string; model?: string } }): Promise<Response> {
-  if (sealed) {
+export async function sendAuthorizedJson(input: {
+  url: string;
+  body: string;
+  headers: Record<string, string>;
+  signal: AbortSignal;
+  mode: RemoteMode;
+  providerKind?: ProviderKind;
+  configSignature?: string;
+  meta?: { providerLabel?: string; model?: string };
+}): Promise<Response> {
+  const mode = currentMode();
+  if (mode === 'sealed' || input.mode === 'sealed') {
     recordOutboundEvent({ destination: input.url, outcome: 'sealed', ...input.meta });
     throw new GatewayError('sealed', 'Sealed mode keeps everything on this device. Nothing was sent.');
   }
-  if (!isAllowedEndpoint(input.url)) {
+  if (input.mode !== mode) {
     recordOutboundEvent({ destination: input.url, outcome: 'denied', ...input.meta });
-    throw new GatewayError('unauthorized', 'This endpoint is not allowed. Use HTTPS, or a private-network HTTP address for Home mode.');
+    throw new GatewayError('unauthorized', 'The privacy mode changed. Review and approve this request again.');
+  }
+  if (!isAllowedEndpoint(input.url, input.mode)) {
+    recordOutboundEvent({ destination: input.url, outcome: 'denied', ...input.meta });
+    throw new GatewayError('unauthorized', 'This endpoint is not allowed for the selected mode.');
   }
   const digest = await payloadDigest(input.body);
-  if (!consumeApproval(input.url, digest)) {
+  if (!consumeApproval(input.url, digest, {
+    mode: input.mode,
+    providerKind: input.providerKind,
+    configSignature: input.configSignature,
+  })) {
     recordOutboundEvent({ destination: input.url, outcome: 'denied', digest, ...input.meta });
     throw new GatewayError('unauthorized', 'This exact request was not approved for sending.');
   }

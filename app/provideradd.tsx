@@ -6,6 +6,8 @@ import { DetailHeader } from '@/components/shell';
 import { workspace } from '@/database/workspace';
 import { getItemAsync, setItemAsync, WHEN_UNLOCKED_THIS_DEVICE_ONLY } from 'expo-secure-store';
 import { approve, GatewayError, payloadDigest, revokeApproval, sendAuthorizedJson } from '@/privacy/gateway';
+import { isAllowedEndpoint } from '@/privacy/endpoint';
+import { providerSignature } from '@/privacy/provider';
 import { useTheme } from '@/theme';
 import { PROVIDER_REQUESTS_ENABLED } from '@/pilot';
 
@@ -60,6 +62,11 @@ export default function ProviderAdd() {
     setError(false);
     setMessage(null);
     try {
+      const endpoint = `${baseUrl.trim().replace(/\/+$/, '')}/chat/completions`;
+      const mode = kind === 'home' ? 'home' : 'cloud';
+      if (!isAllowedEndpoint(endpoint, mode)) {
+        throw new Error('Use HTTPS, or a private-network HTTP address for a Home server.');
+      }
       const ref = keyRef || await workspace.vaults.providerKeyRef();
       if (apiKey.trim()) await setItemAsync(ref, apiKey.trim(), { keychainAccessible: WHEN_UNLOCKED_THIS_DEVICE_ONLY });
       await workspace.providers.save({
@@ -87,6 +94,20 @@ export default function ProviderAdd() {
       return;
     }
     const endpoint = `${baseUrl.trim().replace(/\/+$/, '')}/chat/completions`;
+    const mode = kind === 'home' ? 'home' : 'cloud';
+    if (!isAllowedEndpoint(endpoint, mode)) {
+      setError(true);
+      setMessage('Use HTTPS, or a private-network HTTP address for a Home server.');
+      return;
+    }
+    const ref = keyRef || await workspace.vaults.providerKeyRef();
+    const signature = providerSignature({
+      kind,
+      label: label.trim() || (kind === 'cloud' ? 'Cloud provider' : 'Home server'),
+      baseUrl: baseUrl.trim().replace(/\/+$/, ''),
+      model: model.trim(),
+      apiKeyRef: ref,
+    });
     const body = JSON.stringify({
       model: model.trim(),
       messages: [{ role: 'user', content: 'Reply with the single word: pong' }],
@@ -98,12 +119,15 @@ export default function ProviderAdd() {
     setMessage(null);
     try {
       const digest = await payloadDigest(body);
-      approve({ destination: endpoint, digest });
+      approve({ destination: endpoint, digest, mode, providerKind: kind, configSignature: signature });
       const response = await sendAuthorizedJson({
         url: endpoint,
         body,
         headers: { Authorization: `Bearer ${key}` },
         signal: new AbortController().signal,
+        mode,
+        providerKind: kind,
+        configSignature: signature,
         meta: { providerLabel: 'Connection test', model: model.trim() },
       });
       if (response.ok) setMessage('Endpoint reachable. The URL and key look valid.');

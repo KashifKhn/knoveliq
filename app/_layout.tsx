@@ -18,12 +18,11 @@ import { importSharedFile } from '@/features/library/share';
 import { discardStaleOriginals } from '@/features/library/original';
 import { initializeLocalNotifications, syncScheduledNotificationsFromPreferences } from '@/features/notifications/local';
 import { useWorkspace, WorkspaceProvider } from '@/features/workspace/state';
+import { effectiveMode } from '@/features/workspace/mode';
 import { workspace } from '@/database/workspace';
 import { releaseAllEngines } from '@/engines/llm';
 import { configureGateway, setOutboundRecorder } from '@/privacy/gateway';
 import { AtelierTheme, textScaleFor, useTheme } from '@/theme';
-import { LOCAL_ONLY_PILOT } from '@/pilot';
-
 export default function RootLayout() {
   const [loaded, error] = useFonts({ Fraunces_500Medium, JetBrainsMono_400Regular, JetBrainsMono_500Medium, Manrope_400Regular, Manrope_500Medium, Manrope_600SemiBold });
   if (!loaded && !error) return <BootSplash />;
@@ -66,7 +65,7 @@ function ShareIntentBridge() {
 function Root() {
   const { state } = useWorkspace();
   useEffect(() => {
-    configureGateway({ isSealed: () => LOCAL_ONLY_PILOT || (state.status === 'ready' ? state.mode === 'sealed' : true) });
+    configureGateway({ getMode: () => (state.status === 'ready' ? effectiveMode(state.mode) : 'sealed') });
   }, [state]);
   useEffect(() => {
     setOutboundRecorder((record) => {

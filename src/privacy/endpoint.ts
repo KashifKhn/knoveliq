@@ -6,7 +6,10 @@ function isPrivateHost(hostname: string): boolean {
   return false;
 }
 
-export function isAllowedEndpoint(value: string): boolean {
+export type RemoteMode = 'sealed' | 'cloud' | 'home';
+
+export function isAllowedEndpoint(value: string, mode: RemoteMode = 'cloud'): boolean {
+  if (mode === 'sealed') return false;
   let url: URL;
   try {
     url = new URL(value);
@@ -15,5 +18,5 @@ export function isAllowedEndpoint(value: string): boolean {
   }
   if (!url.hostname || url.username || url.password) return false;
   if (url.protocol === 'https:') return true;
-  return url.protocol === 'http:' && isPrivateHost(url.hostname);
+  return mode === 'home' && url.protocol === 'http:' && isPrivateHost(url.hostname);
 }

@@ -14,7 +14,8 @@ import { contextCharBudget, fitEvidence, fitHistory, fitPromptToTokens } from '@
 import { chooseGenerationModel } from './model-selection';
 import { prepareGeneration, prepareRemote } from '@/chat/orchestrator';
 import { answerRestriction, applyCitations, type Evidence } from '@/rag/citations';
-import { approve, isSealed, payloadDigest, revokeApproval } from '@/privacy/gateway';
+import { approve, currentMode, isSealed, payloadDigest, revokeApproval } from '@/privacy/gateway';
+import { providerSignature, type ProviderIdentity } from '@/privacy/provider';
 import { streamProviderChat, ProviderError } from '@/providers/adapter';
 import { useWorkspace } from '@/features/workspace/state';
 import { DEFAULT_GENERATION, loadGenerationSettings, type GenerationSettings } from '@/features/generation/settings';
@@ -27,6 +28,9 @@ type Consent = {
   assistantKey: string;
   endpoint: string;
   body: string;
+  provider: ProviderIdentity;
+  signature: string;
+  mode: 'cloud' | 'home';
   providerLabel: string;
   providerModel: string;
   evidence: Evidence[];
@@ -356,6 +360,10 @@ export function useChatSession() {
       if (wantsProvider) {
         const provider = await workspace.providers.get();
         if (!provider) throw new Error('No provider is configured.');
+        const mode = currentMode();
+        if (mode === 'sealed') throw new Error('Switch to Open or Home mode to use a provider.');
+        if (mode !== provider.kind) throw new Error(`This ${provider.kind} provider is not available in ${mode} mode.`);
+        const signature = providerSignature(provider);
         const request = prepareRemote({
           endpoint: provider.baseUrl,
           model: provider.model,
@@ -376,7 +384,18 @@ export function useChatSession() {
           return;
         }
         patchMessage(assistantKey, { content: 'Waiting for your approval before anything is sent.', state: 'stopped', destination: request.endpoint, model: provider.model });
-        setConsent({ assistantKey, endpoint: request.endpoint, body: request.body, providerLabel: provider.label, providerModel: provider.model, evidence: plan.evidence, localOnly: plan.localOnly });
+        setConsent({
+          assistantKey,
+          endpoint: request.endpoint,
+          body: request.body,
+          provider,
+          signature,
+          mode,
+          providerLabel: provider.label,
+          providerModel: provider.model,
+          evidence: plan.evidence,
+          localOnly: plan.localOnly,
+        });
         return;
       }
       await runLocal({ question: trimmed, prior, plan, assistantKey });
@@ -402,10 +421,19 @@ export function useChatSession() {
     try {
       const provider = await workspace.providers.get();
       if (!provider) throw new Error('No provider is configured.');
+      if (providerSignature(provider) !== pending.signature) {
+        throw new Error('The provider settings changed. Review and approve this request again.');
+      }
       const apiKey = await getItemAsync(provider.apiKeyRef);
       if (apiKey === null) throw new Error('The provider API key is missing. Re-enter it in Settings.');
       const digest = await payloadDigest(pending.body);
-      approve({ destination: pending.endpoint, digest });
+      approve({
+        destination: pending.endpoint,
+        digest,
+        mode: pending.mode,
+        providerKind: provider.kind,
+        configSignature: pending.signature,
+      });
       const controller = new AbortController();
       abortRef.current = controller;
       beginStream(assistantKey);
@@ -416,6 +444,9 @@ export function useChatSession() {
           apiKey,
           body: pending.body,
           signal: controller.signal,
+          mode: pending.mode,
+          providerKind: provider.kind,
+          configSignature: pending.signature,
           onToken: (token) => { pendingRef.current += token; },
           meta: { providerLabel: pending.providerLabel, model: pending.providerModel },
         });
