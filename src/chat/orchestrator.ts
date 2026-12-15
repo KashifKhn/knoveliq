@@ -22,7 +22,9 @@ export async function prepareGeneration(input: {
   mode: ChatMode;
   question: string;
   documentIds: readonly number[];
+  signal?: AbortSignal;
 }): Promise<GenerationPlan> {
+  if (input.signal?.aborted) throw new Error('Stopped.');
   const scope = resolveGenerationScope(input.mode, input.documentIds);
   if (!scope.search) return { evidence: [], localOnly: new Set(), abstain: scope.abstain };
   let questionVector: Float32Array | undefined;
@@ -30,16 +32,19 @@ export async function prepareGeneration(input: {
   const entry = model ? catalogEntry(model.id) : undefined;
   if (model && entry?.embeddingDim) {
     const owner = `query:${++querySequence}`;
-    await acquireGate(owner);
+    await acquireGate(owner, input.signal);
     try {
       await embeddingEngine.ensureLoaded({ id: model.id, path: model.path, context: entry.context });
+      if (input.signal?.aborted) throw new Error('Stopped.');
       const vectors = await embeddingEngine.embed([input.question]);
       questionVector = vectors[0];
     } finally {
       releaseGate(owner);
     }
   }
+  if (input.signal?.aborted) throw new Error('Stopped.');
   const result = await retrieve({ query: input.question, documentIds: [...input.documentIds], questionVector });
+  if (input.signal?.aborted) throw new Error('Stopped.');
   const abstain = input.mode === 'documents' && !evidenceIsSufficient(input.question, result.evidence);
   return { evidence: result.evidence, localOnly: result.localOnly, abstain };
 }

@@ -1,3 +1,5 @@
+import { acquireGate, releaseGate } from '@/resources/gate';
+
 type RecognitionResult = { text: string };
 type TextRecognitionModule = { default: { recognize(uri: string): Promise<RecognitionResult> } };
 
@@ -11,6 +13,16 @@ export class OcrError extends Error {
 }
 
 export async function recognizeImage(uri: string): Promise<string> {
+  const owner = 'ocr';
+  await acquireGate(owner);
+  try {
+    return await recognize(uri);
+  } finally {
+    releaseGate(owner);
+  }
+}
+
+async function recognize(uri: string): Promise<string> {
   let module: TextRecognitionModule;
   try {
     module = require('@react-native-ml-kit/text-recognition') as TextRecognitionModule;

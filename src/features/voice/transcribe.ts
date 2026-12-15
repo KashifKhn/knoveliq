@@ -1,3 +1,4 @@
+import { acquireGate, releaseGate } from '@/resources/gate';
 import { normalizeTranscript } from './text';
 
 type WhisperResult = { result?: string; isAborted?: boolean };
@@ -18,6 +19,16 @@ export class VoiceError extends Error {
 }
 
 export async function transcribeWav(input: { modelPath: string; audioPath: string; signal?: AbortSignal }): Promise<string> {
+  const owner = 'speech';
+  await acquireGate(owner, input.signal);
+  try {
+    return await transcribe(input);
+  } finally {
+    releaseGate(owner);
+  }
+}
+
+async function transcribe(input: { modelPath: string; audioPath: string; signal?: AbortSignal }): Promise<string> {
   let module: WhisperModule;
   try {
     module = require('whisper.rn') as WhisperModule;

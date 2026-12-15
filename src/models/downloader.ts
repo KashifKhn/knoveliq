@@ -3,6 +3,7 @@ import { catalogEntry, type CatalogEntry } from './catalog';
 import { workspace } from '@/database/workspace';
 import { WorkspaceError } from '@/database/open';
 import { recordOutboundEvent } from '@/privacy/gateway';
+import { llmEngine } from '@/engines/llm';
 
 export type DownloadPhase =
   | { status: 'idle' }
@@ -87,6 +88,7 @@ export async function downloadModel(input: { entry: CatalogEntry; signal: AbortS
 }
 
 export async function removeModel(id: string): Promise<void> {
+  await llmEngine.unloadGeneration().catch(() => undefined);
   const entry = catalogEntry(id);
   if (entry) tryDelete(modelFile(entry, false));
   await workspace.models.remove(id);

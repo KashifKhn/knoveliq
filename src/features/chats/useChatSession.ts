@@ -153,7 +153,6 @@ export function useChatSession() {
 
   useEffect(() => () => {
     if (flushRef.current) clearInterval(flushRef.current);
-    void llmEngine.unloadGeneration().catch(() => undefined);
   }, []);
 
   const patchMessage = useCallback((key: string, patch: Partial<UiMessage>) => {
@@ -247,7 +246,7 @@ export function useChatSession() {
     })());
   }, [chat, patchMessage, temporary, trackWrite]);
 
-  const runLocal = useCallback(async (input: { question: string; prior: PromptTurn[]; plan: Awaited<ReturnType<typeof prepareGeneration>>; assistantKey: string }) => {
+  const runLocal = useCallback(async (input: { question: string; prior: PromptTurn[]; plan: Awaited<ReturnType<typeof prepareGeneration>>; assistantKey: string; signal: AbortSignal }) => {
     const entry = generationEntry;
     if (!entry) {
       patchMessage(input.assistantKey, {
@@ -258,6 +257,10 @@ export function useChatSession() {
       return;
     }
     patchMessage(input.assistantKey, { destination: 'local', model: entry.id });
+    if (input.signal.aborted) {
+      patchMessage(input.assistantKey, { content: 'Stopped.', state: 'stopped' });
+      return;
+    }
     try {
       await llmEngine.ensureLoaded(entry);
     } catch (error) {
@@ -265,6 +268,10 @@ export function useChatSession() {
         content: error instanceof Error ? error.message : 'The model could not be loaded.',
         state: 'failed',
       });
+      return;
+    }
+    if (input.signal.aborted) {
+      patchMessage(input.assistantKey, { content: 'Stopped.', state: 'stopped' });
       return;
     }
     const budget = contextCharBudget(entry.context, generationSettings.current.maxTokens);
@@ -292,8 +299,8 @@ export function useChatSession() {
       });
       return;
     }
-    const controller = new AbortController();
-    abortRef.current = controller;
+    const restrictedInputs = Boolean(personaRef.current?.restricted)
+      || memoryRef.current.some((fact) => fact.restricted);
     beginStream(input.assistantKey);
     try {
       const text = await llmEngine.generate({
@@ -302,15 +309,13 @@ export function useChatSession() {
         maxTokens: generationSettings.current.maxTokens,
         temperature: generationSettings.current.temperature,
         topP: generationSettings.current.topP,
-        signal: controller.signal,
+        signal: input.signal,
         onToken: (token) => { pendingRef.current += token; },
       });
       const streamed = contentRef.current.length > text.length ? contentRef.current : text;
       const cited = applyCitations(streamed, evidence, input.plan.localOnly);
-      const restrictedInputs = Boolean(personaRef.current?.restricted)
-        || memoryRef.current.some((fact) => fact.restricted);
       const restricted = answerRestriction(evidence, input.plan.localOnly, cited, restrictedInputs);
-      const state: MessageRow['state'] = controller.signal.aborted ? 'stopped' : 'complete';
+      const state: MessageRow['state'] = input.signal.aborted ? 'stopped' : 'complete';
       patchMessage(input.assistantKey, {
         content: cited.content,
         state,
@@ -323,14 +328,21 @@ export function useChatSession() {
       });
       void persistFinal(input.assistantKey, { role: 'assistant', content: cited.content, state, model: entry.id, destination: 'local', restricted, evidence: cited.used, retrieved: evidence });
     } catch (error) {
-      patchMessage(input.assistantKey, {
-        state: 'failed',
-        content: error instanceof Error && error.message ? error.message : 'Generation failed.',
-      });
-      void persistFinal(input.assistantKey, { role: 'assistant', content: error instanceof Error ? error.message : 'Generation failed.', state: 'failed', model: entry.id, destination: 'local', restricted: false, evidence: [], retrieved: [] });
+      if (input.signal.aborted) {
+        const partial = contentRef.current.trim();
+        const content = partial || 'Stopped.';
+        const restricted = restrictedInputs || evidence.some((item) => input.plan.localOnly.has(item.documentId));
+        patchMessage(input.assistantKey, { state: 'stopped', content, restricted, retrieved: evidence });
+        void persistFinal(input.assistantKey, { role: 'assistant', content, state: 'stopped', model: entry.id, destination: 'local', restricted, evidence: [], retrieved: evidence });
+      } else {
+        patchMessage(input.assistantKey, {
+          state: 'failed',
+          content: error instanceof Error && error.message ? error.message : 'Generation failed.',
+        });
+        void persistFinal(input.assistantKey, { role: 'assistant', content: error instanceof Error ? error.message : 'Generation failed.', state: 'failed', model: entry.id, destination: 'local', restricted: false, evidence: [], retrieved: [] });
+      }
     } finally {
       endStream();
-      abortRef.current = null;
     }
   }, [beginStream, endStream, generationEntry, patchMessage, persistFinal]);
 
@@ -338,6 +350,8 @@ export function useChatSession() {
     if (streamingRef.current || !text.trim()) return;
     streamingRef.current = true;
     setStreaming(true);
+    const controller = new AbortController();
+    abortRef.current = controller;
     revokeApproval();
     generationSettings.current = await loadGenerationSettings().catch(() => generationSettings.current);
     const savedMemories = await workspace.memories.list().catch(() => []);
@@ -354,8 +368,10 @@ export function useChatSession() {
     appendMessage(blankMessage(assistantKey, 'assistant'));
     try {
       const documentIds = await resolveScopeIds(chat, temporary);
+      if (controller.signal.aborted) throw new Error('Stopped.');
       const retrievalQuestion = resolveQuery(trimmed, prior);
-      const plan = await prepareGeneration({ mode: modeRef.current, question: retrievalQuestion, documentIds });
+      const plan = await prepareGeneration({ mode: modeRef.current, question: retrievalQuestion, documentIds, signal: controller.signal });
+      if (controller.signal.aborted) throw new Error('Stopped.');
       if (plan.abstain) {
         patchMessage(assistantKey, { content: abstainMessage, state: 'complete', destination: 'local' });
         void persistFinal(assistantKey, { role: 'assistant', content: abstainMessage, state: 'complete', model: null, destination: 'local', restricted: false, evidence: [], retrieved: [] });
@@ -403,13 +419,19 @@ export function useChatSession() {
         });
         return;
       }
-      await runLocal({ question: trimmed, prior, plan, assistantKey });
+      await runLocal({ question: trimmed, prior, plan, assistantKey, signal: controller.signal });
     } catch (error) {
-      patchMessage(assistantKey, {
-        content: error instanceof Error ? error.message : 'The message could not be sent.',
-        state: 'failed',
-      });
+      if (controller.signal.aborted) {
+        patchMessage(assistantKey, { content: 'Stopped.', state: 'stopped' });
+        void persistFinal(assistantKey, { role: 'assistant', content: 'Stopped.', state: 'stopped', model: null, destination: 'local', restricted: false, evidence: [], retrieved: [] });
+      } else {
+        patchMessage(assistantKey, {
+          content: error instanceof Error ? error.message : 'The message could not be sent.',
+          state: 'failed',
+        });
+      }
     } finally {
+      if (abortRef.current === controller) abortRef.current = null;
       streamingRef.current = false;
       setStreaming(false);
     }
