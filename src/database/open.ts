@@ -4,6 +4,7 @@ import { openDatabaseAsync, type SQLiteDatabase } from 'expo-sqlite';
 import { Directory, File, Paths } from 'expo-file-system';
 import { migrations } from './schema';
 import { decideKey } from './key-policy';
+import { bumpVaultEpoch } from './vault-epoch';
 import { activeVault, clearVaults, createVault, deleteVault, switchVault, type VaultMeta } from './vaults';
 import { vectorEngineStatus } from './vectors';
 
@@ -64,6 +65,7 @@ export async function closeWorkspace(): Promise<void> {
   if (!connection) return;
   const db = await connection.catch(() => null);
   connection = undefined;
+  bumpVaultEpoch();
   await db?.closeAsync().catch(() => undefined);
 }
 

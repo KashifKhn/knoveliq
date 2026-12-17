@@ -10,10 +10,14 @@ import { collectBackup, restoreBackup, type BackupData } from '@/features/backup
 import { decryptBackup, encryptBackup } from '@/features/backup/crypto';
 import { getDocumentAsync } from 'expo-document-picker';
 import { File, Paths } from 'expo-file-system';
+import * as FileSystem from 'expo-file-system/legacy';
 import { shareAsync } from 'expo-sharing';
 import { discardCachedFile } from '@/features/media-cache';
+import { beginHeavyWork, endHeavyWork } from '@/resources/activity';
 import { formatCount } from '@/format';
 import { useTheme } from '@/theme';
+
+const MAX_BACKUP_BYTES = 64 * 1024 * 1024;
 
 export default function BackupExport() {
   const router = useRouter();
@@ -28,6 +32,7 @@ export default function BackupExport() {
   const [busy, setBusy] = useState(false);
   const [confirmingRestore, setConfirmingRestore] = useState(false);
   const [restoredNotice, setRestoredNotice] = useState<string | null>(null);
+  const [lastBackup, setLastBackup] = useState<{ name: string; envelope: string } | null>(null);
 
   function openBackup() {
     setMode('backup');
@@ -43,10 +48,13 @@ export default function BackupExport() {
     setBusy(true);
     setError(false);
     setMessage(null);
+    beginHeavyWork();
     try {
       const data = await collectBackup();
       const envelope = await encryptBackup(JSON.stringify(data), pass);
-      const file = new File(Paths.cache, `knoveliq-backup-${Date.now()}.knoveliq`);
+      const fileName = `knoveliq-backup-${Date.now()}.knoveliq`;
+      setLastBackup({ name: fileName, envelope });
+      const file = new File(Paths.cache, fileName);
       await file.write(envelope);
       try {
         await shareAsync(file.uri, { mimeType: 'application/octet-stream' });
@@ -62,6 +70,7 @@ export default function BackupExport() {
       setMessage(failure instanceof Error ? failure.message : 'The backup could not be created.');
     } finally {
       setBusy(false);
+      endHeavyWork();
     }
   }
 
@@ -74,7 +83,17 @@ export default function BackupExport() {
       if (response.canceled) return;
       const asset = response.assets[0];
       if (!asset) { setError(true); setMessage('No backup file was returned.'); return; }
-      setBackupText(await new File(asset.uri).text());
+      const file = new File(asset.uri);
+      try {
+        if ((file.size ?? 0) > MAX_BACKUP_BYTES) {
+          setError(true);
+          setMessage('Choose a backup smaller than 64 MB.');
+          return;
+        }
+        setBackupText(await file.text());
+      } finally {
+        discardCachedFile(asset.uri);
+      }
       setMode('restore');
       setPass('');
       setConfirmPass('');
@@ -89,6 +108,7 @@ export default function BackupExport() {
     setBusy(true);
     setError(false);
     setMessage(null);
+    beginHeavyWork();
     try {
       const plaintext = await decryptBackup(backupText, pass);
       const parsed = JSON.parse(plaintext) as BackupData;
@@ -106,6 +126,32 @@ export default function BackupExport() {
       setMessage(failure instanceof Error ? failure.message : 'The backup could not be restored.');
     } finally {
       setBusy(false);
+      endHeavyWork();
+    }
+  }
+
+  async function saveBackupCopy() {
+    if (!lastBackup) return;
+    setError(false);
+    setMessage(null);
+    try {
+      const permission = await FileSystem.StorageAccessFramework.requestDirectoryPermissionsAsync();
+      if (!permission.granted) {
+        setMessage('No folder was selected. The backup was not saved.');
+        return;
+      }
+      const uri = await FileSystem.StorageAccessFramework.createFileAsync(
+        permission.directoryUri,
+        lastBackup.name,
+        'application/octet-stream',
+      );
+      await FileSystem.StorageAccessFramework.writeAsStringAsync(uri, lastBackup.envelope, {
+        encoding: FileSystem.EncodingType.UTF8,
+      });
+      setMessage(`Backup saved as ${lastBackup.name}.`);
+    } catch {
+      setError(true);
+      setMessage('The backup could not be saved to the selected folder.');
     }
   }
 
@@ -116,6 +162,7 @@ export default function BackupExport() {
   async function exportMarkdown() {
     setMessage(null);
     setError(false);
+    beginHeavyWork();
     try {
       const chats = await workspace.chats.exportAll();
       const blocks: string[] = ['# Knoveliq chats', ''];
@@ -137,12 +184,15 @@ export default function BackupExport() {
     } catch {
       setError(true);
       setMessage('The Markdown export could not be created.');
+    } finally {
+      endHeavyWork();
     }
   }
 
   async function exportJson() {
     setMessage(null);
     setError(false);
+    beginHeavyWork();
     try {
       const [counts, chats, documents] = await Promise.all([
         workspace.stats.storage(),
@@ -167,6 +217,8 @@ export default function BackupExport() {
     } catch {
       setError(true);
       setMessage('The workspace export could not be created.');
+    } finally {
+      endHeavyWork();
     }
   }
 
@@ -188,10 +240,11 @@ export default function BackupExport() {
     </View>
 
     {message && <Notice error={error} message={message} />}
+    {lastBackup && <Button quiet label="Save backup to Downloads" onPress={() => void saveBackupCopy()} />}
 
     <View style={styles.section}>
       <Text accessibilityRole="header" style={[styles.sectionHeading, { color: colors.text }]}>Restore &amp; portable export</Text>
-      {!BACKUP_RESTORE_ENABLED && <Notice message="In-place restore is disabled in this local-only pilot. Export remains available." />}
+      {!BACKUP_RESTORE_ENABLED && <Notice message="In-place restore is disabled in this build. Export remains available." />}
       <View style={[styles.card, { borderColor: colors.outline, backgroundColor: colors.containerLow }]}>
         {BACKUP_RESTORE_ENABLED && <SettingsRow label="Restore from backup" description="Import a .knoveliq archive" onPress={() => void chooseRestoreFile()} />}
         <SettingsRow label="Export chats as Markdown" description="Plain text notes with citations" onPress={() => void exportMarkdown()} />

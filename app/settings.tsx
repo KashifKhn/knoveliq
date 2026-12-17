@@ -11,12 +11,11 @@ import { useTheme, type TextSize, type ThemeChoice } from '@/theme';
 import { formatCount } from '@/format';
 import { Paths } from 'expo-file-system';
 import { isLockEnabled } from '@/features/lock/lock';
-import { PILOT_NOTICE, PROVIDER_REQUESTS_ENABLED } from '@/pilot';
 
 const MODE_HELP: Record<ExecutionMode, string> = {
   sealed: 'Everything stays on this device. No app-initiated network requests; a model download you start is the only exception.',
   cloud: 'Approved requests are sent to a cloud provider you configure. Local-only material is always excluded.',
-  home: 'Approved requests are sent to your own server. A private server still receives whatever you approve.',
+  home: 'Approved requests are sent to your own server. Use HTTPS, or localhost/.local HTTP for development. A private server still receives whatever you approve.',
 };
 
 const MODE_LABEL: Record<ExecutionMode, string> = {
@@ -89,8 +88,6 @@ export default function Settings() {
   return <Page contentStyle={styles.page}>
     <DetailHeader title="Settings" onBack={() => (router.canGoBack() ? router.back() : router.replace('/'))} />
 
-    <Notice message={PILOT_NOTICE} />
-
     <View style={styles.section}>
       <Text accessibilityRole="header" style={[styles.sectionHeading, { color: colors.text }]}>Appearance</Text>
       <View style={[styles.card, { borderColor: colors.outline, backgroundColor: colors.containerLow }]}>
@@ -144,8 +141,8 @@ export default function Settings() {
       <Text accessibilityRole="header" style={[styles.sectionHeading, { color: colors.text }]}>Workspace</Text>
       <View style={[styles.card, { borderColor: colors.outline, backgroundColor: colors.containerLow }]}>
         <SettingsRow label="Workspaces" value={state.status === 'ready' ? state.workspaceName : 'Personal Study'} onPress={() => router.push('/workspaces')} />
-        <SettingsRow label="Execution mode" value={PROVIDER_REQUESTS_ENABLED ? MODE_LABEL[mode] : 'Sealed · local-only'} onPress={() => setModeOpen(true)} />
-        {PROVIDER_REQUESTS_ENABLED && mode !== 'sealed' && <SettingsRow label="Remote provider" value={provider?.label ?? 'Not configured'} onPress={() => router.push('/providers')} />}
+        <SettingsRow label="Execution mode" value={MODE_LABEL[effectiveMode]} onPress={() => setModeOpen(true)} />
+        {effectiveMode !== 'sealed' && <SettingsRow label="Remote provider" value={provider?.label ?? 'Not configured'} onPress={() => router.push('/providers')} />}
         <SettingsRow label="Device sync" value="Planned" onPress={() => router.push('/devicesync')} last />
       </View>
     </View>
@@ -173,14 +170,11 @@ export default function Settings() {
     </View>
 
     <Dialog visible={modeOpen} title="Execution mode" onClose={() => setModeOpen(false)}>
-      {!PROVIDER_REQUESTS_ENABLED && <Notice message="Local-only pilot: Open and Home modes are disabled." />}
       {(['sealed', 'cloud', 'home'] as ExecutionMode[])
-        .filter((value) => PROVIDER_REQUESTS_ENABLED || value === 'sealed')
         .map((value) => <MenuRow key={value}
           label={`${effectiveMode === value ? '✓ ' : ''}${MODE_LABEL[value]}`} description={MODE_HELP[value]}
           onPress={() => { void changeMode(value); setModeOpen(false); }} />)}
-      {PROVIDER_REQUESTS_ENABLED && <MenuRow label="Manage providers"
-        onPress={() => { setModeOpen(false); router.push('/providers'); }} />}
+      <MenuRow label="Manage providers" onPress={() => { setModeOpen(false); router.push('/providers'); }} />
       <Button quiet label="Close" onPress={() => setModeOpen(false)} />
     </Dialog>
   </Page>;

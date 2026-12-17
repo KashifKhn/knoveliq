@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { buildRemoteRequest, type RemoteSource, type RemoteTurn } from '../src/privacy/payload.ts';
+import { buildRemoteRequest, providerEndpoint, type RemoteSource, type RemoteTurn } from '../src/privacy/payload.ts';
 
 const history: RemoteTurn[] = [
   { role: 'user', content: 'first question', restricted: false },
@@ -36,6 +36,46 @@ test('builds an OpenAI-compatible payload with only permitted material', () => {
   assert.ok(!JSON.stringify(payload).includes('[S1] [S1]'));
   assert.ok(!JSON.stringify(payload).includes('[S2]'));
   assert.equal(request.excluded, 2);
+});
+
+test('builds an Anthropic Messages payload with sources in the user turn', () => {
+  const request = buildRemoteRequest({
+    endpoint: 'https://api.anthropic.com',
+    format: 'anthropic',
+    model: 'claude-test',
+    system: 'You are Knoveliq.',
+    history,
+    question: 'second question',
+    sources,
+  });
+  assert.ok(request.ok);
+  assert.equal(request.format, 'anthropic');
+  assert.equal(request.endpoint, 'https://api.anthropic.com/v1/messages');
+  const payload = JSON.parse(request.body) as {
+    model: string;
+    system: string;
+    stream: boolean;
+    max_tokens: number;
+    messages: { role: string; content: string }[];
+  };
+  assert.equal(payload.model, 'claude-test');
+  assert.equal(payload.system, 'You are Knoveliq.');
+  assert.equal(payload.stream, true);
+  assert.deepEqual(payload.messages.map((message) => message.role), ['user', 'user']);
+  const question = payload.messages[1]?.content ?? '';
+  assert.ok(question.includes('[S1] public.txt: public fact'));
+  assert.ok(!question.includes('secret'));
+  assert.ok(!JSON.stringify(payload).includes('answer derived from a private file'));
+  assert.equal(request.excluded, 2);
+});
+
+test('resolves both provider formats without duplicating version paths', () => {
+  assert.equal(providerEndpoint('https://api.openai.com/v1/', 'openai'), 'https://api.openai.com/v1/chat/completions');
+  assert.equal(providerEndpoint('https://api.openai.com', 'openai'), 'https://api.openai.com/v1/chat/completions');
+  assert.equal(providerEndpoint('https://api.openai.com/v1/chat/completions', 'openai'), 'https://api.openai.com/v1/chat/completions');
+  assert.equal(providerEndpoint('https://api.anthropic.com/', 'anthropic'), 'https://api.anthropic.com/v1/messages');
+  assert.equal(providerEndpoint('https://api.anthropic.com/v1', 'anthropic'), 'https://api.anthropic.com/v1/messages');
+  assert.equal(providerEndpoint('https://api.anthropic.com/v1/messages', 'anthropic'), 'https://api.anthropic.com/v1/messages');
 });
 
 test('refuses to send when every source is restricted', () => {

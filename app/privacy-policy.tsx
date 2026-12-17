@@ -11,7 +11,7 @@ const SECTIONS = [
   },
   {
     title: '2. Sealed, Open & Home modes',
-    body: 'In Sealed mode, inference and search run on your phone with no background network requests. A model download you explicitly start is the only network action. This local-only pilot disables Home and Open modes; when they return, Home requests will go only to your paired local server and Open requests will send only the exact approved prompt and snippets using your own key.',
+    body: 'In Sealed mode, inference and search run on your phone with no background network requests. A model download you explicitly start is the only network action. Open and Home network modes are available when you configure a provider: Home requests go to your chosen server, and Open requests go to your chosen cloud endpoint. Every remote request is previewed and approved exactly, and local-only material is excluded before preview.',
   },
   {
     title: '3. No analytics or tracking',

@@ -6,7 +6,7 @@ import { resolveGenerationScope } from './scope';
 import { currentEmbeddingModel, retrieve } from '@/rag/search';
 import type { Evidence } from '@/rag/citations';
 import { evidenceIsSufficient } from '@/rag/sufficiency';
-import { buildRemoteRequest, type RemoteRequest, type RemoteTurn } from '@/privacy/payload';
+import { buildRemoteRequest, type ApiFormat, type RemoteRequest, type RemoteTurn } from '@/privacy/payload';
 
 export type { ChatMode };
 
@@ -51,6 +51,7 @@ export async function prepareGeneration(input: {
 
 export function prepareRemote(input: {
   endpoint: string;
+  format: ApiFormat;
   model: string;
   mode: ChatMode;
   question: string;
@@ -66,6 +67,7 @@ export function prepareRemote(input: {
   const system = composeSystem(input.mode, input.system, input.memory);
   return buildRemoteRequest({
     endpoint: input.endpoint,
+    format: input.format,
     model: input.model,
     system,
     history: input.history,

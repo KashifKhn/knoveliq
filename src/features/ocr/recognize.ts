@@ -1,5 +1,7 @@
 import { acquireGate, releaseGate } from '@/resources/gate';
 
+import { beginHeavyWork, endHeavyWork } from '@/resources/activity';
+
 type RecognitionResult = { text: string };
 type TextRecognitionModule = { default: { recognize(uri: string): Promise<RecognitionResult> } };
 
@@ -29,6 +31,7 @@ async function recognize(uri: string): Promise<string> {
   } catch {
     throw new OcrError('unavailable', 'Image text recognition needs the Knoveliq native build.');
   }
+  beginHeavyWork();
   try {
     const result = await module.default.recognize(uri);
     const text = (result.text ?? '').trim();
@@ -37,5 +40,7 @@ async function recognize(uri: string): Promise<string> {
   } catch (error) {
     if (error instanceof OcrError) throw error;
     throw new OcrError('read', 'Could not read this image. Try a clearer photo.');
+  } finally {
+    endHeavyWork();
   }
 }

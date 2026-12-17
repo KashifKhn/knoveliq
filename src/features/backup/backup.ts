@@ -1,6 +1,7 @@
 import { database } from '@/database/open';
 import { enqueueWrite } from '@/database/write-queue';
 import { prepareKeywordIndex, reindexEmbeddings } from '@/rag/indexer';
+import { beginHeavyWork, endHeavyWork } from '@/resources/activity';
 import { fromBase64, toBase64 } from './crypto';
 import {
   isBackup,
@@ -31,6 +32,8 @@ const REVISION_COLUMNS = 'id, document_id, revision, body, original, hash, mime,
 const DELETE_ORDER = ['messages', 'chat_scopes', 'chats', 'bookmarks', 'highlights', 'embeddings', 'chunks', 'memberships', 'collections', 'document_revisions', 'documents', 'prompts', 'notes', 'flashcards', 'quiz_items', 'personas', 'memories'];
 
 export async function collectBackup(): Promise<BackupData> {
+  beginHeavyWork();
+  try {
   const db = await database();
   const [documents, revisions, collections, memberships, chats, scopes, messages, bookmarks, highlights, prompts, notes, flashcards, quiz, personas, memories] = await Promise.all([
     db.getAllAsync<DocumentRow>(`SELECT ${DOCUMENT_COLUMNS} FROM documents`),
@@ -71,10 +74,15 @@ export async function collectBackup(): Promise<BackupData> {
       memories,
     },
   };
+  } finally {
+    endHeavyWork();
+  }
 }
 
 export async function restoreBackup(data: BackupData): Promise<RestoreSummary> {
   if (!isBackup(data)) throw new Error('This backup is not valid or comes from an unsupported version.');
+  beginHeavyWork();
+  try {
   const db = await database();
   const tables = data.tables;
 
@@ -156,4 +164,7 @@ export async function restoreBackup(data: BackupData): Promise<RestoreSummary> {
     memories: tables.memories.length,
     personas: tables.personas.length,
   };
+  } finally {
+    endHeavyWork();
+  }
 }

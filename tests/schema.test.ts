@@ -35,6 +35,8 @@ test('fresh install applies all migrations and reaches the latest version', () =
   for (const expected of ['documents', 'collections', 'memberships', 'chats', 'chat_scopes', 'messages', 'models', 'providers', 'chunks', 'embeddings', 'bookmarks', 'highlights', 'prompts', 'notes', 'flashcards', 'quiz_items', 'document_revisions']) {
     assert.ok(tables.includes(expected), `missing table ${expected}`);
   }
+  const providerColumns = (db.prepare('PRAGMA table_info(providers)').all() as { name: string }[]).map((row) => row.name);
+  assert.ok(providerColumns.includes('format'), 'providers should carry the API format');
   db.close();
 });
 

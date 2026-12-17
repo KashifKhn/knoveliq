@@ -45,19 +45,24 @@ test('a future expiry still authorizes one send', () => {
 
 test('mode, provider kind and provider revision are part of the authorization', () => {
   const signature = providerSignature({
-    kind: 'cloud', label: 'Cloud', baseUrl: 'https://api.example.com/v1', model: 'model', apiKeyRef: 'key',
+    kind: 'cloud', format: 'openai', label: 'Cloud', baseUrl: 'https://api.example.com/v1', model: 'model', apiKeyRef: 'key',
   });
+  const anthropic = providerSignature({
+    kind: 'cloud', format: 'anthropic', label: 'Cloud', baseUrl: 'https://api.example.com/v1', model: 'model', apiKeyRef: 'key',
+  });
+  assert.notEqual(signature, anthropic);
   revokeApproval();
   approve({ destination, digest: 'abc', mode: 'cloud', providerKind: 'cloud', configSignature: signature });
   assert.equal(consumeApproval(destination, 'abc', { mode: 'home', providerKind: 'cloud', configSignature: signature }), false);
   assert.equal(consumeApproval(destination, 'abc', { mode: 'cloud', providerKind: 'home', configSignature: signature }), false);
   assert.equal(consumeApproval(destination, 'abc', { mode: 'cloud', providerKind: 'cloud', configSignature: 'changed' }), false);
+  assert.equal(consumeApproval(destination, 'abc', { mode: 'cloud', providerKind: 'cloud', configSignature: anthropic }), false);
   assert.equal(consumeApproval(destination, 'abc', { mode: 'cloud', providerKind: 'cloud', configSignature: signature }), true);
 });
 
-test('Home mode permits private HTTP while cloud mode does not', () => {
-  assert.equal(isAllowedEndpoint('http://192.168.1.20:11434/v1/chat/completions', 'home'), true);
-  assert.equal(isAllowedEndpoint('http://192.168.1.20:11434/v1/chat/completions', 'cloud'), false);
+test('Home mode permits localhost HTTP while cloud mode does not', () => {
+  assert.equal(isAllowedEndpoint('http://localhost:11434/v1/chat/completions', 'home'), true);
+  assert.equal(isAllowedEndpoint('http://localhost:11434/v1/chat/completions', 'cloud'), false);
   assert.equal(isAllowedEndpoint('https://api.example.com/v1/chat/completions', 'cloud'), true);
   assert.equal(isAllowedEndpoint('https://api.example.com/v1/chat/completions', 'sealed'), false);
 });

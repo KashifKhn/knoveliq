@@ -18,7 +18,7 @@ import { workspace, type CollectionRow, type DocumentStatus } from '@/database/w
 import type { Evidence } from '@/rag/citations';
 import type { CitationHealth } from '@/rag/staleness';
 import { useTheme } from '@/theme';
-import { PROVIDER_REQUESTS_ENABLED } from '@/pilot';
+import { formatInfo } from '@/providers/wire';
 
 export default function ChatScreen() {
   const router = useRouter();
@@ -197,7 +197,11 @@ export default function ChatScreen() {
         <Text style={[styles.emptyTitle, { color: colors.text }]}>{session.mode === 'general' ? 'Ask anything.' : 'Ask your documents.'}</Text>
         <Text style={[styles.emptyBody, { color: colors.textVariant }]}>
           {session.mode === 'general'
-            ? 'In Sealed mode every answer is generated on this device.'
+            ? session.sealed
+              ? 'In Sealed mode every answer is generated on this device.'
+              : session.providerLabel
+                ? 'Your next answer can run locally or on your provider after exact approval.'
+                : 'Choose a local model or provider for the next answer.'
             : session.scopeCount > 0
               ? `Grounded in ${sourceLabel}. Answers cite the passages they use.`
               : 'Choose sources for this chat, then ask a grounded question.'}
@@ -256,7 +260,7 @@ export default function ChatScreen() {
       }} />}
       {session.mode !== 'general' && <MenuRow label="Choose sources" description="Control which documents and collections this chat may use."
         onPress={() => { setOptionsOpen(false); setScopeOpen(true); }} />}
-      {PROVIDER_REQUESTS_ENABLED && session.providerLabel && <MenuRow
+      {session.providerLabel && <MenuRow
         label={session.destination === 'provider' ? 'Answer on this device' : 'Send to provider'}
         description={session.destination === 'provider' ? 'Switch back to local generation.' : `Use ${session.providerLabel} for the next approved request.`}
         onPress={() => { session.setDestination(session.destination === 'provider' ? 'local' : 'provider'); setOptionsOpen(false); }} />}
@@ -347,15 +351,15 @@ export default function ChatScreen() {
         label={`${session.destination === 'local' && option.id === session.activeGeneration ? '✓ ' : ''}${option.name}`}
         description={option.id}
         onPress={() => { void session.chooseGeneration(option.id); session.setDestination('local'); setModelOpen(false); }} />)}
-      {PROVIDER_REQUESTS_ENABLED && session.providerLabel && <>
+      {session.providerLabel && <>
         <Text style={[styles.sectionLabel, { color: colors.textVariant }]}>External provider</Text>
         <MenuRow label={`${session.destination === 'provider' ? '✓ ' : ''}${session.providerLabel}`}
           description="Send the next approved request to this provider; local-only material stays excluded."
           onPress={() => { session.setDestination('provider'); setModelOpen(false); }} />
       </>}
-      {!PROVIDER_REQUESTS_ENABLED && <Notice message="Local-only pilot: answers run on this device only." />}
+      {!session.providerLabel && !session.sealed && <Button quiet label="Add provider" onPress={() => { setModelOpen(false); router.push('/providers'); }} />}
       <Button quiet label="Manage models" onPress={() => { setModelOpen(false); router.push('/models'); }} />
-      {PROVIDER_REQUESTS_ENABLED && session.providerLabel && <Button quiet label="Manage providers" onPress={() => { setModelOpen(false); router.push('/providers'); }} />}
+      {session.providerLabel && <Button quiet label="Manage providers" onPress={() => { setModelOpen(false); router.push('/providers'); }} />}
       <Button quiet label="Close" onPress={() => setModelOpen(false)} />
     </Dialog>
 
@@ -475,10 +479,10 @@ function summarizePayload(body: string): { question: string; turns: number; pass
     const parsed = JSON.parse(body) as { messages?: { role?: string; content?: string }[] };
     const messages = Array.isArray(parsed.messages) ? parsed.messages : [];
     const userTurns = messages.filter((message) => message.role === 'user');
-    const question = userTurns[userTurns.length - 1]?.content ?? '';
-    const turns = messages.filter((message) => message.role === 'user' || message.role === 'assistant').length - (question ? 1 : 0);
-    const sourceMessage = messages.find((message) => message.role === 'system' && (message.content ?? '').startsWith('Sources available'));
-    const passages = sourceMessage ? ((sourceMessage.content ?? '').match(/\[S\d+\]/g)?.length ?? 0) : 0;
+    const rawQuestion = userTurns[userTurns.length - 1]?.content ?? '';
+    const question = rawQuestion.split('\n\nSources available for this reply:\n')[0]?.trim() ?? rawQuestion;
+    const turns = messages.filter((message) => message.role === 'user' || message.role === 'assistant').length - (rawQuestion ? 1 : 0);
+    const passages = (messages.map((message) => message.content ?? '').join('\n').match(/\[S\d+\]/g) ?? []).length;
     return { question, turns: Math.max(0, turns), passages };
   } catch {
     return null;
@@ -498,7 +502,7 @@ function ConsentCard({ consent, expanded, onToggle, onApprove, onKeepOffline }: 
   const passageLabel = summary ? `${summary.passages} ${summary.passages === 1 ? 'passage' : 'passages'}` : '—';
   return <View style={styles.consent}>
     <Copy variant="heading">Send this request?</Copy>
-    <Copy muted>Provider: {consent.providerLabel} · Model: {consent.providerModel}</Copy>
+    <Copy muted>Provider: {consent.providerLabel} · Model: {consent.providerModel} · {formatInfo(consent.format).label}</Copy>
     <Copy variant="mono" selectable>{consent.endpoint}</Copy>
 
     {summary && <View style={[styles.consentSummary, { borderColor: colors.outline, backgroundColor: colors.container }]}>

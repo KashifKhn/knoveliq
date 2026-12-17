@@ -4,8 +4,8 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Button, Notice, Page } from '@/components/atelier';
 import { DetailHeader, Icon, Tag } from '@/components/shell';
 import { workspace, type ProviderConfig } from '@/database/workspace';
+import { formatInfo } from '@/providers/wire';
 import { useTheme } from '@/theme';
-import { PROVIDER_REQUESTS_ENABLED } from '@/pilot';
 
 export default function HomeServer() {
   const router = useRouter();
@@ -20,20 +20,16 @@ export default function HomeServer() {
   useFocusEffect(useCallback(() => { refresh(); return () => undefined; }, [refresh]));
 
   const configured = provider?.kind === 'home';
-
-  if (!PROVIDER_REQUESTS_ENABLED) return <Page contentStyle={styles.page}>
-    <DetailHeader title="Home network server" onBack={() => router.canGoBack() ? router.back() : router.replace('/providers')} />
-    <Notice error message="Home network mode is disabled in this local-only pilot." />
-  </Page>;
+  const info = provider ? formatInfo(provider.format ?? 'openai') : null;
 
   return <Page contentStyle={styles.page}>
     <DetailHeader title="Home network server" onBack={() => router.canGoBack() ? router.back() : router.replace('/providers')}
-      right={<Tag label="LAN only" />} />
+      right={<Tag label={configured && info ? info.shortLabel : 'LAN only'} />} />
 
     <View style={[styles.notice, { borderColor: colors.outline, backgroundColor: colors.container }]}>
       <Icon name="router" size={20} color={colors.homeNetwork} />
       <Text style={[styles.body, { color: colors.textVariant }]}>
-        Requests go to a server on your local Wi-Fi network. The app still asks before sending an exact payload, and local-only material is excluded.
+        Requests go to your own server over HTTPS. For development, localhost, 10.0.2.2 and .local HTTP hosts are allowed. The app still asks before sending an exact payload, and local-only material is excluded.
       </Text>
     </View>
 
@@ -43,7 +39,7 @@ export default function HomeServer() {
       <View style={styles.cardTop}>
         <View style={styles.cardMain}>
           <Text style={[styles.cardTitle, { color: colors.text }]} numberOfLines={1}>{provider.label}</Text>
-          <Text style={[styles.mono, { color: colors.textVariant }]} numberOfLines={1}>{provider.model}</Text>
+          <Text style={[styles.mono, { color: colors.textVariant }]} numberOfLines={1}>{provider.model} · {info?.label}</Text>
         </View>
         <Tag label="Configured" />
       </View>
@@ -58,7 +54,7 @@ export default function HomeServer() {
     {!configured && !error && <View style={[styles.card, { borderColor: colors.outline, backgroundColor: colors.containerLow }]}>
       <Text style={[styles.cardTitle, { color: colors.text }]}>{provider ? 'A cloud provider is active' : 'No home server configured'}</Text>
       <Text style={[styles.body, { color: colors.textVariant }]}>
-        Configure an OpenAI-compatible endpoint, such as Ollama or a local inference server, to use Home network mode.
+        Configure an OpenAI-compatible endpoint such as Ollama or a local inference server, or an Anthropic-compatible proxy, to use Home network mode.
       </Text>
       <Button label="Configure home server" onPress={() => router.push('/provideradd?kind=home')} />
     </View>}

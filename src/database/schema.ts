@@ -319,7 +319,14 @@ export const derivativeProvenanceSchema = `
   COMMIT;
 `;
 
-export const migrations: readonly string[] = [workspaceSchema, collectionsSchema, documentFormatSchema, chatOrganizationSchema, bookmarksSchema, studySchema, revisionsSchema, documentSearchSyncSchema, auditSchema, personasSchema, memorySchema, retrievedSourcesSchema, revisionTimestampsSchema, chunkSearchSyncSchema, embeddingVersionSchema, chatBranchSchema, chunkRevisionSchema, derivativeProvenanceSchema];
+export const providerFormatSchema = `
+  BEGIN IMMEDIATE;
+  ALTER TABLE providers ADD COLUMN format TEXT NOT NULL DEFAULT 'openai';
+  PRAGMA user_version = 19;
+  COMMIT;
+`;
+
+export const migrations: readonly string[] = [workspaceSchema, collectionsSchema, documentFormatSchema, chatOrganizationSchema, bookmarksSchema, studySchema, revisionsSchema, documentSearchSyncSchema, auditSchema, personasSchema, memorySchema, retrievedSourcesSchema, revisionTimestampsSchema, chunkSearchSyncSchema, embeddingVersionSchema, chatBranchSchema, chunkRevisionSchema, derivativeProvenanceSchema, providerFormatSchema];
 
 export const memoryListQuery = `
   SELECT id, body, restricted, created_at AS createdAt FROM memories ORDER BY created_at DESC`;

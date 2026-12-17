@@ -7,12 +7,14 @@ test('remote providers require HTTPS', () => {
   assert.equal(isAllowedEndpoint('http://api.example.com/v1/chat/completions'), false);
 });
 
-test('Home-network servers may use HTTP on a private address', () => {
-  assert.equal(isAllowedEndpoint('http://192.168.1.20:11434/v1/chat/completions', 'home'), true);
-  assert.equal(isAllowedEndpoint('http://10.0.0.5:8080/v1/chat/completions', 'home'), true);
-  assert.equal(isAllowedEndpoint('http://172.16.4.2/v1/chat/completions', 'home'), true);
+test('Home-network HTTP is limited to local development hosts', () => {
   assert.equal(isAllowedEndpoint('http://localhost:8080/v1/chat/completions', 'home'), true);
-  assert.equal(isAllowedEndpoint('http://192.168.1.20:11434/v1/chat/completions', 'cloud'), false);
+  assert.equal(isAllowedEndpoint('http://127.0.0.1:8080/v1/chat/completions', 'home'), true);
+  assert.equal(isAllowedEndpoint('http://10.0.2.2:8080/v1/chat/completions', 'home'), true);
+  assert.equal(isAllowedEndpoint('http://study.local:8080/v1/chat/completions', 'home'), true);
+  assert.equal(isAllowedEndpoint('http://192.168.1.20:11434/v1/chat/completions', 'home'), false);
+  assert.equal(isAllowedEndpoint('https://192.168.1.20:11434/v1/chat/completions', 'home'), true);
+  assert.equal(isAllowedEndpoint('http://study.local:8080/v1/chat/completions', 'cloud'), false);
 });
 
 test('credentials, unsupported schemes and public HTTP are rejected', () => {

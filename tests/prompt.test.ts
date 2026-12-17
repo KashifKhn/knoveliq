@@ -36,6 +36,12 @@ test('general mode never adds sources', () => {
   assert.equal(question, 'Hi');
 });
 
+test('general system prompt does not claim on-device execution', () => {
+  const system = composeSystem('general');
+  assert.ok(!/entirely on the user's device/i.test(system));
+  assert.ok(/Answer directly and honestly/.test(system));
+});
+
 test('mixed mode allows general knowledge with citations', () => {
   const spec = buildPrompt('chatml', { mode: 'mixed', history: [], question: 'Q', evidence });
   assert.ok(spec.prompt.includes('Never invent source labels'));

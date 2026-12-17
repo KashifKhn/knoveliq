@@ -15,7 +15,7 @@ export function systemPrompt(mode: ChatMode): string {
   if (mode === 'mixed') {
     return 'You are Knoveliq, a private assistant. Use the numbered sources when they help and cite them with their labels in brackets, like [S1]. For information not found in the sources, answer from general knowledge without citations. Never invent source labels.';
   }
-  return 'You are Knoveliq, a private assistant that runs entirely on the user\'s device. Answer directly and honestly. If you are unsure, say so.';
+  return 'You are Knoveliq, a private assistant. Answer directly and honestly. If you are unsure, say so.';
 }
 
 export function composeSystem(mode: ChatMode, persona?: string, memory?: readonly string[]): string {

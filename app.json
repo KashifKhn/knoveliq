@@ -12,6 +12,7 @@
     "userInterfaceStyle": "automatic",
     "android": {
       "package": "app.knoveliq.mobile",
+      "versionCode": 1,
       "allowBackup": false,
       "blockedPermissions": [
         "android.permission.SYSTEM_ALERT_WINDOW",
@@ -85,6 +86,7 @@
         }
       ],
       "./plugins/withReleaseProguard",
+      "./plugins/withHomeNetworkSecurity",
       "./plugins/withReleaseSigning",
       "expo-status-bar"
     ],

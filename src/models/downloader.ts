@@ -3,6 +3,7 @@ import { catalogEntry, type CatalogEntry } from './catalog';
 import { workspace } from '@/database/workspace';
 import { WorkspaceError } from '@/database/open';
 import { recordOutboundEvent } from '@/privacy/gateway';
+import { beginHeavyWork, endHeavyWork } from '@/resources/activity';
 import { llmEngine } from '@/engines/llm';
 import { artifactMatches } from './verify';
 
@@ -63,6 +64,7 @@ export async function downloadModel(input: { entry: CatalogEntry; signal: AbortS
   }
   tryDelete(partial);
   onPhase({ status: 'downloading', received: 0, total: entry.size });
+  beginHeavyWork();
   let outcome: 'sent' | 'failed' | null = null;
   try {
     const task = File.createDownloadTask(entry.url, partial, {
@@ -97,6 +99,7 @@ export async function downloadModel(input: { entry: CatalogEntry; signal: AbortS
       recordOutboundEvent({ destination: entry.url, providerLabel: 'Model download', model: entry.id, digest: entry.sha256, outcome });
     }
     onPhase({ status: 'idle' });
+    endHeavyWork();
   }
 }
 

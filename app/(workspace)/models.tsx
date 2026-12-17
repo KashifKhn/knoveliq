@@ -9,7 +9,6 @@ import { useModels } from '@/features/models/useModels';
 import type { CatalogEntry } from '@/models/catalog';
 import { useTheme } from '@/theme';
 import { useTapGuard } from '@/components/use-tap-guard';
-import { PROVIDER_REQUESTS_ENABLED } from '@/pilot';
 
 const GB = 1024 * 1024 * 1024;
 const MB = 1024 * 1024;
@@ -75,13 +74,12 @@ export default function Models() {
 
     {tab === 'providers' ? <View style={styles.section}>
       <SectionRow title="Remote providers" />
-      {!PROVIDER_REQUESTS_ENABLED && <Notice message="Remote providers are disabled in the local-only pilot." />}
       <View style={[styles.card, { borderColor: colors.outline, backgroundColor: colors.containerLow }]}>
         <Text style={[styles.cardTitle, { color: colors.text }]}>Cloud and home servers</Text>
-        <Text style={[styles.cardMeta, { color: colors.textVariant }]}>Configure an OpenAI-compatible provider to use in Open or Home network mode. Sealed mode never contacts one.</Text>
-        {PROVIDER_REQUESTS_ENABLED && <Pressable accessibilityRole="button" onPress={() => router.push('/providers')} style={[styles.outlineButton, { borderColor: colors.outline }]}>
+        <Text style={[styles.cardMeta, { color: colors.textVariant }]}>Configure an OpenAI-compatible or Anthropic provider for Open or Home network mode. Sealed mode never contacts one.</Text>
+        <Pressable accessibilityRole="button" onPress={() => router.push('/providers')} style={[styles.outlineButton, { borderColor: colors.outline }]}>
           <Text style={[styles.outlineLabel, { color: colors.text }]}>Manage providers</Text>
-        </Pressable>}
+        </Pressable>
       </View>
       <Pressable accessibilityRole="button" onPress={() => router.push('/model-setup')} style={[styles.card, styles.linkCard, { borderColor: colors.outline, backgroundColor: colors.containerLow }]}>
         <Text style={[styles.cardTitle, { color: colors.text }]}>Model setup</Text>
@@ -113,7 +111,7 @@ export default function Models() {
       </Pressable>
     </View> : <View style={styles.section}>
       {tab === 'available' && <>
-        <Notice message="Model downloads are the only network action in this local-only pilot." />
+        <Notice message="Model downloads are an explicit network action. Providers are also available in Open or Home mode with exact-request approval." />
         <Button quiet label="Browse full catalog" onPress={() => router.push('/models-discover')} />
       </>}
       {shown.length === 0 && <View style={[styles.card, { borderColor: colors.outline, backgroundColor: colors.containerLow }]}>

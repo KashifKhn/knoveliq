@@ -1,7 +1,7 @@
 import { useRouter, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { Copy, Dialog, Gem, MenuRow, Notice, Page } from '@/components/atelier';
+import { Copy, Dialog, Gem, MenuRow, Page } from '@/components/atelier';
 import { AskBar, Carousel, CollectionTile, Icon, IconButton, ModePill, PreviewRow, QuickCard, SectionRow, StatusStrip, type IconName } from '@/components/shell';
 import { useWorkspace } from '@/features/workspace/state';
 import { effectiveMode, executionTone } from '@/features/workspace/mode';
@@ -12,7 +12,6 @@ import { catalogEntry } from '@/models/catalog';
 import { modelsDiskBytes } from '@/models/downloader';
 import { modeColor, useTheme, type ExecutionTone } from '@/theme';
 import { formatCount } from '@/format';
-import { PROVIDER_REQUESTS_ENABLED } from '@/pilot';
 
 const MODE_TONE: Record<string, ExecutionTone> = { documents: 'sealed', mixed: 'open', general: 'home' };
 const COLLECTION_ICONS: readonly IconName[] = ['school-outline', 'briefcase-outline', 'bookmark-outline', 'file-document-outline'];
@@ -145,15 +144,11 @@ export default function Home() {
       value={usedGB ?? `${summary?.documents ?? 0} docs`} />
 
     <Dialog visible={modeOpen} title="Privacy mode" onClose={() => setModeOpen(false)}>
-      {PROVIDER_REQUESTS_ENABLED
-        ? <Copy muted>Choose where approved answers run. Retrieval and keyword search always stay on this device.</Copy>
-        : <Notice message="Local-only pilot: all answers run on this device." />}
+      <Copy muted>Choose where approved answers run. Retrieval and keyword search always stay on this device.</Copy>
       <MenuRow label="Sealed · Offline" description="No background network requests. Local generation and search only; downloads you start are the exception." onPress={() => { void changeMode('sealed'); setModeOpen(false); }} />
-      {PROVIDER_REQUESTS_ENABLED && <>
-        <MenuRow label="Open · Cloud AI" description="Only the exact request you approve is sent to a provider you configure." onPress={() => { void changeMode('cloud'); setModeOpen(false); }} />
-        <MenuRow label="Home network · Private server" description="Approved requests go to your own OpenAI-compatible server." onPress={() => { void changeMode('home'); setModeOpen(false); }} />
-        <MenuRow label="Manage providers" onPress={() => { setModeOpen(false); router.push('/providers'); }} />
-      </>}
+      <MenuRow label="Open · Cloud AI" description="Only the exact request you approve is sent to a provider you configure." onPress={() => { void changeMode('cloud'); setModeOpen(false); }} />
+      <MenuRow label="Home network · Private server" description="Approved requests go to your own OpenAI-compatible or Anthropic-compatible server." onPress={() => { void changeMode('home'); setModeOpen(false); }} />
+      <MenuRow label="Manage providers" onPress={() => { setModeOpen(false); router.push('/providers'); }} />
     </Dialog>
   </Page>;
 }

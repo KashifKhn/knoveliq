@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { getItemAsync } from 'expo-secure-store';
 import { workspace, type MessageRow } from '@/database/workspace';
 import { catalogEntry } from '@/models/catalog';
@@ -18,7 +18,9 @@ import { answerRestriction, applyCitations, type Evidence } from '@/rag/citation
 import { approve, currentMode, isSealed, payloadDigest, revokeApproval } from '@/privacy/gateway';
 import { providerSignature, type ProviderIdentity } from '@/privacy/provider';
 import { streamProviderChat, ProviderError } from '@/providers/adapter';
+import type { ApiFormat } from '@/providers/wire';
 import { useWorkspace } from '@/features/workspace/state';
+import { beginHeavyWork, endHeavyWork } from '@/resources/activity';
 import { DEFAULT_GENERATION, loadGenerationSettings, type GenerationSettings } from '@/features/generation/settings';
 
 export type UiMessage = Omit<MessageRow, 'id' | 'createdAt'> & { key: string; dbId?: number; unverified?: boolean };
@@ -31,6 +33,7 @@ type Consent = {
   body: string;
   provider: ProviderIdentity;
   signature: string;
+  format: ApiFormat;
   mode: 'cloud' | 'home';
   providerLabel: string;
   providerModel: string;
@@ -154,6 +157,15 @@ export function useChatSession() {
   useEffect(() => () => {
     if (flushRef.current) clearInterval(flushRef.current);
   }, []);
+
+  useFocusEffect(useCallback(() => {
+    if (workspaceMode === 'sealed') return;
+    let active = true;
+    void workspace.providers.get().then((provider) => {
+      if (active) setProviderLabel(provider?.label ?? null);
+    }).catch(() => undefined);
+    return () => { active = false; };
+  }, [workspaceMode]));
 
   const patchMessage = useCallback((key: string, patch: Partial<UiMessage>) => {
     setMessages((current) => current.map((message) => (message.key === key ? { ...message, ...patch } : message)));
@@ -326,20 +338,20 @@ export function useChatSession() {
         retrieved: evidence,
         unverified: cited.unverified,
       });
-      void persistFinal(input.assistantKey, { role: 'assistant', content: cited.content, state, model: entry.id, destination: 'local', restricted, evidence: cited.used, retrieved: evidence });
+      await persistFinal(input.assistantKey, { role: 'assistant', content: cited.content, state, model: entry.id, destination: 'local', restricted, evidence: cited.used, retrieved: evidence });
     } catch (error) {
       if (input.signal.aborted) {
         const partial = contentRef.current.trim();
         const content = partial || 'Stopped.';
         const restricted = restrictedInputs || evidence.some((item) => input.plan.localOnly.has(item.documentId));
         patchMessage(input.assistantKey, { state: 'stopped', content, restricted, retrieved: evidence });
-        void persistFinal(input.assistantKey, { role: 'assistant', content, state: 'stopped', model: entry.id, destination: 'local', restricted, evidence: [], retrieved: evidence });
+        await persistFinal(input.assistantKey, { role: 'assistant', content, state: 'stopped', model: entry.id, destination: 'local', restricted, evidence: [], retrieved: evidence });
       } else {
         patchMessage(input.assistantKey, {
           state: 'failed',
           content: error instanceof Error && error.message ? error.message : 'Generation failed.',
         });
-        void persistFinal(input.assistantKey, { role: 'assistant', content: error instanceof Error ? error.message : 'Generation failed.', state: 'failed', model: entry.id, destination: 'local', restricted: false, evidence: [], retrieved: [] });
+        await persistFinal(input.assistantKey, { role: 'assistant', content: error instanceof Error ? error.message : 'Generation failed.', state: 'failed', model: entry.id, destination: 'local', restricted: false, evidence: [], retrieved: [] });
       }
     } finally {
       endStream();
@@ -348,6 +360,7 @@ export function useChatSession() {
 
   const send = useCallback(async (text: string, options?: { regenerate?: boolean; prior?: UiMessage[] }) => {
     if (streamingRef.current || !text.trim()) return;
+    beginHeavyWork();
     streamingRef.current = true;
     setStreaming(true);
     const controller = new AbortController();
@@ -362,7 +375,7 @@ export function useChatSession() {
     if (!options?.regenerate) {
       const userMessage = appendMessage({ ...blankMessage(`u${Date.now()}`, 'user'), content: trimmed });
       const autoTitle = chat && chat.id > 0 && !temporary && ['New chat', 'Document chat', 'Mixed chat'].includes(chat.title);
-      void persistUser(userMessage, autoTitle ? trimmed.slice(0, 48) : undefined);
+      await persistUser(userMessage, autoTitle ? trimmed.slice(0, 48) : undefined);
     }
     const assistantKey = `a${Date.now()}`;
     appendMessage(blankMessage(assistantKey, 'assistant'));
@@ -374,10 +387,10 @@ export function useChatSession() {
       if (controller.signal.aborted) throw new Error('Stopped.');
       if (plan.abstain) {
         patchMessage(assistantKey, { content: abstainMessage, state: 'complete', destination: 'local' });
-        void persistFinal(assistantKey, { role: 'assistant', content: abstainMessage, state: 'complete', model: null, destination: 'local', restricted: false, evidence: [], retrieved: [] });
+        await persistFinal(assistantKey, { role: 'assistant', content: abstainMessage, state: 'complete', model: null, destination: 'local', restricted: false, evidence: [], retrieved: [] });
         return;
       }
-      const wantsProvider = PROVIDER_REQUESTS_ENABLED && destination === 'provider' && providerLabel !== null && !isSealed();
+      const wantsProvider = PROVIDER_REQUESTS_ENABLED && destination === 'provider' && !isSealed();
       if (wantsProvider) {
         const provider = await workspace.providers.get();
         if (!provider) throw new Error('No provider is configured.');
@@ -387,6 +400,7 @@ export function useChatSession() {
         const signature = providerSignature(provider);
         const request = prepareRemote({
           endpoint: provider.baseUrl,
+          format: provider.format,
           model: provider.model,
           mode: modeRef.current,
           question: trimmed,
@@ -401,7 +415,7 @@ export function useChatSession() {
         });
         if (!request.ok) {
           patchMessage(assistantKey, { content: request.reason, state: 'failed' });
-          void persistFinal(assistantKey, { role: 'assistant', content: request.reason, state: 'failed', model: provider.model, destination: provider.baseUrl, restricted: false, evidence: [], retrieved: [] });
+          await persistFinal(assistantKey, { role: 'assistant', content: request.reason, state: 'failed', model: provider.model, destination: provider.baseUrl, restricted: false, evidence: [], retrieved: [] });
           return;
         }
         patchMessage(assistantKey, { content: 'Waiting for your approval before anything is sent.', state: 'stopped', destination: request.endpoint, model: provider.model });
@@ -411,6 +425,7 @@ export function useChatSession() {
           body: request.body,
           provider,
           signature,
+          format: provider.format,
           mode,
           providerLabel: provider.label,
           providerModel: provider.model,
@@ -434,12 +449,14 @@ export function useChatSession() {
       if (abortRef.current === controller) abortRef.current = null;
       streamingRef.current = false;
       setStreaming(false);
+      endHeavyWork();
     }
-  }, [appendMessage, chat, destination, history, patchMessage, persistFinal, persistUser, providerLabel, runLocal, temporary]);
+  }, [appendMessage, chat, destination, history, patchMessage, persistFinal, persistUser, runLocal, temporary]);
 
   const approveSend = useCallback(async () => {
     const pending = consent;
     if (!pending) return;
+    beginHeavyWork();
     setConsent(null);
     streamingRef.current = true;
     setStreaming(true);
@@ -468,6 +485,7 @@ export function useChatSession() {
       try {
         content = await streamProviderChat({
           endpoint: pending.endpoint,
+          format: pending.format,
           apiKey,
           body: pending.body,
           signal: controller.signal,
@@ -481,7 +499,7 @@ export function useChatSession() {
         if (!(error instanceof Error && error.name === 'AbortError')) {
           const message = error instanceof ProviderError ? error.message : 'The provider request failed.';
           patchMessage(assistantKey, { state: 'failed', content: message });
-          void persistFinal(assistantKey, { role: 'assistant', content: message, state: 'failed', model: pending.providerModel, destination: pending.endpoint, restricted: false, evidence: [], retrieved: [] });
+          await persistFinal(assistantKey, { role: 'assistant', content: message, state: 'failed', model: pending.providerModel, destination: pending.endpoint, restricted: false, evidence: [], retrieved: [] });
           return;
         }
       }
@@ -502,20 +520,21 @@ export function useChatSession() {
         retrieved: sentEvidence,
         unverified: cited.unverified,
       });
-      void persistFinal(assistantKey, { role: 'assistant', content: cited.content, state, model: pending.providerModel, destination: pending.endpoint, restricted, evidence: cited.used, retrieved: sentEvidence });
+      await persistFinal(assistantKey, { role: 'assistant', content: cited.content, state, model: pending.providerModel, destination: pending.endpoint, restricted, evidence: cited.used, retrieved: sentEvidence });
     } catch (error) {
       const message = error instanceof Error ? error.message : 'The provider request failed.';
       patchMessage(assistantKey, { content: message, state: 'failed' });
-      void persistFinal(assistantKey, { role: 'assistant', content: message, state: 'failed', model: null, destination: null, restricted: false, evidence: [], retrieved: [] });
+      await persistFinal(assistantKey, { role: 'assistant', content: message, state: 'failed', model: null, destination: null, restricted: false, evidence: [], retrieved: [] });
     } finally {
       endStream();
       streamingRef.current = false;
       setStreaming(false);
       abortRef.current = null;
+      endHeavyWork();
     }
   }, [beginStream, consent, endStream, patchMessage, persistFinal]);
 
-  const keepOffline = useCallback(() => {
+  const keepOffline = useCallback(async () => {
     const pending = consent;
     setConsent(null);
     revokeApproval();
@@ -526,7 +545,12 @@ export function useChatSession() {
     } else {
       appendMessage({ ...blankMessage(key, 'assistant'), content, state: 'stopped', destination: 'local' });
     }
-    void persistFinal(key, { role: 'assistant', content, state: 'stopped', model: null, destination: 'local', restricted: false, evidence: [], retrieved: [] });
+    beginHeavyWork();
+    try {
+      await persistFinal(key, { role: 'assistant', content, state: 'stopped', model: null, destination: 'local', restricted: false, evidence: [], retrieved: [] });
+    } finally {
+      endHeavyWork();
+    }
   }, [appendMessage, consent, patchMessage, persistFinal]);
 
   const stop = useCallback(() => {
@@ -535,33 +559,43 @@ export function useChatSession() {
 
   const regenerate = useCallback(async () => {
     if (streamingRef.current) return;
-    await writesRef.current;
-    const current = hydrateTurnIds(messagesRef.current, persistedRef.current);
-    const plan = regeneratePlan(current);
-    if (!plan) return;
-    const trimmed = current.slice(0, plan.lastUserIndex + 1);
-    if (!temporary && plan.tailIds.length > 0) {
-      await workspace.messages.deleteFrom(chat?.id ?? 0, Math.min(...plan.tailIds)).catch(() => undefined);
-    } else if (!temporary && plan.lastUser.dbId) {
-      await workspace.messages.deleteFrom(chat?.id ?? 0, plan.lastUser.dbId + 1).catch(() => undefined);
+    beginHeavyWork();
+    try {
+      await writesRef.current;
+      const current = hydrateTurnIds(messagesRef.current, persistedRef.current);
+      const plan = regeneratePlan(current);
+      if (!plan) return;
+      const trimmed = current.slice(0, plan.lastUserIndex + 1);
+      if (!temporary && plan.tailIds.length > 0) {
+        await workspace.messages.deleteFrom(chat?.id ?? 0, Math.min(...plan.tailIds)).catch(() => undefined);
+      } else if (!temporary && plan.lastUser.dbId) {
+        await workspace.messages.deleteFrom(chat?.id ?? 0, plan.lastUser.dbId + 1).catch(() => undefined);
+      }
+      messagesRef.current = trimmed;
+      setMessages(trimmed);
+      await send(plan.lastUser.content, { regenerate: true, prior: plan.prior });
+    } finally {
+      endHeavyWork();
     }
-    messagesRef.current = trimmed;
-    setMessages(trimmed);
-    await send(plan.lastUser.content, { regenerate: true, prior: plan.prior });
   }, [chat, send, temporary]);
 
   const editMessage = useCallback(async (messageKey: string, newText: string) => {
     if (streamingRef.current) return;
-    await writesRef.current;
-    const current = hydrateTurnIds(messagesRef.current, persistedRef.current);
-    const index = current.findIndex((message) => message.key === messageKey);
-    const target = index >= 0 ? current[index] : undefined;
-    if (!target) return;
-    if (!temporary && target.dbId) await workspace.messages.deleteFrom(chat?.id ?? 0, target.dbId).catch(() => undefined);
-    const trimmed = current.slice(0, index);
-    messagesRef.current = trimmed;
-    setMessages(trimmed);
-    await send(newText.trim(), { prior: trimmed });
+    beginHeavyWork();
+    try {
+      await writesRef.current;
+      const current = hydrateTurnIds(messagesRef.current, persistedRef.current);
+      const index = current.findIndex((message) => message.key === messageKey);
+      const target = index >= 0 ? current[index] : undefined;
+      if (!target) return;
+      if (!temporary && target.dbId) await workspace.messages.deleteFrom(chat?.id ?? 0, target.dbId).catch(() => undefined);
+      const trimmed = current.slice(0, index);
+      messagesRef.current = trimmed;
+      setMessages(trimmed);
+      await send(newText.trim(), { prior: trimmed });
+    } finally {
+      endHeavyWork();
+    }
   }, [chat, send, temporary]);
 
   const deleteChat = useCallback(async () => {

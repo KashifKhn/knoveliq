@@ -7,9 +7,9 @@ import { useWorkspace, type ExecutionMode } from '@/features/workspace/state';
 import { effectiveMode } from '@/features/workspace/mode';
 import { workspaceIconName } from '@/features/workspace/identity';
 import { workspace } from '@/database/workspace';
+import { useHeavyWorkActive } from '@/resources/useHeavyWork';
 import { formatCount } from '@/format';
 import { useTheme } from '@/theme';
-import { PILOT_NOTICE, VAULT_CREATION_FROZEN, VAULT_SWITCHING_FROZEN } from '@/pilot';
 
 const MODE_LABEL: Record<ExecutionMode, string> = { sealed: 'Sealed', cloud: 'Open', home: 'Home network' };
 
@@ -23,6 +23,8 @@ export default function Workspaces() {
   const active = vaults.find((vault) => vault.id === activeId);
   const others = vaults.filter((vault) => vault.id !== activeId);
   const [stats, setStats] = useState({ documents: 0, chats: 0, collections: 0 });
+  const [error, setError] = useState<string | null>(null);
+  const busy = useHeavyWorkActive();
 
   useFocusEffect(useCallback(() => {
     let activeRequest = true;
@@ -41,7 +43,8 @@ export default function Workspaces() {
     <DetailHeader title="Workspaces" onBack={() => (router.canGoBack() ? router.back() : router.replace('/settings'))}
       right={<Text style={[styles.badge, { color: colors.textVariant, borderColor: colors.outline, backgroundColor: colors.container }]}>{formatCount(vaults.length, 'vault', 'vaults')}</Text>} />
 
-    <Notice message={PILOT_NOTICE} />
+    {busy && <Notice message="Finish or cancel AI work before switching or creating a workspace." />}
+    {error && <Notice error message={error} />}
 
     <Card style={styles.summary}>
       <Icon name="database-lock" size={22} color={colors.sealed} />
@@ -79,12 +82,15 @@ export default function Workspaces() {
 
     <SectionHeader title="Other workspaces" />
     {others.length === 0
-      ? <Card><Copy muted>{VAULT_CREATION_FROZEN ? 'Only this vault exists. Vault creation and switching are frozen in this pilot.' : 'Only this vault exists. Create another to keep separate encrypted workspaces on the same device.'}</Copy></Card>
-      : others.map((vault) => <Pressable key={vault.id} disabled={VAULT_SWITCHING_FROZEN}
-        accessibilityRole={VAULT_SWITCHING_FROZEN ? undefined : 'button'}
-        accessibilityLabel={`${vault.name}${VAULT_SWITCHING_FROZEN ? ', read-only' : ', switch'}`}
-        onPress={VAULT_SWITCHING_FROZEN ? undefined : () => void switchVault(vault.id)}
-        style={({ pressed }) => [styles.otherRow, { borderColor: colors.outline, backgroundColor: colors.containerLow, opacity: pressed && !VAULT_SWITCHING_FROZEN ? 0.8 : 1 }]}>
+      ? <Card><Copy muted>Only this vault exists. Create another to keep separate encrypted workspaces on the same device.</Copy></Card>
+      : others.map((vault) => <Pressable key={vault.id} disabled={busy}
+        accessibilityRole={busy ? undefined : 'button'}
+        accessibilityLabel={`${vault.name}${busy ? ', wait for AI work' : ', switch'}`}
+        onPress={busy ? undefined : () => {
+          setError(null);
+          void switchVault(vault.id).catch((cause) => setError(cause instanceof Error ? cause.message : 'Could not switch workspace.'));
+        }}
+        style={({ pressed }) => [styles.otherRow, { borderColor: colors.outline, backgroundColor: colors.containerLow, opacity: pressed && !busy ? 0.8 : 1 }]}>
         <View style={[styles.iconBox, { borderColor: colors.outline, backgroundColor: colors.container }]}>
           <Icon name={workspaceIconName(vault.icon)} size={22} color={colors.accent} />
         </View>
@@ -92,10 +98,10 @@ export default function Workspaces() {
           <Text numberOfLines={1} style={[styles.name, { color: colors.text }]}>{vault.name}</Text>
           <Text style={[styles.mono, { color: colors.textVariant }]}>Isolated vault</Text>
         </View>
-        <Text style={[styles.switch, { color: VAULT_SWITCHING_FROZEN ? colors.textVariant : colors.accent }]}>{VAULT_SWITCHING_FROZEN ? 'Read-only' : 'Switch'}</Text>
+        <Text style={[styles.switch, { color: busy ? colors.textVariant : colors.accent }]}>{busy ? 'Wait' : 'Switch'}</Text>
       </Pressable>)}
 
-    {!VAULT_CREATION_FROZEN && <Button label="Create new workspace" onPress={() => router.push('/create-workspace')} />}
+    <Button label="Create new workspace" disabled={busy} onPress={() => router.push('/create-workspace')} />
   </Page>;
 }
 

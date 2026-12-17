@@ -1,15 +1,15 @@
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { Button, Copy, Gem, Page } from '@/components/atelier';
+import { Button, Copy, Gem, Notice, Page } from '@/components/atelier';
 import { Icon, ModePill, Tag } from '@/components/shell';
 import { useWorkspace, type ExecutionMode } from '@/features/workspace/state';
 import { effectiveMode, executionTone } from '@/features/workspace/mode';
 import { workspaceIconName } from '@/features/workspace/identity';
 import { workspace } from '@/database/workspace';
+import { useHeavyWorkActive } from '@/resources/useHeavyWork';
 import { formatCount } from '@/format';
 import { useTheme, type ExecutionTone } from '@/theme';
-import { VAULT_CREATION_FROZEN, VAULT_SWITCHING_FROZEN } from '@/pilot';
 
 export default function WorkspaceSwitcher() {
   const router = useRouter();
@@ -20,6 +20,9 @@ export default function WorkspaceSwitcher() {
   const activeId = ready ? state.vaultId : '';
   const active = vaults.find((vault) => vault.id === activeId);
   const [counts, setCounts] = useState({ documents: 0, chats: 0 });
+  const [switching, setSwitching] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const busy = useHeavyWorkActive();
 
   useFocusEffect(useCallback(() => {
     let current = true;
@@ -39,8 +42,18 @@ export default function WorkspaceSwitcher() {
       router.back();
       return;
     }
-    if (VAULT_SWITCHING_FROZEN) return;
-    void switchVault(id);
+    if (busy || switching) {
+      setError('Finish or cancel AI work before switching workspaces.');
+      return;
+    }
+    setSwitching(true);
+    setError(null);
+    void switchVault(id)
+      .then(() => router.replace('/'))
+      .catch((cause) => {
+        setError(cause instanceof Error ? cause.message : 'Could not switch workspace.');
+        setSwitching(false);
+      });
   }
 
   return <Page scroll={false} contentStyle={styles.content}>
@@ -72,17 +85,18 @@ export default function WorkspaceSwitcher() {
           <Text style={[styles.manage, { color: colors.accent }]}>Manage</Text>
         </Pressable>
       </View>
-      {VAULT_SWITCHING_FROZEN && <Copy variant="labelSm" muted>Local-only pilot: workspace switching and creation are frozen. Existing vaults are preserved.</Copy>}
+      {busy && <Copy variant="labelSm" muted>Finish or cancel AI work before switching or creating a workspace.</Copy>}
+      {error && <Notice error message={error} />}
 
       <View style={styles.vaultList}>
         {vaults.map((vault) => {
           const isActive = vault.id === activeId;
-          const locked = VAULT_SWITCHING_FROZEN && !isActive;
-          return <Pressable key={vault.id} disabled={locked}
-            accessibilityRole={locked ? undefined : 'button'}
-            accessibilityLabel={`${vault.name}${isActive ? ', active workspace' : locked ? ', read-only' : ', switch'}`}
+          const locked = busy || switching;
+          return <Pressable key={vault.id} disabled={locked && !isActive}
+            accessibilityRole={locked && !isActive ? undefined : 'button'}
+            accessibilityLabel={`${vault.name}${isActive ? ', active workspace' : locked ? ', wait for AI work' : ', switch'}`}
             onPress={() => choose(vault.id)}
-            style={[styles.vaultRow, { backgroundColor: colors.containerLow, borderColor: isActive ? colors.gold : colors.outline, opacity: locked ? 0.75 : 1 }]}>
+            style={[styles.vaultRow, { backgroundColor: colors.containerLow, borderColor: isActive ? colors.gold : colors.outline, opacity: locked && !isActive ? 0.75 : 1 }]}>
             <View style={[styles.vaultIcon, { backgroundColor: isActive ? colors.primaryContainer : colors.container, borderColor: isActive ? 'transparent' : colors.outline }]}>
               <Icon name={workspaceIconName(vault.icon)} size={22} color={isActive ? colors.sealed : colors.accent} />
             </View>
@@ -92,14 +106,14 @@ export default function WorkspaceSwitcher() {
                 {isActive ? `${formatCount(counts.documents, 'doc')} · ${formatCount(counts.chats, 'chat')} · ${mode === 'sealed' ? 'Sealed' : mode === 'home' ? 'Home' : 'Open'}` : 'Isolated vault'}
               </Text>
             </View>
-            {isActive ? <Icon name="check-circle" size={22} color={colors.sealed} /> : <Text style={[styles.switch, { color: locked ? colors.textVariant : colors.accent }]}>{locked ? 'Read-only' : 'Switch'}</Text>}
+            {isActive ? <Icon name="check-circle" size={22} color={colors.sealed} /> : <Text style={[styles.switch, { color: locked ? colors.textVariant : colors.accent }]}>{switching ? 'Switching…' : locked ? 'Wait' : 'Switch'}</Text>}
           </Pressable>;
         })}
       </View>
 
       {vaults.length === 0 && <Tag label="No workspaces" tone="warning" />}
 
-      {!VAULT_CREATION_FROZEN && <Button label="Create new workspace" onPress={() => router.replace('/create-workspace')} />}
+      <Button label="Create new workspace" disabled={busy || switching} onPress={() => router.replace('/create-workspace')} />
     </View>
   </Page>;
 }

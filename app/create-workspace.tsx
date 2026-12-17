@@ -5,8 +5,8 @@ import { Button, Card, Copy, Field, Notice, Page } from '@/components/atelier';
 import { DetailHeader, Icon, Toggle } from '@/components/shell';
 import { useWorkspace, type ExecutionMode } from '@/features/workspace/state';
 import { WORKSPACE_ICONS } from '@/features/workspace/identity';
+import { useHeavyWorkActive } from '@/resources/useHeavyWork';
 import { useTheme } from '@/theme';
-import { PILOT_NOTICE, VAULT_CREATION_FROZEN } from '@/pilot';
 
 export default function CreateWorkspace() {
   const router = useRouter();
@@ -19,6 +19,7 @@ export default function CreateWorkspace() {
   const [requireLock, setRequireLock] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const busyWork = useHeavyWorkActive();
 
   async function onCreate() {
     if (!name.trim()) {
@@ -30,20 +31,17 @@ export default function CreateWorkspace() {
       await createVault(name, icon, mode);
       if (requireLock) setTimeout(() => router.replace('/set-change-vault-pin'), 250);
       else router.replace('/');
-    } catch {
-      setError('Could not create the workspace.');
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Could not create the workspace.');
     } finally {
       setBusy(false);
     }
   }
 
-  if (VAULT_CREATION_FROZEN) return <Page contentStyle={styles.page}>
-    <DetailHeader title="Create Workspace" onBack={() => (router.canGoBack() ? router.back() : router.replace('/workspaces'))} />
-    <Notice error message={PILOT_NOTICE} />
-  </Page>;
-
   return <Page contentStyle={styles.page}>
     <DetailHeader title="Create Workspace" onBack={() => (router.canGoBack() ? router.back() : router.replace('/workspaces'))} />
+
+    {busyWork && <Notice message="Finish or cancel AI work before creating a workspace." />}
 
     <Copy muted>Creates a new isolated vault with its own encrypted database and key. Downloaded models are shared across vaults.</Copy>
 
@@ -66,12 +64,13 @@ export default function CreateWorkspace() {
     <View style={styles.group}>
       <Copy variant="label" muted>Default privacy mode</Copy>
       {([['sealed', 'Sealed (on-device only)', 'Block all external providers in this vault.'],
-        ['cloud', 'Allow approved providers', 'Permit Open mode with exact-payload preview.']] as const).map(([value, label, description]) => {
+        ['cloud', 'Allow approved providers', 'Permit Open mode with exact-payload preview.'],
+        ['home', 'Allow a home server', 'Permit Home network mode for your own approved server.']] as const).map(([value, label, description]) => {
         const selected = mode === value;
-        const color = value === 'sealed' ? colors.sealed : colors.open;
+        const color = value === 'sealed' ? colors.sealed : value === 'home' ? colors.homeNetwork : colors.open;
         return <Pressable key={value} accessibilityRole="radio" accessibilityState={{ checked: selected }} onPress={() => setMode(value)}
           style={[styles.modeCard, { borderColor: selected ? colors.gold : colors.outline, backgroundColor: colors.containerLow }]}>
-          <Icon name={value === 'sealed' ? 'shield-outline' : 'cloud-outline'} size={20} color={color} />
+          <Icon name={value === 'sealed' ? 'shield-outline' : value === 'home' ? 'router' : 'cloud-outline'} size={20} color={color} />
           <View style={styles.modeMain}>
             <Text style={[styles.modeLabel, { color: colors.text }]}>{label}</Text>
             <Text style={[styles.modeDescription, { color: colors.textVariant }]}>{description}</Text>
@@ -93,7 +92,7 @@ export default function CreateWorkspace() {
     </Card>
 
     {error && <Notice error message={error} />}
-    <Button disabled={busy} label="Create & switch to vault" onPress={() => void onCreate()} />
+    <Button disabled={busy || busyWork} label={busy ? 'Creating…' : 'Create & switch to vault'} onPress={() => void onCreate()} />
     <Text style={[styles.footnote, { color: colors.textVariant }]}>Encrypted locally with SQLCipher</Text>
   </Page>;
 }

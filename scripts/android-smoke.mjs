@@ -81,7 +81,7 @@ async function main() {
   screenshot('home');
 
   await open('settings');
-  expect(dump(), /Local-only pilot/, 'settings shows the pilot notice');
+  expect(dump(), /Device storage/, 'settings opens');
   screenshot('settings');
 
   await open('privacy');
@@ -101,6 +101,28 @@ async function main() {
   await open('models');
   expect(dump(), /On-device model storage/, 'models opens');
   screenshot('models');
+
+  await open('providers');
+  expect(dump(), /Providers & API keys/, 'providers open');
+  screenshot('providers');
+
+  await open('provideradd?kind=home');
+  xml = dump();
+  expect(xml, /API format/, 'provider setup shows API formats');
+  expect(xml, /Anthropic/, 'provider setup offers Anthropic');
+  screenshot('provider-add');
+
+  await open('workspaces');
+  expect(dump(), /Current workspace/, 'workspaces open');
+  screenshot('workspaces');
+
+  await open('create-workspace');
+  expect(dump(), /Create.*switch to vault/, 'workspace creation opens');
+  screenshot('create-workspace');
+
+  await open('backupexport');
+  expect(dump(), /Restore from backup/, 'backup restore is enabled');
+  screenshot('backup-export');
 
   const crash = adb('logcat', '-d', '-b', 'crash', '-t', '200');
   if (/app\.knoveliq\.mobile/.test(crash)) throw new Error('The app crashed during the smoke pass.');

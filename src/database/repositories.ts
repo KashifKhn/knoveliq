@@ -27,8 +27,10 @@ import {
   storageQuery,
 } from './schema';
 import { keywordQuery } from '@/features/library/text';
+import type { ApiFormat } from '@/providers/wire';
 import type { Chunk } from '@/rag/chunker';
 import type { Evidence } from '@/rag/citations';
+import { beginHeavyWork, endHeavyWork } from '@/resources/activity';
 import { nativeVectorSearchQuery, scopeBatches } from '@/rag/vector';
 
 export type DocumentRow = { id: number; name: string; excerpt: string | null };
@@ -115,7 +117,7 @@ export type MessageRow = {
   createdAt: number;
 };
 export type StoredModel = { id: string; purpose: 'generation' | 'embedding' | 'speech'; path: string; sha256: string; size: number; installedAt: number };
-export type ProviderConfig = { kind: 'cloud' | 'home'; label: string; baseUrl: string; model: string; apiKeyRef: string };
+export type ProviderConfig = { kind: 'cloud' | 'home'; format: ApiFormat; label: string; baseUrl: string; model: string; apiKeyRef: string };
 export type ImportData = { name: string; text: string; bytes: Uint8Array; hash: string; mime: string; localOnly?: boolean; chunks: readonly Chunk[]; chunker?: string; collectionId?: number };
 export type ExportDocument = { id: number; name: string; mime: string; localOnly: boolean; body: string };
 export type ExportChat = { id: number; title: string; mode: string; modelId: string | null; personaId: number | null; updatedAt: number; pinned: boolean; archived: boolean };
@@ -169,6 +171,8 @@ export const settings = {
 
 async function importDocument(input: ImportData): Promise<number | null> {
   if (input.chunks.length === 0) throw new WorkspaceError('This document has no searchable passages.');
+  beginHeavyWork();
+  try {
   const db = await database();
   const duplicate = await db.getFirstAsync<{ id: number }>('SELECT id FROM documents WHERE hash = ?', input.hash)
     ?? await db.getFirstAsync<{ id: number }>('SELECT id FROM document_revisions WHERE hash = ?', input.hash);
@@ -216,6 +220,9 @@ async function importDocument(input: ImportData): Promise<number | null> {
     }
   });
   return documentId;
+  } finally {
+    endHeavyWork();
+  }
 }
 
 export const documents = {
@@ -671,12 +678,12 @@ export const models = {
 export const providers = {
   async save(input: ProviderConfig) {
     await (await database()).runAsync(
-      'INSERT INTO providers (id, kind, label, base_url, model, api_key_ref) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET kind=excluded.kind, label=excluded.label, base_url=excluded.base_url, model=excluded.model, api_key_ref=excluded.api_key_ref',
-      'active', input.kind, input.label, input.baseUrl, input.model, input.apiKeyRef);
+      'INSERT INTO providers (id, kind, format, label, base_url, model, api_key_ref) VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET kind=excluded.kind, format=excluded.format, label=excluded.label, base_url=excluded.base_url, model=excluded.model, api_key_ref=excluded.api_key_ref',
+      'active', input.kind, input.format, input.label, input.baseUrl, input.model, input.apiKeyRef);
   },
   async get(): Promise<ProviderConfig | undefined> {
     const row = await (await database()).getFirstAsync<ProviderConfig>(
-      'SELECT kind, label, base_url AS baseUrl, model, api_key_ref AS apiKeyRef FROM providers WHERE id = ?', 'active');
+      'SELECT kind, format, label, base_url AS baseUrl, model, api_key_ref AS apiKeyRef FROM providers WHERE id = ?', 'active');
     return row ?? undefined;
   },
   async clear() {

@@ -5,8 +5,9 @@ import { ConfirmDialog, Notice, Page } from '@/components/atelier';
 import { DetailHeader, Icon, Tag } from '@/components/shell';
 import { workspace, type ProviderConfig } from '@/database/workspace';
 import { deleteItemAsync } from 'expo-secure-store';
+import { providerEndpoint } from '@/privacy/payload';
+import { formatInfo } from '@/providers/wire';
 import { useTheme } from '@/theme';
-import { PROVIDER_REQUESTS_ENABLED } from '@/pilot';
 
 export default function Providers() {
   const router = useRouter();
@@ -30,10 +31,8 @@ export default function Providers() {
     })();
   }
 
-  if (!PROVIDER_REQUESTS_ENABLED) return <Page contentStyle={styles.page}>
-    <DetailHeader title="Providers & API keys" onBack={() => router.canGoBack() ? router.back() : router.replace('/models')} />
-    <Notice error message="Remote providers and connection tests are disabled in this local-only pilot." />
-  </Page>;
+  const info = provider ? formatInfo(provider.format ?? 'openai') : null;
+  const endpoint = provider ? providerEndpoint(provider.baseUrl, provider.format ?? 'openai') : '';
 
   return <Page contentStyle={styles.page}>
     <DetailHeader title="Providers & API keys" onBack={() => router.canGoBack() ? router.back() : router.replace('/models')} />
@@ -43,30 +42,34 @@ export default function Providers() {
       {error && <Notice error message="Could not read the provider configuration." />}
       {!provider && !error && <View style={[styles.card, { borderColor: colors.outline, backgroundColor: colors.containerLow }]}>
         <Text style={[styles.cardTitle, { color: colors.text }]}>No provider configured</Text>
-        <Text style={[styles.body, { color: colors.textVariant }]}>Add an OpenAI-compatible endpoint to use Open or Home network mode. Sealed mode never contacts one.</Text>
+        <Text style={[styles.body, { color: colors.textVariant }]}>Add an OpenAI-compatible or Anthropic provider to use Open or Home network mode. Sealed mode never contacts one.</Text>
       </View>}
-      {provider && <View style={[styles.card, { borderColor: colors.outline, backgroundColor: colors.containerLow }]}>
+      {provider && info && <View style={[styles.card, { borderColor: colors.outline, backgroundColor: colors.containerLow }]}>
         <View style={styles.cardTop}>
           <View style={styles.cardMain}>
-            <Icon name={provider.kind === 'home' ? 'router' : 'cloud-outline'} size={20} color={provider.kind === 'home' ? colors.homeNetwork : colors.open} />
+            <Icon name={provider.kind === 'home' ? 'router' : info.value === 'anthropic' ? 'creation' : 'cloud-outline'} size={20}
+              color={provider.kind === 'home' ? colors.homeNetwork : colors.open} />
             <View style={styles.cardText}>
               <Text style={[styles.cardTitle, { color: colors.text }]} numberOfLines={1}>{provider.label}</Text>
-              <Text style={[styles.mono, { color: colors.textVariant }]} numberOfLines={1}>{provider.model} · {provider.kind === 'home' ? 'Home network' : 'Open mode'}</Text>
+              <Text style={[styles.mono, { color: colors.textVariant }]} numberOfLines={1}>{provider.model} · {info.label}</Text>
             </View>
           </View>
-          <Tag label="Ready" />
+          <Tag label={provider.kind === 'home' ? 'Home' : 'Cloud'} />
         </View>
-        <Text style={[styles.mono, { color: colors.textVariant }]} numberOfLines={2}>{provider.baseUrl}</Text>
+        <Text style={[styles.mono, { color: colors.textVariant }]} numberOfLines={2}>{endpoint}</Text>
+        <Text style={[styles.body, { color: colors.textVariant }]} numberOfLines={2}>
+          {provider.kind === 'home' ? 'Home network · private server' : 'Open · Cloud AI'} · {info.auth}
+        </Text>
         <View style={[styles.keyRow, { borderTopColor: colors.outline }]}>
           <Icon name="lock-outline" size={14} color={colors.sealed} />
           <Text style={[styles.body, { color: colors.textVariant, flex: 1 }]}>API key stored securely on this device.</Text>
         </View>
         <View style={styles.actions}>
-          <Pressable accessibilityRole="button" onPress={() => router.push('/provideradd?edit=1')}
+          <Pressable accessibilityRole="button" accessibilityLabel={`Edit ${provider.label}`} onPress={() => router.push('/provideradd?edit=1')}
             style={[styles.outlineButton, styles.actionCell, { borderColor: colors.outline }]}>
             <Text style={[styles.outlineLabel, { color: colors.text }]}>Edit</Text>
           </Pressable>
-          <Pressable accessibilityRole="button" onPress={() => setConfirmingRemove(true)}
+          <Pressable accessibilityRole="button" accessibilityLabel={`Remove ${provider.label}`} onPress={() => setConfirmingRemove(true)}
             style={[styles.outlineButton, styles.actionCell, { borderColor: colors.outline }]}>
             <Text style={[styles.outlineLabel, { color: colors.error }]}>Remove</Text>
           </Pressable>
@@ -74,25 +77,25 @@ export default function Providers() {
       </View>}
     </View>
 
-    <Pressable accessibilityRole="button" onPress={() => router.push('/provideradd')}
+    <Pressable accessibilityRole="button" accessibilityLabel="Add provider" onPress={() => router.push('/provideradd')}
       style={({ pressed }) => [styles.addCard, { borderColor: colors.outline, backgroundColor: colors.containerLow, opacity: pressed ? 0.75 : 1 }]}>
       <View style={styles.addMain}>
         <Icon name="plus" size={20} color={colors.accent} />
         <View style={styles.cardText}>
           <Text style={[styles.addTitle, { color: colors.text }]}>Add provider</Text>
-          <Text style={[styles.body, { color: colors.textVariant }]}>Connect a cloud API or a home network server.</Text>
+          <Text style={[styles.body, { color: colors.textVariant }]}>OpenAI-compatible or Anthropic, cloud or home server.</Text>
         </View>
       </View>
       <Icon name="chevron-right" size={20} color={colors.textVariant} />
     </Pressable>
 
-    <Pressable accessibilityRole="button" onPress={() => router.push('/homeserver')}
+    <Pressable accessibilityRole="button" accessibilityLabel="Home network server" onPress={() => router.push('/homeserver')}
       style={({ pressed }) => [styles.addCard, { borderColor: colors.outline, backgroundColor: colors.containerLow, opacity: pressed ? 0.75 : 1 }]}>
       <View style={styles.addMain}>
         <Icon name="router" size={20} color={colors.homeNetwork} />
         <View style={styles.cardText}>
           <Text style={[styles.addTitle, { color: colors.text }]}>Home network server</Text>
-          <Text style={[styles.body, { color: colors.textVariant }]}>Keep requests on your local Wi-Fi network.</Text>
+          <Text style={[styles.body, { color: colors.textVariant }]}>Keep approved requests on your local network.</Text>
         </View>
       </View>
       <Icon name="chevron-right" size={20} color={colors.textVariant} />

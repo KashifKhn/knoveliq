@@ -2,7 +2,8 @@ import { createContext, useContext, useCallback, useEffect, useState, type Props
 import { workspace, type VaultMeta } from '@/database/workspace';
 import { textSizeOptions, themeOptions, type TextSize, type ThemeChoice } from '@/theme';
 import { reconcileModels } from '@/features/models/reconcile';
-import { VAULT_CREATION_FROZEN, VAULT_DELETION_FROZEN, VAULT_SWITCHING_FROZEN } from '@/pilot';
+import { releaseAllEngines } from '@/engines/llm';
+import { heavyWorkActive } from '@/resources/activity';
 import { DEFAULT_WORKSPACE_ICON, DEFAULT_WORKSPACE_NAME } from './identity';
 import type { ExecutionMode } from './mode';
 
@@ -130,16 +131,18 @@ export function WorkspaceProvider({ children }: PropsWithChildren) {
   }
 
   async function switchVault(id: string) {
-    if (VAULT_SWITCHING_FROZEN) return;
     if (state.status !== 'ready' || id === state.vaultId) return;
+    if (heavyWorkActive()) throw new Error('Finish or cancel AI work before switching workspaces.');
+    await releaseAllEngines();
     await workspace.vaults.switch(id);
     await load();
   }
 
   async function createVault(name: string, icon: string, mode: ExecutionMode) {
-    if (VAULT_CREATION_FROZEN) throw new Error('Vault creation is disabled in the local-only pilot.');
     if (state.status !== 'ready') throw new Error('The workspace is still opening.');
+    if (heavyWorkActive()) throw new Error('Finish or cancel AI work before creating a workspace.');
     const current = state;
+    await releaseAllEngines();
     const meta = await workspace.vaults.create(name, icon);
     await workspace.vaults.switch(meta.id);
     await workspace.savePreference('onboarded', 'yes');
@@ -162,7 +165,8 @@ export function WorkspaceProvider({ children }: PropsWithChildren) {
   }
 
   async function deleteVault(id: string) {
-    if (VAULT_DELETION_FROZEN) throw new Error('Vault deletion is disabled in the local-only pilot.');
+    if (heavyWorkActive()) throw new Error('Finish or cancel AI work before deleting a workspace.');
+    await releaseAllEngines();
     await workspace.vaults.remove(id);
     await load();
   }

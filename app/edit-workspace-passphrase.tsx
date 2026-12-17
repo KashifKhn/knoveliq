@@ -6,7 +6,7 @@ import { DetailHeader, Icon, Toggle } from '@/components/shell';
 import { useWorkspace, type ExecutionMode } from '@/features/workspace/state';
 import { WORKSPACE_ICONS } from '@/features/workspace/identity';
 import { isLockEnabled } from '@/features/lock/lock';
-import { PILOT_NOTICE, PROVIDER_REQUESTS_ENABLED, VAULT_DELETION_FROZEN } from '@/pilot';
+import { useHeavyWorkActive } from '@/resources/useHeavyWork';
 import { useTheme } from '@/theme';
 
 export default function EditWorkspacePassphrase() {
@@ -17,11 +17,12 @@ export default function EditWorkspacePassphrase() {
   const vaultId = ready ? state.vaultId : null;
   const [name, setName] = useState(ready ? state.workspaceName : '');
   const [icon, setIcon] = useState(ready ? state.workspaceIcon : WORKSPACE_ICONS[1]?.value ?? 'book');
-  const [mode, setMode] = useState<ExecutionMode>(ready ? (PROVIDER_REQUESTS_ENABLED ? state.mode : 'sealed') : 'sealed');
+  const [mode, setMode] = useState<ExecutionMode>(ready ? state.mode : 'sealed');
   const [lockEnabled, setLockEnabled] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
+  const busyWork = useHeavyWorkActive();
 
   const refresh = useCallback(() => {
     if (!vaultId) {
@@ -62,9 +63,7 @@ export default function EditWorkspacePassphrase() {
   const modeColor = (value: ExecutionMode) => value === 'cloud' ? colors.open : value === 'home' ? colors.homeNetwork : colors.sealed;
 
   return <Page contentStyle={styles.page}>
-    <DetailHeader title="Edit Workspace" onBack={back} right={<Text style={[styles.badge, { color: colors.sealed, backgroundColor: colors.primaryContainer, borderColor: colors.gold }]}>{mode === 'sealed' ? 'Sealed' : 'Open'}</Text>} />
-
-    {(!PROVIDER_REQUESTS_ENABLED || VAULT_DELETION_FROZEN) && <Notice message={PILOT_NOTICE} />}
+    <DetailHeader title="Edit Workspace" onBack={back} right={<Text style={[styles.badge, { color: colors.sealed, backgroundColor: colors.primaryContainer, borderColor: colors.gold }]}>{mode === 'sealed' ? 'Sealed' : mode === 'home' ? 'Home' : 'Open'}</Text>} />
 
     <Field label="Workspace name" value={name} onChangeText={(text) => { setName(text); setError(null); }} placeholder="e.g. Client Research" autoCapitalize="sentences" />
 
@@ -82,14 +81,15 @@ export default function EditWorkspacePassphrase() {
       </View>
     </View>
 
-    {PROVIDER_REQUESTS_ENABLED && <View style={styles.group}>
+    <View style={styles.group}>
       <Copy variant="label" muted>Default privacy mode</Copy>
       {([['sealed', 'Sealed (on-device only)', 'Block all external providers in this vault.'],
-        ['cloud', 'Allow approved providers', 'Permit Open mode with exact-payload preview.']] as const).map(([value, label, description]) => {
+        ['cloud', 'Allow approved providers', 'Permit Open mode with exact-payload preview.'],
+        ['home', 'Allow a home server', 'Permit Home network mode for your own approved server.']] as const).map(([value, label, description]) => {
         const selected = mode === value;
         return <Pressable key={value} accessibilityRole="radio" accessibilityState={{ checked: selected }} onPress={() => setMode(value)}
           style={[styles.modeCard, { borderColor: selected ? colors.gold : colors.outline, backgroundColor: colors.containerLow }]}>
-          <Icon name={value === 'sealed' ? 'shield-outline' : 'cloud-outline'} size={20} color={modeColor(value)} />
+          <Icon name={value === 'sealed' ? 'shield-outline' : value === 'home' ? 'router' : 'cloud-outline'} size={20} color={modeColor(value)} />
           <View style={styles.modeMain}>
             <Text style={[styles.modeLabel, { color: colors.text }]}>{label}</Text>
             <Text style={[styles.modeDescription, { color: colors.textVariant }]}>{description}</Text>
@@ -97,7 +97,7 @@ export default function EditWorkspacePassphrase() {
           <Text style={[styles.radio, { color: selected ? colors.sealed : colors.textMuted }]}>{selected ? '◉' : '○'}</Text>
         </Pressable>;
       })}
-    </View>}
+    </View>
 
     <Card style={styles.lockCard}>
       <View style={styles.lockRow}>
@@ -127,16 +127,17 @@ export default function EditWorkspacePassphrase() {
     {error && <Notice error message={error} />}
     <Button disabled={busy} label="Save workspace changes" onPress={() => void onSave()} />
 
-    {!VAULT_DELETION_FROZEN && <Card style={styles.danger}>
+    {busyWork && <Notice message="Finish or cancel AI work before deleting a workspace." />}
+    <Card style={styles.danger}>
       <View style={styles.lockRow}>
         <Icon name="delete-outline" size={22} color={colors.error} />
         <View style={styles.modeMain}>
           <Text style={[styles.modeLabel, { color: colors.error }]}>Delete this workspace</Text>
           <Text style={[styles.modeDescription, { color: colors.textVariant }]}>Permanently erase this vault’s documents and chats</Text>
         </View>
-        <Button quiet danger label="Delete" onPress={onDelete} />
+        <Button quiet danger label="Delete" disabled={busyWork} onPress={onDelete} />
       </View>
-    </Card>}
+    </Card>
 
     <ConfirmDialog visible={confirmingDelete}
       title="Delete this workspace?"
@@ -144,7 +145,11 @@ export default function EditWorkspacePassphrase() {
       onCancel={() => setConfirmingDelete(false)}
       onConfirm={() => {
         setConfirmingDelete(false);
-        if (state.status === 'ready') void deleteVault(state.vaultId);
+        if (state.status !== 'ready') return;
+        setError(null);
+        void deleteVault(state.vaultId)
+          .then(() => router.replace('/workspaces'))
+          .catch((cause) => setError(cause instanceof Error ? cause.message : 'Could not delete this workspace.'));
       }} />
   </Page>;
 }

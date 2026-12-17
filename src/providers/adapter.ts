@@ -1,9 +1,11 @@
 import { GatewayError, sendAuthorizedJson, type ProviderKind, type RemoteMode } from '@/privacy/gateway';
+import { extractStreamEvent, providerHeaders, type ApiFormat } from './wire';
 
 export type StreamCallbacks = { onToken: (token: string) => void };
 
 export type ProviderCall = {
   endpoint: string;
+  format: ApiFormat;
   apiKey: string;
   body: string;
   signal: AbortSignal;
@@ -26,7 +28,7 @@ export async function streamProviderChat(input: ProviderCall): Promise<string> {
   const response = await sendAuthorizedJson({
     url: input.endpoint,
     body: input.body,
-    headers: { Authorization: `Bearer ${input.apiKey}` },
+    headers: providerHeaders(input.format, input.apiKey),
     signal: input.signal,
     mode: input.mode,
     providerKind: input.providerKind,
@@ -54,32 +56,26 @@ export async function streamProviderChat(input: ProviderCall): Promise<string> {
       const trimmed = line.trim();
       if (!trimmed.startsWith('data:')) continue;
       const data = trimmed.slice(5).trim();
-      if (data === '[DONE]') return content;
+      if (!data || data === '[DONE]') {
+        if (data === '[DONE]') return content;
+        continue;
+      }
+      let parsed: unknown;
       try {
-        const parsed: unknown = JSON.parse(data);
-        const delta = extractDelta(parsed);
-        if (delta) {
-          content += delta;
-          input.onToken(delta);
-        }
+        parsed = JSON.parse(data);
       } catch {
         continue;
       }
+      const event = extractStreamEvent(input.format, parsed);
+      if (event.error) throw new ProviderError(event.error);
+      if (event.text) {
+        content += event.text;
+        input.onToken(event.text);
+      }
+      if (event.done) return content;
     }
   }
   return content;
-}
-
-function extractDelta(parsed: unknown): string | undefined {
-  if (typeof parsed !== 'object' || parsed === null) return undefined;
-  const choices = (parsed as { choices?: unknown }).choices;
-  if (!Array.isArray(choices) || choices.length === 0) return undefined;
-  const first = choices[0];
-  if (typeof first !== 'object' || first === null) return undefined;
-  const delta = (first as { delta?: unknown }).delta;
-  if (typeof delta !== 'object' || delta === null) return undefined;
-  const content = (delta as { content?: unknown }).content;
-  return typeof content === 'string' ? content : undefined;
 }
 
 export { GatewayError };
