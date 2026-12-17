@@ -20,7 +20,19 @@ jobs:
           distribution: temurin
           java-version: '17'
       - uses: android-actions/setup-android@v3
+      - run: sdkmanager --install "ndk;27.1.12297006" "platforms;android-36" "build-tools;36.0.0"
       - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run eval:rag
+      - run: npx expo install --check
+      - run: npm audit --omit=dev --audit-level=high
+      - name: Verify release secrets
+        run: |
+          test -n "${{ secrets.KNOVELIQ_RELEASE_KEYSTORE_BASE64 }}"
+          test -n "${{ secrets.KNOVELIQ_RELEASE_STORE_PASSWORD }}"
+          test -n "${{ secrets.KNOVELIQ_RELEASE_KEY_ALIAS }}"
+          test -n "${{ secrets.KNOVELIQ_RELEASE_KEY_PASSWORD }}"
       - name: Prepare release keystore
         run: echo "${{ secrets.KNOVELIQ_RELEASE_KEYSTORE_BASE64 }}" | base64 -d > "$RUNNER_TEMP/release.keystore"
       - name: Generate native project with release signing
@@ -38,6 +50,14 @@ jobs:
           KNOVELIQ_RELEASE_STORE_PASSWORD: ${{ secrets.KNOVELIQ_RELEASE_STORE_PASSWORD }}
           KNOVELIQ_RELEASE_KEY_ALIAS: ${{ secrets.KNOVELIQ_RELEASE_KEY_ALIAS }}
           KNOVELIQ_RELEASE_KEY_PASSWORD: ${{ secrets.KNOVELIQ_RELEASE_KEY_PASSWORD }}
+      - name: Verify release signature
+        run: |
+          APKSIGNER="$(find "$ANDROID_HOME/build-tools" -name apksigner | sort | tail -n 1)"
+          "$APKSIGNER" verify --print-certs android/app/build/outputs/apk/release/app-release.apk | tee /tmp/knoveliq-cert.txt
+          if grep -qi "Android Debug" /tmp/knoveliq-cert.txt; then
+            echo "Release APK is debug-signed." >&2
+            exit 1
+          fi
       - uses: actions/upload-artifact@v4
         with:
           name: knoveliq-release
