@@ -1,0 +1,756 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Knoveliq — Private Offline AI Workspace for Android</title>
+  <meta name="description" content="Knoveliq is a local-first, encrypted AI knowledge workspace for Android. Search PDFs, TXT and Markdown offline and get cited answers from on-device models.">
+  <meta name="robots" content="index,follow,max-image-preview:large">
+  <meta name="theme-color" content="#FAF6EF" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0D0A12" media="(prefers-color-scheme: dark)">
+  <link rel="canonical" href="https://knoveliq.kashifkhan.dev/">
+  <link rel="icon" href="/assets/icons/favicon.ico" sizes="any">
+  <link rel="apple-touch-icon" href="/assets/icons/apple-touch-icon.png">
+  <link rel="preload" href="/assets/fonts/Fraunces_500Medium.ttf" as="font" type="font/ttf" crossorigin>
+  <link rel="preload" href="/assets/fonts/Manrope_400Regular.ttf" as="font" type="font/ttf" crossorigin>
+  <link rel="stylesheet" href="/assets/styles.css">
+  <script src="/assets/app.js"></script>
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Knoveliq">
+  <meta property="og:title" content="Knoveliq — Private Offline AI Workspace for Android">
+  <meta property="og:description" content="Knoveliq is a local-first, encrypted AI knowledge workspace for Android. Search PDFs, TXT and Markdown offline and get cited answers from on-device models.">
+  <meta property="og:url" content="https://knoveliq.kashifkhan.dev/">
+  <meta property="og:image" content="https://knoveliq.kashifkhan.dev/assets/og-image.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Knoveliq — Private Offline AI Workspace for Android">
+  <meta name="twitter:description" content="Knoveliq is a local-first, encrypted AI knowledge workspace for Android. Search PDFs, TXT and Markdown offline and get cited answers from on-device models.">
+  <meta name="twitter:image" content="https://knoveliq.kashifkhan.dev/assets/og-image.png">
+  <script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "Organization",
+      "@id": "https://knoveliq.kashifkhan.dev/#organization",
+      "name": "Knoveliq",
+      "url": "https://knoveliq.kashifkhan.dev/",
+      "email": "hi@kashifkhan.dev",
+      "logo": {
+        "@type": "ImageObject",
+        "url": "https://knoveliq.kashifkhan.dev/assets/icons/icon-512.png"
+      },
+      "contactPoint": {
+        "@type": "ContactPoint",
+        "contactType": "customer support",
+        "email": "hi@kashifkhan.dev",
+        "url": "https://knoveliq.kashifkhan.dev/help/"
+      }
+    },
+    {
+      "@type": "WebSite",
+      "@id": "https://knoveliq.kashifkhan.dev/#website",
+      "url": "https://knoveliq.kashifkhan.dev/",
+      "name": "Knoveliq",
+      "description": "Local-first, encrypted AI knowledge workspace for Android.",
+      "publisher": {
+        "@id": "https://knoveliq.kashifkhan.dev/#organization"
+      },
+      "inLanguage": "en"
+    },
+    {
+      "@type": "WebPage",
+      "@id": "https://knoveliq.kashifkhan.dev/#webpage",
+      "url": "https://knoveliq.kashifkhan.dev/",
+      "name": "Knoveliq — Private Offline AI Workspace for Android",
+      "description": "Local-first, encrypted AI knowledge workspace for Android with offline search and cited answers.",
+      "isPartOf": {
+        "@id": "https://knoveliq.kashifkhan.dev/#website"
+      },
+      "publisher": {
+        "@type": "Organization",
+        "name": "Knoveliq",
+        "url": "https://knoveliq.kashifkhan.dev/",
+        "email": "hi@kashifkhan.dev",
+        "logo": {
+          "@type": "ImageObject",
+          "url": "https://knoveliq.kashifkhan.dev/assets/icons/icon-512.png"
+        }
+      },
+      "primaryImageOfPage": {
+        "@type": "ImageObject",
+        "url": "https://knoveliq.kashifkhan.dev/assets/og-image.png",
+        "width": 1024,
+        "height": 500
+      },
+      "dateModified": "2026-12-18",
+      "inLanguage": "en",
+      "about": {
+        "@id": "https://knoveliq.kashifkhan.dev/#software"
+      },
+      "speakable": {
+        "@type": "SpeakableSpecification",
+        "cssSelector": [
+          ".hero .lead",
+          ".faq-item p"
+        ]
+      }
+    },
+    {
+      "@type": "SoftwareApplication",
+      "@id": "https://knoveliq.kashifkhan.dev/#software",
+      "name": "Knoveliq",
+      "operatingSystem": "Android 7.0+",
+      "applicationCategory": "ProductivityApplication",
+      "softwareVersion": "0.1.0",
+      "url": "https://knoveliq.kashifkhan.dev/",
+      "releaseNotes": "https://knoveliq.kashifkhan.dev/releases/",
+      "inLanguage": "en",
+      "description": "Local-first, encrypted AI knowledge workspace for Android. Import PDFs, TXT and Markdown, search offline, and get cited answers from on-device models or an explicitly approved provider.",
+      "featureList": [
+        "Encrypted SQLCipher workspace with FTS5 and native vector retrieval",
+        "On-device llama.cpp generation and embeddings",
+        "On-device OCR review and WAV speech transcription",
+        "Citations with revision, excerpt and page locators",
+        "Sealed, Open and Home network privacy modes",
+        "Encrypted backup and restore"
+      ],
+      "screenshot": [
+        "https://knoveliq.kashifkhan.dev/assets/screens/home-light.png",
+        "https://knoveliq.kashifkhan.dev/assets/screens/chat-light.png",
+        "https://knoveliq.kashifkhan.dev/assets/screens/library-light.png"
+      ],
+      "offers": {
+        "@type": "Offer",
+        "price": "0",
+        "priceCurrency": "USD"
+      },
+      "isAccessibleForFree": true
+    },
+    {
+      "@type": "FAQPage",
+      "@id": "https://knoveliq.kashifkhan.dev/#faq",
+      "isPartOf": {
+        "@id": "https://knoveliq.kashifkhan.dev/#webpage"
+      },
+      "mainEntity": [
+        {
+          "@type": "Question",
+          "name": "Does Knoveliq require an account or internet connection?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "No account or developer backend is required. Model downloads and approved remote requests use the network; after the models you want are installed, search, OCR, WAV transcription and local chat work offline."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "What Android hardware do I need?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Knoveliq runs on Android 7.0+ (API 24). Keyword search works with no model installed. Local generation models list memory guidance in the catalog: SmolLM2 360M Instruct for 4 GB devices and Qwen2.5 1.5B Instruct for 6 GB devices."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "How do I verify an APK download?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Signed release builds publish a SHA-256 checksum alongside the APK. Compare the downloaded file's SHA-256 hash with the published checksum before installing."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Can I export or move my vaults to another phone?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Yes. Create a passphrase-encrypted backup using scrypt and XChaCha20-Poly1305, or export Markdown and JSON, then restore it on another Android device."
+          }
+        }
+      ]
+    }
+  ]
+}
+  </script>
+
+  <meta name="author" content="Knoveliq">
+  <meta name="application-name" content="Knoveliq">
+  <meta name="color-scheme" content="light dark">
+  <meta name="format-detection" content="telephone=no">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Knoveliq">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <meta property="og:locale" content="en_US">
+  <meta property="og:image:width" content="1024">
+  <meta property="og:image:height" content="500">
+  <meta property="og:image:alt" content="Knoveliq — Your knowledge. Your device. Your choice.">
+  <meta name="twitter:image:alt" content="Knoveliq — Your knowledge. Your device. Your choice.">
+  <meta name="referrer" content="no-referrer">
+  <link rel="icon" type="image/png" sizes="192x192" href="/assets/icons/icon-192.png">
+  <link rel="icon" type="image/png" sizes="512x512" href="/assets/icons/icon-512.png">
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="brand" href="/" aria-label="Knoveliq home">
+        <img src="/assets/logo.svg" alt="" width="34" height="34">
+        <span>Knoveliq</span>
+      </a>
+      <nav class="primary-nav" aria-label="Primary">
+        <a href="#use-cases">Use Cases</a>
+        <a href="#atelier-core">Architecture</a>
+        <a href="#app-tour">App Tour</a>
+        <a href="#compare">Compare</a>
+        <a href="#faq">FAQ</a>
+      </nav>
+      <div class="header-actions">
+        <button type="button" class="theme-toggle" data-theme-toggle aria-label="Switch to Aurum Night dark theme">
+          <svg class="icon" aria-hidden="true" focusable="false"><use href="/assets/icons.svg#moon"></use></svg>
+          <span data-theme-label>Aurum Night</span>
+        </button>
+        <a class="btn btn-primary btn-sm" href="/releases/" aria-label="Download APK">
+          <svg class="icon" aria-hidden="true" focusable="false"><use href="/assets/icons.svg#download"></use></svg>
+          <span>Download APK</span>
+        </a>
+        <button type="button" class="menu-toggle" data-menu-toggle aria-expanded="false" aria-controls="mobile-nav" aria-label="Open navigation">
+          <svg class="icon" aria-hidden="true" focusable="false"><use href="/assets/icons.svg#menu"></use></svg>
+        </button>
+      </div>
+    </div>
+    <nav class="mobile-nav" id="mobile-nav" aria-label="Mobile" hidden>
+      <a href="#use-cases">Use Cases</a>
+      <a href="#atelier-core">Architecture</a>
+      <a href="#app-tour">App Tour</a>
+      <a href="#compare">Compare</a>
+      <a href="#faq">FAQ</a>
+      <a href="/releases/">Releases</a>
+    </nav>
+  </header>
+
+  <main id="main">
+    <section class="hero">
+      <div class="hero-aura" aria-hidden="true"></div>
+      <div class="container">
+        <div class="hero-copy">
+          <span class="eyebrow-badge">Android release in preparation · Local-first AI</span>
+          <h1>Your private AI workspace. <em>Inside a pocket vault.</em></h1>
+          <p class="lead">
+            Import PDFs, text and Markdown files into encrypted SQLCipher vaults on your Android phone. Ask questions
+            offline with local <code>llama.cpp</code> models and verify answers with citations that point back to the
+            passage and revision.
+          </p>
+          <div class="hero-actions">
+            <a class="btn btn-primary" href="/releases/">
+              <svg class="icon" aria-hidden="true" focusable="false"><use href="/assets/icons.svg#android"></use></svg>
+              <span>View release status</span>
+            </a>
+            <a class="btn btn-secondary" href="#app-tour">
+              <svg class="icon" aria-hidden="true" focusable="false"><use href="/assets/icons.svg#smartphone"></use></svg>
+              <span>Tour the app</span>
+            </a>
+          </div>
+        </div>
+
+        <div class="triptych">
+          <div class="triptych-side tilt-left">
+            <div class="phone-chassis phone-chassis-sm">
+              <div class="phone-btn-left-top"></div>
+              <div class="phone-btn-left-bot"></div>
+              <div class="phone-btn-right"></div>
+              <div class="phone-bezel">
+                <div class="phone-screen">
+                  <div class="phone-island"><span class="phone-camera-lens"></span></div>
+                  <div class="phone-glass-sheen"></div>
+                  <img class="only-light" src="/assets/screens/chat-light.png" alt="Knoveliq grounded chat with cited sources" width="390" height="938" loading="eager">
+                  <img class="only-dark" src="/assets/screens/chat-dark.png" alt="Knoveliq grounded chat in Aurum Night" width="390" height="938" loading="eager">
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="triptych-center">
+            <div class="phone-chassis">
+              <div class="phone-btn-left-top"></div>
+              <div class="phone-btn-left-bot"></div>
+              <div class="phone-btn-right"></div>
+              <div class="phone-bezel">
+                <div class="phone-screen">
+                  <div class="phone-island"><span class="phone-camera-lens"></span></div>
+                  <div class="phone-glass-sheen"></div>
+                  <img class="only-light" src="/assets/screens/home-light.png" alt="Knoveliq home screen in Ivory Atelier" width="390" height="1112" loading="eager">
+                  <img class="only-dark" src="/assets/screens/home-dark.png" alt="Knoveliq home screen in Aurum Night" width="390" height="1112" loading="eager">
+                </div>
+              </div>
+            </div>
+            <div class="callout callout-top">
+              <svg class="icon" aria-hidden="true" focusable="false"><use href="/assets/icons.svg#shield"></use></svg>
+              <span>Sealed · local-only</span>
+            </div>
+            <div class="callout callout-bottom">
+              <svg class="icon" aria-hidden="true" focusable="false"><use href="/assets/icons.svg#book"></use></svg>
+              <span>Sources cited · p. 12</span>
+            </div>
+          </div>
+
+          <div class="triptych-side tilt-right">
+            <div class="phone-chassis phone-chassis-sm">
+              <div class="phone-btn-left-top"></div>
+              <div class="phone-btn-left-bot"></div>
+              <div class="phone-btn-right"></div>
+              <div class="phone-bezel">
+                <div class="phone-screen">
+                  <div class="phone-island"><span class="phone-camera-lens"></span></div>
+                  <div class="phone-glass-sheen"></div>
+                  <img class="only-light" src="/assets/screens/library-light.png" alt="Knoveliq library with collections and local-only rules" width="390" height="844" loading="eager">
+                  <img class="only-dark" src="/assets/screens/library-dark.png" alt="Knoveliq library in Aurum Night" width="390" height="844" loading="eager">
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="metrics" aria-label="Product facts">
+          <div class="metric">
+            <span class="metric-value">Offline</span>
+            <span class="metric-label">Local inference after model install</span>
+          </div>
+          <div class="metric">
+            <span class="metric-value">AES-256</span>
+            <span class="metric-label">SQLCipher vaults</span>
+          </div>
+          <div class="metric">
+            <span class="metric-value">0 bytes</span>
+            <span class="metric-label">Default telemetry</span>
+          </div>
+          <div class="metric">
+            <span class="metric-value">Android 7.0+</span>
+            <span class="metric-label">Android first</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section section-bordered" id="use-cases" aria-labelledby="use-cases-title">
+      <div class="container">
+        <div class="section-header">
+          <div class="section-header-copy">
+            <span class="eyebrow">One Workspace · Three Worlds</span>
+            <h2 id="use-cases-title">Built for everyone who values private answers.</h2>
+          </div>
+          <p class="section-header-side">
+            Separate encrypted vaults keep your personal archive, client documents and study notes isolated from one another.
+          </p>
+        </div>
+
+        <div class="grid-3">
+          <article class="card use-case">
+            <div class="use-case-bar"></div>
+            <div class="use-case-body">
+              <div class="use-case-top">
+                <div class="use-case-meta">
+                  <span>Everyday Life</span>
+                  <svg class="icon" aria-hidden="true" focusable="false"><use href="/assets/icons.svg#home"></use></svg>
+                </div>
+                <h3>“Find my 2024 dental receipts and total what I spent.”</h3>
+                <p>
+                  Scan paper receipts with on-device ML Kit OCR or transcribe WAV voice memos. Every line item stays on your phone.
+                </p>
+              </div>
+              <div class="use-case-footer">
+                <span>Personal Vault</span>
+                <span class="chip">Receipts_2024.pdf · p. 3</span>
+              </div>
+            </div>
+          </article>
+
+          <article class="card use-case">
+            <div class="use-case-bar"></div>
+            <div class="use-case-body">
+              <div class="use-case-top">
+                <div class="use-case-meta">
+                  <span>Business &amp; Legal</span>
+                  <svg class="icon" aria-hidden="true" focusable="false"><use href="/assets/icons.svg#briefcase"></use></svg>
+                </div>
+                <h3>“Flag any auto-renewal or penalty clauses in this MSA.”</h3>
+                <p>
+                  Review contracts and PDFs without uploading confidential client files. Jump straight to the cited clause.
+                </p>
+              </div>
+              <div class="use-case-footer">
+                <span>Work Vault · Biometric</span>
+                <span class="chip">Vendor_MSA.pdf · §8.2</span>
+              </div>
+            </div>
+          </article>
+
+          <article class="card use-case">
+            <div class="use-case-bar"></div>
+            <div class="use-case-body">
+              <div class="use-case-top">
+                <div class="use-case-meta">
+                  <span>Study &amp; Research</span>
+                  <svg class="icon" aria-hidden="true" focusable="false"><use href="/assets/icons.svg#school"></use></svg>
+                </div>
+                <h3>“Summarize chapter 4 and build 10 review flashcards.”</h3>
+                <p>
+                  Turn lecture PDFs and scans into cited summaries, revision history and offline flashcard decks you can review anywhere.
+                </p>
+              </div>
+              <div class="use-case-footer">
+                <span>Academic Vault</span>
+                <span class="chip">Neuro_Ch4.pdf · p. 41</span>
+              </div>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="atelier-core" aria-labelledby="architecture-title">
+      <div class="container">
+        <div class="atelier-band">
+          <div class="atelier-phone">
+            <div class="phone-chassis">
+              <div class="phone-btn-left-top"></div>
+              <div class="phone-btn-left-bot"></div>
+              <div class="phone-btn-right"></div>
+              <div class="phone-bezel">
+                <div class="phone-screen">
+                  <div class="phone-island"><span class="phone-camera-lens"></span></div>
+                  <div class="phone-glass-sheen"></div>
+                  <img class="only-light" src="/assets/screens/chat-light.png" alt="Grounded chat with clickable citations in Ivory Atelier" width="390" height="938" loading="lazy">
+                  <img class="only-dark" src="/assets/screens/chat-dark.png" alt="Grounded chat with clickable citations in Aurum Night" width="390" height="938" loading="lazy">
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="atelier-content">
+            <div class="atelier-intro">
+              <span class="eyebrow">Privacy By Architecture</span>
+              <h2 id="architecture-title">Three unmistakable modes. Always visible.</h2>
+              <p>
+                Every conversation displays its active mode seal. Documents marked local-only are filtered before any remote payload preview.
+              </p>
+            </div>
+
+            <div class="mode-list">
+              <div class="mode-row">
+                <div class="mode-main">
+                  <div class="mode-title">
+                    <span class="mode-pill sealed">
+                      <svg class="icon" aria-hidden="true" focusable="false"><use href="/assets/icons.svg#lock"></use></svg>
+                      Sealed
+                    </span>
+                    <strong>On-device by default</strong>
+                  </div>
+                  <p>
+                    Runs quantized GGUF models locally via <code>llama.cpp</code>. A model download you explicitly start is the only network action.
+                  </p>
+                </div>
+                <span class="mode-tag">On-device</span>
+              </div>
+
+              <div class="mode-row home">
+                <div class="mode-main">
+                  <div class="mode-title">
+                    <span class="mode-pill home">
+                      <svg class="icon" aria-hidden="true" focusable="false"><use href="/assets/icons.svg#router"></use></svg>
+                      Home network
+                    </span>
+                    <strong>Your own server</strong>
+                  </div>
+                  <p>
+                    Approved requests go to your own OpenAI-compatible or Anthropic-compatible server. A private server still receives what you approve; local-only material stays excluded.
+                  </p>
+                </div>
+                <span class="mode-tag">HTTPS · approved</span>
+              </div>
+
+              <div class="mode-row open">
+                <div class="mode-main">
+                  <div class="mode-title">
+                    <span class="mode-pill open">
+                      <svg class="icon" aria-hidden="true" focusable="false"><use href="/assets/icons.svg#cloud"></use></svg>
+                      Open
+                    </span>
+                    <strong>Explicit cloud choice</strong>
+                  </div>
+                  <p>
+                    Inspect the exact outbound question, history and permitted passages in the pre-flight payload before anything leaves your phone.
+                  </p>
+                </div>
+                <span class="mode-tag">Exact payload</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="app-tour" aria-labelledby="tour-title">
+      <div class="container">
+        <div class="section-header">
+          <div class="section-header-copy">
+            <span class="eyebrow">Inside The Atelier</span>
+            <h2 id="tour-title">Every screen crafted like fine stationery.</h2>
+          </div>
+          <span class="mono section-header-side">Ivory Atelier · Light &amp; Aurum Night · Dark · Sample content</span>
+        </div>
+
+        <div class="tour-grid">
+          <figure class="tour-item">
+            <div class="tour-phone">
+              <div class="phone-chassis phone-chassis-sm">
+                <div class="phone-btn-left-top"></div>
+                <div class="phone-btn-left-bot"></div>
+                <div class="phone-btn-right"></div>
+                <div class="phone-bezel">
+                  <div class="phone-screen">
+                    <div class="phone-island"><span class="phone-camera-lens"></span></div>
+                    <div class="phone-glass-sheen"></div>
+                    <img class="only-light" src="/assets/screens/home-light.png" alt="Home and vaults screen" width="390" height="1112" loading="lazy">
+                    <img class="only-dark" src="/assets/screens/home-dark.png" alt="Home and vaults screen in Aurum Night" width="390" height="1112" loading="lazy">
+                  </div>
+                </div>
+              </div>
+            </div>
+            <figcaption>
+              <strong>Home &amp; Vaults</strong>
+              <span>Switch workspaces and check your active mode seal in one tap.</span>
+            </figcaption>
+          </figure>
+
+          <figure class="tour-item">
+            <div class="tour-phone">
+              <div class="phone-chassis phone-chassis-sm">
+                <div class="phone-btn-left-top"></div>
+                <div class="phone-btn-left-bot"></div>
+                <div class="phone-btn-right"></div>
+                <div class="phone-bezel">
+                  <div class="phone-screen">
+                    <div class="phone-island"><span class="phone-camera-lens"></span></div>
+                    <div class="phone-glass-sheen"></div>
+                    <img class="only-light" src="/assets/screens/chat-light.png" alt="Grounded chat screen with citations" width="390" height="938" loading="lazy">
+                    <img class="only-dark" src="/assets/screens/chat-dark.png" alt="Grounded chat screen in Aurum Night" width="390" height="938" loading="lazy">
+                  </div>
+                </div>
+              </div>
+            </div>
+            <figcaption>
+              <strong>Grounded Chat</strong>
+              <span>Full-width editorial answers with clickable citations and stale-source warnings.</span>
+            </figcaption>
+          </figure>
+
+          <figure class="tour-item">
+            <div class="tour-phone">
+              <div class="phone-chassis phone-chassis-sm">
+                <div class="phone-btn-left-top"></div>
+                <div class="phone-btn-left-bot"></div>
+                <div class="phone-btn-right"></div>
+                <div class="phone-bezel">
+                  <div class="phone-screen">
+                    <div class="phone-island"><span class="phone-camera-lens"></span></div>
+                    <div class="phone-glass-sheen"></div>
+                    <img class="only-light" src="/assets/screens/library-light.png" alt="Library screen with collections and local-only locks" width="390" height="844" loading="lazy">
+                    <img class="only-dark" src="/assets/screens/library-dark.png" alt="Library screen in Aurum Night" width="390" height="844" loading="lazy">
+                  </div>
+                </div>
+              </div>
+            </div>
+            <figcaption>
+              <strong>Library &amp; Rules</strong>
+              <span>Organize PDFs, text, Markdown and OCR scans with local-only locks.</span>
+            </figcaption>
+          </figure>
+
+          <figure class="tour-item">
+            <div class="tour-phone">
+              <div class="phone-chassis phone-chassis-sm">
+                <div class="phone-btn-left-top"></div>
+                <div class="phone-btn-left-bot"></div>
+                <div class="phone-btn-right"></div>
+                <div class="phone-bezel">
+                  <div class="phone-screen">
+                    <div class="phone-island"><span class="phone-camera-lens"></span></div>
+                    <div class="phone-glass-sheen"></div>
+                    <img class="only-light" src="/assets/screens/models-light.png" alt="On-device GGUF models screen" width="390" height="844" loading="lazy">
+                    <img class="only-dark" src="/assets/screens/models-dark.png" alt="On-device GGUF models screen in Aurum Night" width="390" height="844" loading="lazy">
+                  </div>
+                </div>
+              </div>
+            </div>
+            <figcaption>
+              <strong>Local GGUF Models</strong>
+              <span>Download checksum-verified models matched to catalog memory guidance.</span>
+            </figcaption>
+          </figure>
+        </div>
+      </div>
+    </section>
+
+    <section class="section section-bordered" id="compare" aria-labelledby="compare-title">
+      <div class="container split">
+        <div class="stack">
+          <span class="eyebrow">How Knoveliq Compares</span>
+          <h2 id="compare-title">Why local-first beats cloud AI apps.</h2>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col">Capability</th>
+                  <th scope="col">Typical Cloud AI</th>
+                  <th scope="col">Knoveliq (Android)</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>Where files live</td>
+                  <td>Remote vendor servers</td>
+                  <td>Encrypted SQLCipher on-device</td>
+                </tr>
+                <tr>
+                  <td>Offline availability</td>
+                  <td>Requires internet</td>
+                  <td>Local search and inference after model download</td>
+                </tr>
+                <tr>
+                  <td>Account &amp; tracking</td>
+                  <td>Login &amp; telemetry required</td>
+                  <td>No account, no default telemetry</td>
+                </tr>
+                <tr>
+                  <td>Remote AI</td>
+                  <td>Cloud by default</td>
+                  <td>Sealed by default; Open/Home only with exact approval</td>
+                </tr>
+                <tr>
+                  <td>Answer verification</td>
+                  <td>Unverified prose</td>
+                  <td>Citations with revision, excerpt and page locator</td>
+                </tr>
+                <tr>
+                  <td>Data portability</td>
+                  <td>Locked in web history</td>
+                  <td>Markdown, JSON or passphrase-encrypted backup</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="stack">
+          <span class="eyebrow">Hardware &amp; Model Guide</span>
+          <h2>Matched to your phone.</h2>
+          <p class="section-lede">
+            Each catalog model lists memory guidance and is checksum-verified before install. Use Device Benchmark to measure load time, time to first token and tokens per second on your device.
+          </p>
+          <div class="mini-list">
+            <div class="mini-row">
+              <div>
+                <span class="mini-label">4 GB RAM</span>
+                <span class="mini-name">SmolLM2 360M Instruct</span>
+              </div>
+              <div class="mini-value">~271 MB<small>Q4_K_M · 4096 ctx</small></div>
+            </div>
+            <div class="mini-row">
+              <div>
+                <span class="mini-label">6 GB RAM</span>
+                <span class="mini-name">Qwen2.5 1.5B Instruct</span>
+              </div>
+              <div class="mini-value">~986 MB<small>Q4_K_M · 4096 ctx</small></div>
+            </div>
+            <div class="mini-row">
+              <div>
+                <span class="mini-label">2 GB RAM</span>
+                <span class="mini-name">BGE small English v1.5</span>
+              </div>
+              <div class="mini-value">~37 MB<small>Q8_0 · semantic search</small></div>
+            </div>
+          </div>
+          <p class="section-lede"><a href="/models/">See all models and hardware guidance →</a></p>
+        </div>
+      </div>
+    </section>
+
+    <section class="section section-bordered" id="download" aria-labelledby="download-title">
+      <div class="container split">
+        <div class="card release-card">
+          <div class="release-card-bar"></div>
+          <div class="release-card-body">
+            <div class="release-top">
+              <div class="release-brandline">
+                <img src="/assets/logo.svg" alt="" width="28" height="28">
+                <span class="eyebrow">Direct Android Release</span>
+              </div>
+              <span class="chip">Release candidate</span>
+            </div>
+            <div>
+              <h2 class="release-title" id="download-title">Knoveliq v0.1.0</h2>
+              <p class="release-desc">
+                Signed Android build for Android 7.0+. The release channel is in preparation; the signed APK and its SHA-256 checksum will be published here and on the releases page.
+              </p>
+            </div>
+            <div class="checksum">
+              <span>SHA-256 Checksum</span>
+              <strong>Published with the signed APK</strong>
+            </div>
+            <a class="btn btn-primary btn-block" href="/releases/">
+              <svg class="icon" aria-hidden="true" focusable="false"><use href="/assets/icons.svg#download"></use></svg>
+              <span>View release status</span>
+            </a>
+          </div>
+        </div>
+
+        <div class="faq-list" id="faq">
+          <div class="faq-item">
+            <h3>Does Knoveliq require an account or internet connection?</h3>
+            <p>
+              No account or developer backend is required. Model downloads and approved remote requests use the network; after the models you want are installed, search, OCR, WAV transcription and local chat work offline.
+            </p>
+          </div>
+          <div class="faq-item">
+            <h3>What Android hardware do I need?</h3>
+            <p>
+              Knoveliq runs on Android 7.0+ (API 24). Keyword search works with no model installed. Local generation models list memory guidance in the catalog: SmolLM2 360M Instruct for 4 GB devices and Qwen2.5 1.5B Instruct for 6 GB devices.
+            </p>
+          </div>
+          <div class="faq-item">
+            <h3>How do I verify an APK download?</h3>
+            <p>
+              Signed release builds publish a SHA-256 checksum alongside the APK. Compare the downloaded file's SHA-256 hash with the published checksum before installing.
+            </p>
+          </div>
+          <div class="faq-item">
+            <h3>Can I export or move my vaults to another phone?</h3>
+            <p>
+              Yes. Create a passphrase-encrypted backup using scrypt and XChaCha20-Poly1305, or export Markdown and JSON, then restore it on another Android device.
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <div class="footer-brand">
+        <img src="/assets/logo.svg" alt="" width="24" height="24">
+        <div>
+          <strong>Knoveliq</strong>
+          <span>Local-first AI workspace · Android</span>
+        </div>
+      </div>
+      <nav class="footer-links" aria-label="Footer">
+        <a href="/privacy/">Privacy Policy</a>
+        <a href="/models/">Hardware Guide</a>
+        <a href="/releases/">Download APK</a>
+        <a href="/help/">Help &amp; FAQ</a>
+        <a href="/terms/">Terms</a>
+        <a href="mailto:hi@kashifkhan.dev">hi@kashifkhan.dev</a>
+      </nav>
+    </div>
+  </footer>
+</body>
+</html>

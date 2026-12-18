@@ -1,0 +1,30 @@
+# Knoveliq
+
+> Knoveliq is a local-first, encrypted AI knowledge workspace for Android. Import PDFs, TXT and Markdown files, search them offline, and get cited answers from on-device llama.cpp models or an explicitly approved external provider. There is no account and no developer backend.
+
+## Key facts
+
+- Platform: Android 7.0+ (API 24); Android first, iOS deferred.
+- Current version: 0.1.0, release candidate in preparation.
+- Storage: per-vault SQLCipher-encrypted SQLite with FTS5 and native sqlite-vec cosine retrieval; original files stored as encrypted BLOBs.
+- AI runtime: llama.rn (llama.cpp) for local GGUF generation and embeddings; whisper.rn for WAV speech transcription; ML Kit for on-device OCR.
+- Models in catalog: SmolLM2 360M Instruct (Q4_K_M, about 271 MB, 4 GB RAM guidance), Qwen2.5 1.5B Instruct (Q4_K_M, about 986 MB, 6 GB RAM guidance), BGE small English v1.5 (Q8_0, about 37 MB, semantic embeddings), Whisper Tiny English (F16, about 78 MB, speech).
+- Formats: text PDF, TXT, Markdown; camera or picked images via OCR review; 16 kHz mono WAV for transcription.
+- Privacy modes: Sealed (local-only, no app-initiated network requests during normal use except an explicit model download), Open (exact approved cloud request), Home (exact approved request to the user's own server). Local-only documents and private collections are excluded before remote preview.
+- Consent: remote requests show the exact question, history and permitted passages; approval is bound to payload digest, destination, mode and provider settings.
+- Encryption and keys: SQLCipher workspace; workspace keys, provider keys and PIN hashes in platform secure storage; encrypted backups use scrypt and XChaCha20-Poly1305.
+- No account, advertising SDK or default telemetry in the app. The public website uses cookieless Vercel Web Analytics for aggregate page views; there are no advertising SDKs or cross-site tracking.
+
+## Pages
+
+- [Home](https://knoveliq.kashifkhan.dev/): product overview, use cases, privacy modes, app screens and comparison.
+- [Releases](https://knoveliq.kashifkhan.dev/releases/): Android release status, checksum verification and installation steps.
+- [Hardware & Models](https://knoveliq.kashifkhan.dev/models/): on-device model catalog, sizes, memory guidance and Home network endpoint policy.
+- [Privacy Policy](https://knoveliq.kashifkhan.dev/privacy/): data storage, permissions, remote approval, local-only rules and deletion.
+- [Help & FAQ](https://knoveliq.kashifkhan.dev/help/): offline use, formats, locks, backups, privacy modes and performance.
+- [Terms](https://knoveliq.kashifkhan.dev/terms/): workspace agreement.
+
+## Contact
+
+- Email: hi@kashifkhan.dev
+- Website: https://knoveliq.kashifkhan.dev/

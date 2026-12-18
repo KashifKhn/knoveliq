@@ -1,0 +1,17 @@
+User-agent: *
+Allow: /
+
+# AI crawlers and answer engines are welcome to read the public site and llms.txt.
+User-agent: GPTBot
+Allow: /
+
+User-agent: ClaudeBot
+Allow: /
+
+User-agent: PerplexityBot
+Allow: /
+
+User-agent: Google-Extended
+Allow: /
+
+Sitemap: https://knoveliq.kashifkhan.dev/sitemap.xml

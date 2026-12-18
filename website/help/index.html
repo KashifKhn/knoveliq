@@ -1,0 +1,295 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Help &amp; FAQ — Knoveliq for Android</title>
+  <meta name="description" content="Knoveliq help and FAQ on Android: offline use, supported formats, vault PIN and biometrics, encrypted backups, privacy modes and model performance.">
+  <meta name="robots" content="index,follow,max-image-preview:large">
+  <meta name="theme-color" content="#FAF6EF" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0D0A12" media="(prefers-color-scheme: dark)">
+  <link rel="canonical" href="https://knoveliq.kashifkhan.dev/help/">
+  <link rel="icon" href="/assets/icons/favicon.ico" sizes="any">
+  <link rel="apple-touch-icon" href="/assets/icons/apple-touch-icon.png">
+  <link rel="preload" href="/assets/fonts/Fraunces_500Medium.ttf" as="font" type="font/ttf" crossorigin>
+  <link rel="preload" href="/assets/fonts/Manrope_400Regular.ttf" as="font" type="font/ttf" crossorigin>
+  <link rel="stylesheet" href="/assets/styles.css">
+  <script src="/assets/app.js"></script>
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Help &amp; FAQ — Knoveliq for Android">
+  <meta property="og:description" content="Knoveliq help and FAQ on Android: offline use, supported formats, vault PIN and biometrics, encrypted backups, privacy modes and model performance.">
+  <meta property="og:url" content="https://knoveliq.kashifkhan.dev/help/">
+  <meta property="og:image" content="https://knoveliq.kashifkhan.dev/assets/og-image.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "WebPage",
+      "@id": "https://knoveliq.kashifkhan.dev/help/#webpage",
+      "url": "https://knoveliq.kashifkhan.dev/help/",
+      "name": "Help & FAQ",
+      "description": "Knoveliq help and frequently asked questions.",
+      "isPartOf": {
+        "@id": "https://knoveliq.kashifkhan.dev/#website"
+      },
+      "publisher": {
+        "@type": "Organization",
+        "name": "Knoveliq",
+        "url": "https://knoveliq.kashifkhan.dev/",
+        "email": "hi@kashifkhan.dev",
+        "logo": {
+          "@type": "ImageObject",
+          "url": "https://knoveliq.kashifkhan.dev/assets/icons/icon-512.png"
+        }
+      },
+      "primaryImageOfPage": {
+        "@type": "ImageObject",
+        "url": "https://knoveliq.kashifkhan.dev/assets/og-image.png",
+        "width": 1024,
+        "height": 500
+      },
+      "dateModified": "2026-12-18",
+      "inLanguage": "en",
+      "speakable": {
+        "@type": "SpeakableSpecification",
+        "cssSelector": [
+          ".faq-card p"
+        ]
+      }
+    },
+    {
+      "@type": "BreadcrumbList",
+      "itemListElement": [
+        {
+          "@type": "ListItem",
+          "position": 1,
+          "name": "Home",
+          "item": "https://knoveliq.kashifkhan.dev/"
+        },
+        {
+          "@type": "ListItem",
+          "position": 2,
+          "name": "Help & FAQ",
+          "item": "https://knoveliq.kashifkhan.dev/help/"
+        }
+      ]
+    },
+    {
+      "@type": "FAQPage",
+      "@id": "https://knoveliq.kashifkhan.dev/help/#faq",
+      "isPartOf": {
+        "@id": "https://knoveliq.kashifkhan.dev/#webpage"
+      },
+      "mainEntity": [
+        {
+          "@type": "Question",
+          "name": "Does Knoveliq work without internet?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Yes. Keyword search and document browsing work with no model installed. After you download models, local generation, hybrid semantic search, OCR and WAV transcription run on-device. Only model downloads and approved Open or Home requests need a connection."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Which file formats are supported?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Import text PDFs, TXT and Markdown files; camera or picked images through on-device OCR review; and 16 kHz mono WAV files for transcription. DOCX, CSV, XLSX, scanned-PDF OCR and live audio capture are not supported."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "How do I lock a vault with a PIN or biometrics?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Open Settings then App Lock. Set a 4-8 digit PIN stored as a scrypt hash in platform secure storage, and optionally enable fingerprint or face unlock. The PIN is a convenience lock over already-encrypted SQLCipher storage."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "How do I move vaults to a new phone?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Use Settings then Backup and Export to create a passphrase-encrypted archive with scrypt and XChaCha20-Poly1305, then restore it on another Android device. You can also export chats as Markdown and workspace metadata as JSON."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "What is the difference between Sealed, Open and Home?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Sealed runs on-device with no app-initiated network requests except a model download you start. Open sends an exact approved payload to a cloud provider you configured. Home sends an approved payload to your own server. Local-only documents and collections are excluded before preview."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Why did a model run slowly on my phone?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Try the smaller model (SmolLM2 360M Instruct instead of Qwen2.5 1.5B Instruct), lower the maximum answer length, close other heavy work and run Device Benchmark. Performance varies by device, thermal state and available memory."
+          }
+        }
+      ]
+    }
+  ]
+}
+  </script>
+
+  <meta name="author" content="Knoveliq">
+  <meta name="application-name" content="Knoveliq">
+  <meta name="color-scheme" content="light dark">
+  <meta name="format-detection" content="telephone=no">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Knoveliq">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <meta property="og:site_name" content="Knoveliq">
+  <meta property="og:locale" content="en_US">
+  <meta property="og:image:width" content="1024">
+  <meta property="og:image:height" content="500">
+  <meta property="og:image:alt" content="Knoveliq — Your knowledge. Your device. Your choice.">
+  <meta name="twitter:title" content="Help &amp; FAQ — Knoveliq for Android">
+  <meta name="twitter:image" content="https://knoveliq.kashifkhan.dev/assets/og-image.png">
+  <meta name="twitter:image:alt" content="Knoveliq — Your knowledge. Your device. Your choice.">
+  <meta name="twitter:description" content="Knoveliq help and FAQ on Android: offline use, supported formats, vault PIN and biometrics, encrypted backups, privacy modes and model performance.">
+  <meta name="referrer" content="no-referrer">
+  <link rel="icon" type="image/png" sizes="192x192" href="/assets/icons/icon-192.png">
+  <link rel="icon" type="image/png" sizes="512x512" href="/assets/icons/icon-512.png">
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="brand" href="/" aria-label="Knoveliq home">
+        <img src="/assets/logo.svg" alt="" width="34" height="34">
+        <span>Knoveliq</span>
+      </a>
+      <nav class="primary-nav" aria-label="Primary">
+        <a href="/">Overview</a>
+        <a href="/models/">Hardware &amp; Models</a>
+        <a href="/privacy/">Privacy &amp; Security</a>
+        <a href="/help/" aria-current="page">Help &amp; FAQ</a>
+      </nav>
+      <div class="header-actions">
+        <button type="button" class="theme-toggle" data-theme-toggle aria-label="Switch to Aurum Night dark theme">
+          <svg class="icon" aria-hidden="true" focusable="false"><use href="/assets/icons.svg#moon"></use></svg>
+          <span data-theme-label>Aurum Night</span>
+        </button>
+        <a class="btn btn-primary btn-sm" href="/releases/" aria-label="Download APK">
+          <svg class="icon" aria-hidden="true" focusable="false"><use href="/assets/icons.svg#download"></use></svg>
+          <span>Download APK</span>
+        </a>
+        <button type="button" class="menu-toggle" data-menu-toggle aria-expanded="false" aria-controls="mobile-nav" aria-label="Open navigation">
+          <svg class="icon" aria-hidden="true" focusable="false"><use href="/assets/icons.svg#menu"></use></svg>
+        </button>
+      </div>
+    </div>
+    <nav class="mobile-nav" id="mobile-nav" aria-label="Mobile" hidden>
+      <a href="/">Overview</a>
+      <a href="/models/">Hardware &amp; Models</a>
+      <a href="/privacy/">Privacy &amp; Security</a>
+      <a href="/help/" aria-current="page">Help &amp; FAQ</a>
+      <a href="/releases/">Releases</a>
+    </nav>
+  </header>
+
+  <main id="main" class="container container-narrow page-main">
+    <section class="page-head">
+      <span class="eyebrow">Documentation &amp; Answers</span>
+      <h1>Help &amp; Frequently Asked Questions.</h1>
+      <p class="lead">
+        Everything you need to know about running local models, scanning documents offline and backing up your
+        encrypted vaults.
+      </p>
+    </section>
+
+    <section class="faq-grid" aria-label="Frequently asked questions">
+      <article class="card faq-card">
+        <h2>Does Knoveliq work without internet?</h2>
+        <p>
+          Yes. Keyword search and document browsing work with no model installed. After you download models, local
+          generation, hybrid semantic search, OCR and WAV transcription run on-device. Only model downloads and approved
+          Open or Home requests need a connection.
+        </p>
+      </article>
+
+      <article class="card faq-card">
+        <h2>Which file formats are supported?</h2>
+        <p>
+          Import text PDFs, TXT and Markdown files; camera or picked images through on-device OCR review; and 16 kHz
+          mono WAV files for transcription. DOCX, CSV, XLSX, scanned-PDF OCR and live audio capture are not supported.
+        </p>
+      </article>
+
+      <article class="card faq-card">
+        <h2>How do I lock a vault with a PIN or biometrics?</h2>
+        <p>
+          Open Settings → App Lock. Set a 4–8 digit PIN stored as a scrypt hash in platform secure storage, and
+          optionally enable fingerprint or face unlock. The PIN is a convenience lock over already-encrypted SQLCipher
+          storage.
+        </p>
+      </article>
+
+      <article class="card faq-card">
+        <h2>How do I move vaults to a new phone?</h2>
+        <p>
+          Use Settings → Backup &amp; Export to create a passphrase-encrypted archive with scrypt and
+          XChaCha20-Poly1305, then restore it on another Android device. You can also export chats as Markdown and
+          workspace metadata as JSON.
+        </p>
+      </article>
+
+      <article class="card faq-card">
+        <h2>What is the difference between Sealed, Open and Home?</h2>
+        <p>
+          Sealed runs on-device with no app-initiated network requests except a model download you start. Open sends an
+          exact approved payload to a cloud provider you configured. Home sends an approved payload to your own server.
+          Local-only documents and collections are excluded before preview.
+        </p>
+      </article>
+
+      <article class="card faq-card">
+        <h2>Why did a model run slowly on my phone?</h2>
+        <p>
+          Try the smaller model (SmolLM2 360M Instruct instead of Qwen2.5 1.5B Instruct), lower the maximum answer
+          length, close other heavy work and run Device Benchmark. Performance varies by device, thermal state and
+          available memory; we do not publish unmeasured speed guarantees.
+        </p>
+      </article>
+    </section>
+
+    <section class="support-callout" aria-labelledby="support-title">
+      <span class="eyebrow">Still need help?</span>
+      <h2 id="support-title">Contact support</h2>
+      <p>
+        Email <a href="mailto:hi@kashifkhan.dev">hi@kashifkhan.dev</a> with the app version, Android version, device
+        model and the steps you followed. Please do not send private documents, screenshots containing personal
+        content, provider API keys or backup passphrases.
+      </p>
+      <p>See also the <a href="/privacy/">Privacy Policy</a> and <a href="/terms/">Terms &amp; Conditions</a>.</p>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <div class="footer-brand">
+        <img src="/assets/logo.svg" alt="" width="24" height="24">
+        <div>
+          <strong>Knoveliq</strong>
+          <span>Local-first AI workspace · Android</span>
+        </div>
+      </div>
+      <nav class="footer-links" aria-label="Footer">
+        <a href="/privacy/">Privacy Policy</a>
+        <a href="/models/">Hardware Guide</a>
+        <a href="/releases/">Download APK</a>
+        <a href="/help/" aria-current="page">Help &amp; FAQ</a>
+        <a href="/terms/">Terms</a>
+        <a href="mailto:hi@kashifkhan.dev">hi@kashifkhan.dev</a>
+      </nav>
+    </div>
+  </footer>
+</body>
+</html>

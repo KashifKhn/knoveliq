@@ -1,0 +1,306 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Hardware &amp; Local Models Guide — Knoveliq for Android</title>
+  <meta name="description" content="Knoveliq on-device models: SmolLM2 360M, Qwen2.5 1.5B, BGE small embeddings and Whisper Tiny speech. Compare sizes, memory guidance and quantization.">
+  <meta name="robots" content="index,follow,max-image-preview:large">
+  <meta name="theme-color" content="#FAF6EF" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0D0A12" media="(prefers-color-scheme: dark)">
+  <link rel="canonical" href="https://knoveliq.kashifkhan.dev/models/">
+  <link rel="icon" href="/assets/icons/favicon.ico" sizes="any">
+  <link rel="apple-touch-icon" href="/assets/icons/apple-touch-icon.png">
+  <link rel="preload" href="/assets/fonts/Fraunces_500Medium.ttf" as="font" type="font/ttf" crossorigin>
+  <link rel="preload" href="/assets/fonts/Manrope_400Regular.ttf" as="font" type="font/ttf" crossorigin>
+  <link rel="stylesheet" href="/assets/styles.css">
+  <script src="/assets/app.js"></script>
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Hardware &amp; Local Models Guide — Knoveliq for Android">
+  <meta property="og:description" content="Knoveliq on-device models: SmolLM2 360M, Qwen2.5 1.5B, BGE small embeddings and Whisper Tiny speech. Compare sizes, memory guidance and quantization.">
+  <meta property="og:url" content="https://knoveliq.kashifkhan.dev/models/">
+  <meta property="og:image" content="https://knoveliq.kashifkhan.dev/assets/og-image.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "WebPage",
+      "@id": "https://knoveliq.kashifkhan.dev/models/#webpage",
+      "url": "https://knoveliq.kashifkhan.dev/models/",
+      "name": "Hardware & Local Models Guide",
+      "description": "Knoveliq on-device GGUF model catalog with sizes, memory guidance and quantization.",
+      "isPartOf": {
+        "@id": "https://knoveliq.kashifkhan.dev/#website"
+      },
+      "publisher": {
+        "@type": "Organization",
+        "name": "Knoveliq",
+        "url": "https://knoveliq.kashifkhan.dev/",
+        "email": "hi@kashifkhan.dev",
+        "logo": {
+          "@type": "ImageObject",
+          "url": "https://knoveliq.kashifkhan.dev/assets/icons/icon-512.png"
+        }
+      },
+      "primaryImageOfPage": {
+        "@type": "ImageObject",
+        "url": "https://knoveliq.kashifkhan.dev/assets/og-image.png",
+        "width": 1024,
+        "height": 500
+      },
+      "dateModified": "2026-12-18",
+      "inLanguage": "en"
+    },
+    {
+      "@type": "BreadcrumbList",
+      "itemListElement": [
+        {
+          "@type": "ListItem",
+          "position": 1,
+          "name": "Home",
+          "item": "https://knoveliq.kashifkhan.dev/"
+        },
+        {
+          "@type": "ListItem",
+          "position": 2,
+          "name": "Hardware & Models",
+          "item": "https://knoveliq.kashifkhan.dev/models/"
+        }
+      ]
+    },
+    {
+      "@type": "ItemList",
+      "@id": "https://knoveliq.kashifkhan.dev/models/#models",
+      "name": "Knoveliq on-device models",
+      "numberOfItems": 4,
+      "itemListElement": [
+        {
+          "@type": "ListItem",
+          "position": 1,
+          "name": "SmolLM2 360M Instruct",
+          "url": "https://knoveliq.kashifkhan.dev/models/#smollm2",
+          "item": {
+            "@type": "CreativeWork",
+            "name": "SmolLM2 360M Instruct",
+            "description": "Small general assistant for 4 GB devices.",
+            "encodingFormat": "GGUF"
+          }
+        },
+        {
+          "@type": "ListItem",
+          "position": 2,
+          "name": "Qwen2.5 1.5B Instruct",
+          "url": "https://knoveliq.kashifkhan.dev/models/#qwen25",
+          "item": {
+            "@type": "CreativeWork",
+            "name": "Qwen2.5 1.5B Instruct",
+            "description": "Stronger answers for 6 GB devices.",
+            "encodingFormat": "GGUF"
+          }
+        },
+        {
+          "@type": "ListItem",
+          "position": 3,
+          "name": "BGE small English v1.5",
+          "url": "https://knoveliq.kashifkhan.dev/models/#bge",
+          "item": {
+            "@type": "CreativeWork",
+            "name": "BGE small English v1.5",
+            "description": "Semantic embeddings for the library.",
+            "encodingFormat": "GGUF"
+          }
+        },
+        {
+          "@type": "ListItem",
+          "position": 4,
+          "name": "Whisper Tiny English",
+          "url": "https://knoveliq.kashifkhan.dev/models/#whisper",
+          "item": {
+            "@type": "CreativeWork",
+            "name": "Whisper Tiny English",
+            "description": "Offline WAV speech transcription.",
+            "encodingFormat": "GGUF"
+          }
+        }
+      ]
+    }
+  ]
+}
+  </script>
+
+  <meta name="author" content="Knoveliq">
+  <meta name="application-name" content="Knoveliq">
+  <meta name="color-scheme" content="light dark">
+  <meta name="format-detection" content="telephone=no">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Knoveliq">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <meta property="og:site_name" content="Knoveliq">
+  <meta property="og:locale" content="en_US">
+  <meta property="og:image:width" content="1024">
+  <meta property="og:image:height" content="500">
+  <meta property="og:image:alt" content="Knoveliq — Your knowledge. Your device. Your choice.">
+  <meta name="twitter:title" content="Hardware &amp; Local Models Guide — Knoveliq for Android">
+  <meta name="twitter:image" content="https://knoveliq.kashifkhan.dev/assets/og-image.png">
+  <meta name="twitter:image:alt" content="Knoveliq — Your knowledge. Your device. Your choice.">
+  <meta name="twitter:description" content="Knoveliq on-device models: SmolLM2 360M, Qwen2.5 1.5B, BGE small embeddings and Whisper Tiny speech. Compare sizes, memory guidance and quantization.">
+  <meta name="referrer" content="no-referrer">
+  <link rel="icon" type="image/png" sizes="192x192" href="/assets/icons/icon-192.png">
+  <link rel="icon" type="image/png" sizes="512x512" href="/assets/icons/icon-512.png">
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="brand" href="/" aria-label="Knoveliq home">
+        <img src="/assets/logo.svg" alt="" width="34" height="34">
+        <span>Knoveliq</span>
+      </a>
+      <nav class="primary-nav" aria-label="Primary">
+        <a href="/">Overview</a>
+        <a href="/models/" aria-current="page">Hardware &amp; Models</a>
+        <a href="/privacy/">Privacy &amp; Security</a>
+        <a href="/help/">Help &amp; FAQ</a>
+      </nav>
+      <div class="header-actions">
+        <button type="button" class="theme-toggle" data-theme-toggle aria-label="Switch to Aurum Night dark theme">
+          <svg class="icon" aria-hidden="true" focusable="false"><use href="/assets/icons.svg#moon"></use></svg>
+          <span data-theme-label>Aurum Night</span>
+        </button>
+        <a class="btn btn-primary btn-sm" href="/releases/" aria-label="Download APK">
+          <svg class="icon" aria-hidden="true" focusable="false"><use href="/assets/icons.svg#download"></use></svg>
+          <span>Download APK</span>
+        </a>
+        <button type="button" class="menu-toggle" data-menu-toggle aria-expanded="false" aria-controls="mobile-nav" aria-label="Open navigation">
+          <svg class="icon" aria-hidden="true" focusable="false"><use href="/assets/icons.svg#menu"></use></svg>
+        </button>
+      </div>
+    </div>
+    <nav class="mobile-nav" id="mobile-nav" aria-label="Mobile" hidden>
+      <a href="/">Overview</a>
+      <a href="/models/" aria-current="page">Hardware &amp; Models</a>
+      <a href="/privacy/">Privacy &amp; Security</a>
+      <a href="/help/">Help &amp; FAQ</a>
+      <a href="/releases/">Releases</a>
+    </nav>
+  </header>
+
+  <main id="main" class="container page-main">
+    <section class="page-head">
+      <span class="eyebrow">On-Device llama.cpp · GGUF Quantization</span>
+      <h1>Models matched to your Android hardware.</h1>
+      <p class="lead">
+        Knoveliq runs GGUF models on-device and verifies size and checksum before install. Each catalog entry lists
+        memory guidance; use Device Benchmark to measure load time, time to first token and tokens per second on your
+        hardware.
+      </p>
+    </section>
+
+    <section class="model-grid" aria-label="Model catalog">
+      <article class="card model-card" id="smollm2">
+        <div class="model-card-top">
+          <div class="model-head">
+            <span class="model-ram">4 GB RAM · Light starting model</span>
+            <span class="chip">~271 MB</span>
+          </div>
+          <h2>SmolLM2 360M Instruct</h2>
+          <p>Small general assistant. Fast on modest phones; a light starting model.</p>
+        </div>
+        <div class="model-foot">
+          <span>Q4_K_M GGUF</span>
+          <span>Generation · 4096 ctx</span>
+        </div>
+      </article>
+
+      <article class="card model-card highlight" id="qwen25">
+        <div class="model-card-top">
+          <div class="model-head">
+            <span class="model-ram">6 GB RAM · Stronger answers</span>
+            <span class="chip chip-primary">~986 MB</span>
+          </div>
+          <h2>Qwen2.5 1.5B Instruct</h2>
+          <p>Stronger answers, slower and larger. Needs a device with more memory.</p>
+        </div>
+        <div class="model-foot">
+          <span>Q4_K_M GGUF</span>
+          <span>Generation · 4096 ctx</span>
+        </div>
+      </article>
+
+      <article class="card model-card" id="bge">
+        <div class="model-card-top">
+          <div class="model-head">
+            <span class="model-ram">2 GB RAM</span>
+            <span class="chip">~37 MB</span>
+          </div>
+          <h2>BGE small English v1.5</h2>
+          <p>Enables semantic search and grounded answers over your library.</p>
+        </div>
+        <div class="model-foot">
+          <span>Q8_0 GGUF</span>
+          <span>Embeddings · 384 dim</span>
+        </div>
+      </article>
+
+      <article class="card model-card" id="whisper">
+        <div class="model-card-top">
+          <div class="model-head">
+            <span class="model-ram">2 GB RAM</span>
+            <span class="chip">~78 MB</span>
+          </div>
+          <h2>Whisper Tiny English</h2>
+          <p>Offline English speech recognition with whisper.cpp. Transcribes WAV audio on this device.</p>
+        </div>
+        <div class="model-foot">
+          <span>F16 · whisper.cpp</span>
+          <span>Speech</span>
+        </div>
+      </article>
+    </section>
+
+    <section class="home-band" aria-labelledby="home-network-title">
+      <div class="home-band-copy">
+        <span class="mode-pill home">
+          <svg class="icon" aria-hidden="true" focusable="false"><use href="/assets/icons.svg#router"></use></svg>
+          Home Network Mode
+        </span>
+        <h2 id="home-network-title">Use your own server for heavier reasoning.</h2>
+        <p>
+          Configure an OpenAI-compatible or Anthropic-compatible endpoint you control. Approved requests leave the
+          phone for that destination; a private server still receives what you approve, and local-only documents stay
+          excluded. LAN servers should use HTTPS; HTTP is limited to local development addresses such as
+          <code>localhost</code>, <code>10.0.2.2</code> and <code>.local</code>.
+        </p>
+      </div>
+      <div class="endpoint-card">
+        <span class="muted">Example endpoint</span>
+        <span class="endpoint">https://ai.example.lan/v1</span>
+        <span class="endpoint-note">HTTPS for LAN · exact-payload approval</span>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <div class="footer-brand">
+        <img src="/assets/logo.svg" alt="" width="24" height="24">
+        <div>
+          <strong>Knoveliq</strong>
+          <span>Local-first AI workspace · Android</span>
+        </div>
+      </div>
+      <nav class="footer-links" aria-label="Footer">
+        <a href="/privacy/">Privacy Policy</a>
+        <a href="/models/" aria-current="page">Hardware Guide</a>
+        <a href="/releases/">Download APK</a>
+        <a href="/help/">Help &amp; FAQ</a>
+        <a href="/terms/">Terms</a>
+        <a href="mailto:hi@kashifkhan.dev">hi@kashifkhan.dev</a>
+      </nav>
+    </div>
+  </footer>
+</body>
+</html>
