@@ -7,7 +7,7 @@ import { llmEngine, type EngineModel } from '@/engines/llm';
 import { buildPrompt, abstainMessage, type ChatMode, type PromptTurn } from '@/chat/prompt';
 import { PROVIDER_REQUESTS_ENABLED } from '@/pilot';
 import { selectHistory, type HistoryTurn } from '@/chat/history';
-import { hydrateTurnIds, regeneratePlan } from '@/chat/turns';
+import { hydrateTurnIds, regeneratePlan, undoPlan } from '@/chat/turns';
 import { mergeLoadedMessages } from '@/chat/load-guard';
 import { resolveQuery } from '@/chat/query';
 import { permittedFacts, permittedText, type ClassifiedText } from '@/chat/provenance';
@@ -79,6 +79,7 @@ export function useChatSession() {
   const [scopeCount, setScopeCount] = useState(0);
   const [providerLabel, setProviderLabel] = useState<string | null>(null);
   const [chatGranted, setChatGranted] = useState(false);
+  const [canRedo, setCanRedo] = useState(false);
   const [generationEntry, setGenerationEntry] = useState<(EngineModel & { template: 'chatml' | 'llama3' }) | null>(null);
   const [generationOptions, setGenerationOptions] = useState<{ id: string; name: string }[]>([]);
   const [persona, setPersona] = useState<{ id: number; name: string; body: string; restricted: boolean } | null>(null);
@@ -99,6 +100,7 @@ export function useChatSession() {
   messagesRef.current = messages;
   const writesRef = useRef<Promise<void>>(Promise.resolve());
   const persistedRef = useRef(new Map<string, number>());
+  const redoRef = useRef<UiMessage[][]>([]);
   const loadEpochRef = useRef(0);
   const trackWrite = useCallback(<T,>(task: Promise<T>): Promise<T> => {
     const run = writesRef.current.then(() => task, () => task);
@@ -239,6 +241,11 @@ export function useChatSession() {
   }, []);
 
   const history = useCallback((): HistoryTurn[] => selectHistory(messagesRef.current, HISTORY_LIMIT), []);
+
+  const clearRedo = useCallback(() => {
+    redoRef.current = [];
+    setCanRedo(false);
+  }, []);
 
   const persistUser = useCallback((message: UiMessage, title?: string): Promise<void> => {
     if (temporary || !chat || chat.id === 0) return Promise.resolve();
@@ -480,6 +487,7 @@ export function useChatSession() {
 
   const send = useCallback(async (text: string, options?: { regenerate?: boolean; prior?: UiMessage[] }) => {
     if (streamingRef.current || !text.trim()) return;
+    clearRedo();
     beginHeavyWork();
     streamingRef.current = true;
     setStreaming(true);
@@ -579,7 +587,7 @@ export function useChatSession() {
       setStreaming(false);
       endHeavyWork();
     }
-  }, [appendMessage, chat, destination, dispatchProvider, grantKey, history, patchMessage, persistFinal, persistUser, runLocal, temporary]);
+  }, [appendMessage, chat, clearRedo, destination, dispatchProvider, grantKey, history, patchMessage, persistFinal, persistUser, runLocal, temporary]);
 
   const approveSend = useCallback(async (allowChat = false) => {
     const pending = consent;
@@ -591,6 +599,7 @@ export function useChatSession() {
     const pending = consent;
     setConsent(null);
     revokeApproval();
+    clearRedo();
     const content = 'Kept offline. Nothing was sent to any provider.';
     const key = pending?.assistantKey ?? `a${Date.now()}`;
     if (pending && messagesRef.current.some((message) => message.key === key)) {
@@ -604,7 +613,7 @@ export function useChatSession() {
     } finally {
       endHeavyWork();
     }
-  }, [appendMessage, consent, patchMessage, persistFinal]);
+  }, [appendMessage, clearRedo, consent, patchMessage, persistFinal]);
 
   const stop = useCallback(() => {
     abortRef.current?.abort();
@@ -615,6 +624,81 @@ export function useChatSession() {
     if (key) revokeChatConsent(key);
     setChatGranted(false);
   }, [grantKey]);
+
+  const undoLastTurn = useCallback(async (): Promise<string | null> => {
+    if (streamingRef.current || consent) return null;
+    beginHeavyWork();
+    try {
+      await writesRef.current;
+      const current = hydrateTurnIds(messagesRef.current, persistedRef.current);
+      const plan = undoPlan(current);
+      if (!plan) return null;
+      const ids = plan.removed
+        .map((message) => message.dbId)
+        .filter((id): id is number => typeof id === 'number');
+      if (!temporary && chat && chat.id !== 0 && ids.length > 0) {
+        await workspace.messages.deleteFrom(chat.id, Math.min(...ids));
+      }
+      for (const message of plan.removed) persistedRef.current.delete(message.key);
+      redoRef.current.push(plan.removed.map((message) => ({ ...message })));
+      setCanRedo(true);
+      const remaining = current.slice(0, plan.lastUserIndex);
+      messagesRef.current = remaining;
+      setMessages(remaining);
+      return plan.text;
+    } finally {
+      endHeavyWork();
+    }
+  }, [chat, consent, temporary]);
+
+  const redoLastTurn = useCallback(async (): Promise<boolean> => {
+    if (streamingRef.current || consent) return false;
+    const batch = redoRef.current[redoRef.current.length - 1];
+    if (!batch) return false;
+    beginHeavyWork();
+    try {
+      await writesRef.current;
+      let restored: UiMessage[];
+      if (!temporary && chat && chat.id !== 0) {
+        const ids = await workspace.messages.addMany(chat.id, batch.map((message) => ({
+          role: message.role,
+          content: message.content,
+          state: message.state,
+          model: message.model,
+          destination: message.destination,
+          restricted: message.restricted,
+          evidence: message.evidence,
+          retrieved: message.retrieved,
+          createdAt: Date.now(),
+        })));
+        restored = batch.map((message, index) => {
+          const id = ids[index];
+          if (id === undefined) throw new Error('Could not restore the turn.');
+          const key = `m${id}`;
+          persistedRef.current.set(key, id);
+          return { ...message, key, dbId: id };
+        });
+      } else {
+        restored = batch.map((message) => ({ ...message }));
+      }
+      redoRef.current.pop();
+      setCanRedo(redoRef.current.length > 0);
+      const next = [...messagesRef.current, ...restored];
+      messagesRef.current = next;
+      setMessages(next);
+      return true;
+    } catch {
+      if (!temporary && chat && chat.id !== 0) {
+        const rows = await workspace.chats.messages(chat.id).catch(() => []);
+        const hydrated = rows.map(fromRow);
+        messagesRef.current = hydrated;
+        setMessages(hydrated);
+      }
+      return false;
+    } finally {
+      endHeavyWork();
+    }
+  }, [chat, consent, temporary]);
 
   const regenerate = useCallback(async () => {
     if (streamingRef.current) return;
@@ -659,6 +743,7 @@ export function useChatSession() {
 
   const deleteChat = useCallback(async () => {
     await writesRef.current;
+    clearRedo();
     if (!temporary && chat && chat.id !== 0) {
       const key = grantKey();
       if (key) revokeChatConsent(key);
@@ -667,7 +752,7 @@ export function useChatSession() {
     }
     if (router.canGoBack()) router.back();
     else router.replace('/chats');
-  }, [chat, grantKey, router, temporary]);
+  }, [chat, clearRedo, grantKey, router, temporary]);
 
   const renameChat = useCallback(async (title: string) => {
     const trimmed = title.trim().slice(0, 80);
@@ -759,6 +844,7 @@ export function useChatSession() {
 
   useEffect(() => {
     if (temporary || activeChatId === 0) return;
+    clearRedo();
     let active = true;
     const epoch = ++loadEpochRef.current;
     void workspace.chats.messages(activeChatId).then((rows) => {
@@ -767,7 +853,7 @@ export function useChatSession() {
       }
     }).catch(() => undefined);
     return () => { active = false; };
-  }, [activeChatId, temporary]);
+  }, [activeChatId, clearRedo, temporary]);
 
   return {
     temporary,
@@ -782,6 +868,10 @@ export function useChatSession() {
     keepOffline,
     chatGranted,
     revokeChatRemote,
+    canUndo: !streaming && !consent && messages.some((message) => message.role === 'user'),
+    canRedo: !streaming && !consent && canRedo,
+    undoLastTurn,
+    redoLastTurn,
     send,
     stop,
     regenerate,

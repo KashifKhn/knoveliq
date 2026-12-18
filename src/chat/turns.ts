@@ -1,4 +1,4 @@
-export type TurnMessage = { role: 'user' | 'assistant'; dbId?: number; key?: string };
+export type TurnMessage = { role: 'user' | 'assistant'; dbId?: number; key?: string; content?: string };
 
 export function hydrateTurnIds<T extends TurnMessage>(messages: readonly T[], persisted: ReadonlyMap<string, number>): T[] {
   return messages.map((message) => {
@@ -6,6 +6,17 @@ export function hydrateTurnIds<T extends TurnMessage>(messages: readonly T[], pe
     const dbId = persisted.get(message.key);
     return dbId === undefined ? message : { ...message, dbId };
   });
+}
+
+export function undoPlan<T extends TurnMessage>(messages: readonly T[]): {
+  lastUserIndex: number;
+  removed: T[];
+  text: string;
+} | null {
+  const lastUserIndex = messages.map((message) => message.role).lastIndexOf('user');
+  const lastUser = messages[lastUserIndex];
+  if (!lastUser || typeof lastUser.content !== 'string') return null;
+  return { lastUserIndex, removed: messages.slice(lastUserIndex), text: lastUser.content };
 }
 
 export function regeneratePlan<T extends TurnMessage>(messages: readonly T[]): {

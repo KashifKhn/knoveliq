@@ -628,13 +628,27 @@ export const quizItems = {
   },
 };
 
+type Database = Awaited<ReturnType<typeof database>>;
+
+async function insertMessage(db: Database, chatId: number, input: Omit<MessageRow, 'id'>): Promise<number> {
+  const result = await db.runAsync(
+    'INSERT INTO messages (chat_id, role, content, state, model, destination, restricted, evidence, retrieved, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+    chatId, input.role, input.content, input.state, input.model, input.destination, input.restricted ? 1 : 0,
+    JSON.stringify(input.evidence ?? []), JSON.stringify(input.retrieved ?? []), input.createdAt);
+  return Number(result.lastInsertRowId);
+}
+
 export const messages = {
   async add(chatId: number, input: Omit<MessageRow, 'id'>) {
-    const result = await (await database()).runAsync(
-      'INSERT INTO messages (chat_id, role, content, state, model, destination, restricted, evidence, retrieved, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-      chatId, input.role, input.content, input.state, input.model, input.destination, input.restricted ? 1 : 0,
-      JSON.stringify(input.evidence ?? []), JSON.stringify(input.retrieved ?? []), input.createdAt);
-    return Number(result.lastInsertRowId);
+    return insertMessage(await database(), chatId, input);
+  },
+  async addMany(chatId: number, inputs: readonly Omit<MessageRow, 'id'>[]): Promise<number[]> {
+    const db = await database();
+    const ids: number[] = [];
+    await db.withTransactionAsync(async () => {
+      for (const input of inputs) ids.push(await insertMessage(db, chatId, input));
+    });
+    return ids;
   },
   async updateContent(id: number, content: string, state: MessageRow['state'], extra?: { model?: string; destination?: string; restricted?: boolean; evidence?: Evidence[] }) {
     await (await database()).runAsync(

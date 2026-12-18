@@ -142,6 +142,31 @@ export default function ChatScreen() {
     showToast(`${label} copied`);
   }, []);
 
+  const startEdit = useCallback((message: UiMessage) => {
+    setDraft(message.content);
+    setEditing(message);
+    setMenuFor(null);
+  }, []);
+
+  const undo = useCallback(async () => {
+    Keyboard.dismiss();
+    setEditing(null);
+    try {
+      const text = await session.undoLastTurn();
+      if (text !== null) setDraft(text);
+    } catch {
+      showToast('Could not undo the last turn');
+    }
+  }, [session]);
+
+  const redo = useCallback(async () => {
+    Keyboard.dismiss();
+    setEditing(null);
+    setDraft('');
+    const restored = await session.redoLastTurn();
+    if (!restored) showToast('Could not redo the turn');
+  }, [session]);
+
   if (session.chat === undefined) return <Page><Notice message="Opening chat…" /></Page>;
   if (session.chat === null) return <Page><Notice message="This chat is no longer available." /><Button label="Back to Chats" onPress={() => router.replace('/chats')} /></Page>;
 
@@ -216,7 +241,7 @@ export default function ChatScreen() {
       renderItem={({ item, index }) => <MessageRow message={item} health={citationHealth(item)} answeringLabel={answeringLabel}
         streaming={session.streaming && index === session.messages.length - 1}
         reduceMotion={Boolean(reduceMotion)} thinkingLabel={session.mode === 'general' ? 'Thinking…' : 'Reading your sources…'}
-        onStop={session.stop} onMenu={setMenuFor} onPreview={setPreview}
+        onStop={session.stop} onMenu={setMenuFor} onPreview={setPreview} onEdit={startEdit}
         onCopy={() => void copyText(item.content, 'Answer')}
         onRegenerate={() => void session.regenerate()}
         onShare={() => void Share.share({ message: item.content })} />}
@@ -225,6 +250,21 @@ export default function ChatScreen() {
     {session.consent && <ConsentCard consent={session.consent} expanded={payloadOpen} onToggle={() => setPayloadOpen((value) => !value)}
       onApprove={() => void session.approveSend()} onAllowChat={() => void session.approveSend(true)}
       canAllowChat={!session.temporary} onKeepOffline={session.keepOffline} />}
+
+    {(session.canUndo || session.canRedo) && <View style={styles.historyBar}>
+      <Pressable accessibilityRole="button" accessibilityLabel="Undo last turn" disabled={!session.canUndo}
+        onPress={() => void undo()}
+        style={[styles.historyButton, { borderColor: colors.outline, backgroundColor: colors.containerLow }, !session.canUndo && styles.historyDisabled]}>
+        <Icon name="undo" size={16} color={colors.textVariant} />
+        <Text style={[styles.historyLabel, { color: colors.textVariant }]}>Undo</Text>
+      </Pressable>
+      <Pressable accessibilityRole="button" accessibilityLabel="Redo last turn" disabled={!session.canRedo}
+        onPress={() => void redo()}
+        style={[styles.historyButton, { borderColor: colors.outline, backgroundColor: colors.containerLow }, !session.canRedo && styles.historyDisabled]}>
+        <Icon name="redo" size={16} color={colors.textVariant} />
+        <Text style={[styles.historyLabel, { color: colors.textVariant }]}>Redo</Text>
+      </Pressable>
+    </View>}
 
     <View style={[styles.composerWrap, { borderTopColor: colors.outline, backgroundColor: colors.background }]}>
       {editing && <Notice message="Editing your message. Sending replaces it and everything after it." />}
@@ -299,11 +339,7 @@ export default function ChatScreen() {
 
     <Dialog visible={menuFor !== null} title="Message" onClose={() => setMenuFor(null)}>
       {menuFor?.role === 'user'
-        ? <MenuRow label="Edit and resend" description="Removes this message and everything after it." onPress={() => {
-            setDraft(menuFor.content);
-            setEditing(menuFor);
-            setMenuFor(null);
-          }} />
+        ? <MenuRow label="Edit message" description="Replaces this message and everything after it." onPress={() => startEdit(menuFor)} />
         : <>
           <MenuRow label="Regenerate answer" onPress={() => { setMenuFor(null); void session.regenerate(); }} />
           <MenuRow label="Save answer as note" description="Adds this answer to Study → Notes." onPress={() => {
@@ -393,7 +429,7 @@ export default function ChatScreen() {
   </KeyboardAvoidingView>;
 }
 
-function MessageRow({ message, health, answeringLabel, streaming, reduceMotion, thinkingLabel, onStop, onMenu, onPreview, onCopy, onRegenerate, onShare }: {
+function MessageRow({ message, health, answeringLabel, streaming, reduceMotion, thinkingLabel, onStop, onMenu, onPreview, onEdit, onCopy, onRegenerate, onShare }: {
   message: UiMessage;
   health: CitationHealth;
   answeringLabel: string;
@@ -403,6 +439,7 @@ function MessageRow({ message, health, answeringLabel, streaming, reduceMotion, 
   onStop: () => void;
   onMenu: (message: UiMessage) => void;
   onPreview: (entry: Evidence) => void;
+  onEdit: (message: UiMessage) => void;
   onCopy: () => void;
   onRegenerate: () => void;
   onShare: () => void;
@@ -416,10 +453,15 @@ function MessageRow({ message, health, answeringLabel, streaming, reduceMotion, 
 
   if (isUser) {
     return <View style={styles.userRow}>
-      <Pressable accessibilityRole="button" onLongPress={() => onMenu(message)} delayLongPress={400}
-        style={[styles.userBubble, { borderColor: colors.outline, backgroundColor: colors.container }]}>
-        <Text selectable style={[styles.userText, { color: colors.text }]}>{message.content || '…'}</Text>
-      </Pressable>
+      <View style={styles.userLine}>
+        <Pressable accessibilityRole="button" accessibilityLabel="Edit message" onPress={() => onEdit(message)} style={styles.userAction}>
+          <Icon name="pencil-outline" size={16} color={colors.textVariant} />
+        </Pressable>
+        <Pressable accessibilityRole="button" onLongPress={() => onMenu(message)} delayLongPress={400}
+          style={[styles.userBubble, { borderColor: colors.outline, backgroundColor: colors.container }]}>
+          <Text selectable style={[styles.userText, { color: colors.text }]}>{message.content || '…'}</Text>
+        </Pressable>
+      </View>
     </View>;
   }
 
@@ -648,6 +690,8 @@ const styles = StyleSheet.create({
   emptyTitle: { fontFamily: 'Fraunces_500Medium', fontSize: 22, lineHeight: 28 },
   emptyBody: { fontFamily: 'Manrope_400Regular', fontSize: 16, lineHeight: 25, textAlign: 'center' },
   userRow: { alignItems: 'flex-end' },
+  userLine: { flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: 6, maxWidth: '100%' },
+  userAction: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
   userBubble: { maxWidth: '82%', borderWidth: 1, borderRadius: 20, paddingHorizontal: 16, paddingVertical: 12 },
   userText: { fontFamily: 'Manrope_400Regular', fontSize: 14, lineHeight: 20 },
   aiBlock: { gap: 12 },
@@ -677,6 +721,10 @@ const styles = StyleSheet.create({
   sectionLabel: { fontFamily: 'Manrope_600SemiBold', fontSize: 11, lineHeight: 14, letterSpacing: 0.4, textTransform: 'uppercase', marginTop: 4 },
   previewHeader: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   previewName: { fontFamily: 'Fraunces_500Medium', fontSize: 16, lineHeight: 22, flexShrink: 1 },
+  historyBar: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 20, paddingTop: 6, paddingBottom: 2 },
+  historyButton: { minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 12, borderRadius: 12, borderWidth: 1 },
+  historyDisabled: { opacity: 0.45 },
+  historyLabel: { fontFamily: 'Manrope_500Medium', fontSize: 12, lineHeight: 16 },
   composerWrap: { borderTopWidth: StyleSheet.hairlineWidth, paddingHorizontal: 20, paddingVertical: 12, gap: 8 },
   composer: { flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 56, borderWidth: 1, borderRadius: 18, paddingLeft: 16, paddingRight: 6 },
   input: { flex: 1, minWidth: 0, maxHeight: 120, fontFamily: 'Manrope_400Regular', paddingVertical: 14 },

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { hydrateTurnIds, regeneratePlan } from '../src/chat/turns.ts';
+import { hydrateTurnIds, regeneratePlan, undoPlan } from '../src/chat/turns.ts';
 
 test('regenerate reuses the last user turn and removes only the following tail', () => {
   const messages = [
@@ -18,6 +18,23 @@ test('regenerate reuses the last user turn and removes only the following tail',
 
 test('regenerate without a user turn is a no-op', () => {
   assert.equal(regeneratePlan([{ role: 'assistant', dbId: 1 }]), null);
+});
+
+test('undo removes the last user turn and its answers', () => {
+  const messages = [
+    { role: 'user' as const, dbId: 1, content: 'first', state: 'complete' },
+    { role: 'assistant' as const, dbId: 2, content: 'answer', state: 'complete' },
+    { role: 'user' as const, dbId: 3, content: 'second', state: 'stopped' },
+    { role: 'assistant' as const, dbId: 4, content: 'partial', state: 'stopped' },
+  ];
+  const plan = undoPlan(messages);
+  assert.equal(plan?.lastUserIndex, 2);
+  assert.equal(plan?.text, 'second');
+  assert.deepEqual(plan?.removed.map((message) => message.content), ['second', 'partial']);
+});
+
+test('undo with no user turn is a no-op', () => {
+  assert.equal(undoPlan([{ role: 'assistant', content: 'answer' }]), null);
 });
 
 test('regenerate tolerates unpersisted tail messages', () => {
