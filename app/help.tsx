@@ -4,6 +4,7 @@ import { Linking, StyleSheet, Text, View } from 'react-native';
 import { Notice, Page } from '@/components/atelier';
 import { DetailHeader, SearchField, SettingsRow } from '@/components/shell';
 import { useTheme } from '@/theme';
+import { SUPPORT_EMAIL, WEBSITE_URL } from '@/support';
 
 const FAQS = [
   {
@@ -34,7 +35,11 @@ export default function Help() {
     : FAQS;
 
   function support() {
-    void Linking.openURL('mailto:hello@knoveliq.app').catch(() => undefined);
+    void Linking.openURL(`mailto:${SUPPORT_EMAIL}`).catch(() => undefined);
+  }
+
+  function website() {
+    void Linking.openURL(WEBSITE_URL).catch(() => undefined);
   }
 
   return <Page contentStyle={styles.page}>
@@ -56,8 +61,10 @@ export default function Help() {
       <View style={[styles.card, styles.list, { borderColor: colors.outline, backgroundColor: colors.containerLow }]}>
         <SettingsRow label="Run device benchmark" onPress={() => router.push('/benchmark')} />
         <SettingsRow label="Inspect outbound audit log" onPress={() => router.push('/privacy')} />
+        <SettingsRow label="Website" onPress={website}
+          accessory={<Text style={[styles.mono, { color: colors.accent }]}>{WEBSITE_URL.replace(/^https?:\/\//, '')}</Text>} />
         <SettingsRow label="Studio support" onPress={support} last
-          accessory={<Text style={[styles.mono, { color: colors.accent }]}>hello@knoveliq.app</Text>} />
+          accessory={<Text style={[styles.mono, { color: colors.accent }]}>{SUPPORT_EMAIL}</Text>} />
       </View>
     </View>
   </Page>;

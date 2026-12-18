@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 const serial = process.env.ADB_SERIAL ?? 'emulator-5554';
-const packageName = 'app.knoveliq.mobile';
+const packageName = 'dev.kashifkhan.knoveliq';
 const shots = process.env.SMOKE_SHOTS ?? '/tmp/opencode';
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));

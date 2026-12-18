@@ -3,6 +3,7 @@ import { Linking, StyleSheet, Text, View } from 'react-native';
 import { Gem, Page } from '@/components/atelier';
 import { DetailHeader, Icon, SettingsRow, type IconName } from '@/components/shell';
 import { useTheme } from '@/theme';
+import { SUPPORT_EMAIL, WEBSITE_URL } from '@/support';
 
 const PRINCIPLES: readonly { icon: IconName; title: string; body: string }[] = [
   { icon: 'shield-check-outline', title: 'Local-first by default', body: 'Your library stays encrypted on your phone. Cloud models are strictly opt-in, never required.' },
@@ -14,7 +15,11 @@ export default function AboutUs() {
   const { colors } = useTheme();
 
   function support() {
-    void Linking.openURL('mailto:hello@knoveliq.app').catch(() => undefined);
+    void Linking.openURL(`mailto:${SUPPORT_EMAIL}`).catch(() => undefined);
+  }
+
+  function website() {
+    void Linking.openURL(WEBSITE_URL).catch(() => undefined);
   }
 
   return <Page contentStyle={styles.page}>
@@ -40,8 +45,10 @@ export default function AboutUs() {
     </View>
 
     <View style={[styles.card, styles.list, { borderColor: colors.outline, backgroundColor: colors.containerLow }]}>
+      <SettingsRow label="Website" onPress={website}
+        accessory={<Text style={[styles.mono, { color: colors.accent }]}>{WEBSITE_URL.replace(/^https?:\/\//, '')}</Text>} />
       <SettingsRow label="Studio support" onPress={support}
-        accessory={<Text style={[styles.mono, { color: colors.accent }]}>hello@knoveliq.app</Text>} />
+        accessory={<Text style={[styles.mono, { color: colors.accent }]}>{SUPPORT_EMAIL}</Text>} />
       <SettingsRow label="Version & open-source licenses" onPress={() => router.push('/about')} />
       <SettingsRow label="Privacy Policy" onPress={() => router.push('/privacy-policy')} />
       <SettingsRow label="Terms & Conditions" onPress={() => router.push('/terms')} last />

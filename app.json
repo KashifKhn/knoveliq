@@ -11,7 +11,7 @@
     "icon": "./assets/images/icon.png",
     "userInterfaceStyle": "automatic",
     "android": {
-      "package": "app.knoveliq.mobile",
+      "package": "dev.kashifkhan.knoveliq",
       "versionCode": 1,
       "allowBackup": false,
       "blockedPermissions": [
@@ -25,7 +25,7 @@
       }
     },
     "ios": {
-      "bundleIdentifier": "app.knoveliq.mobile"
+      "bundleIdentifier": "dev.kashifkhan.knoveliq"
     },
     "updates": {
       "enabled": false
