@@ -1,6 +1,6 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { FlatList, KeyboardAvoidingView, Pressable, ScrollView, Share, StyleSheet, Text, TextInput, View } from 'react-native';
+import { FlatList, Keyboard, KeyboardAvoidingView, Pressable, ScrollView, Share, StyleSheet, Text, TextInput, View } from 'react-native';
 import { File, Paths } from 'expo-file-system';
 import { shareAsync } from 'expo-sharing';
 import { discardCachedFile } from '@/features/media-cache';
@@ -56,6 +56,10 @@ export default function ChatScreen() {
     }
     wasStreaming.current = session.streaming;
   }, [scrollToBottom, session.streaming]);
+
+  useEffect(() => {
+    if (session.consent) Keyboard.dismiss();
+  }, [session.consent]);
 
   const openSource = useCallback((documentId: number, locator: number, revision?: number, end?: number) => {
     router.push({ pathname: '/document/[id]', params: {
@@ -120,6 +124,7 @@ export default function ChatScreen() {
   }, [session.chat, session.messages, session.mode]);
 
   const submit = useCallback(() => {
+    Keyboard.dismiss();
     const text = draft;
     setDraft('');
     if (editing) {
@@ -218,7 +223,8 @@ export default function ChatScreen() {
     />
 
     {session.consent && <ConsentCard consent={session.consent} expanded={payloadOpen} onToggle={() => setPayloadOpen((value) => !value)}
-      onApprove={() => void session.approveSend()} onKeepOffline={session.keepOffline} />}
+      onApprove={() => void session.approveSend()} onAllowChat={() => void session.approveSend(true)}
+      canAllowChat={!session.temporary} onKeepOffline={session.keepOffline} />}
 
     <View style={[styles.composerWrap, { borderTopColor: colors.outline, backgroundColor: colors.background }]}>
       {editing && <Notice message="Editing your message. Sending replaces it and everything after it." />}
@@ -264,6 +270,11 @@ export default function ChatScreen() {
         label={session.destination === 'provider' ? 'Answer on this device' : 'Send to provider'}
         description={session.destination === 'provider' ? 'Switch back to local generation.' : `Use ${session.providerLabel} for the next approved request.`}
         onPress={() => { session.setDestination(session.destination === 'provider' ? 'local' : 'provider'); setOptionsOpen(false); }} />}
+      {session.chatGranted && <MenuRow label="Ask before each remote send"
+        description="This chat can send to the provider without a preview. Turn that off." onPress={() => {
+          session.revokeChatRemote();
+          setOptionsOpen(false);
+        }} />}
       <MenuRow label={session.persona ? `Persona · ${session.persona.name}` : 'Choose persona'} onPress={() => { setOptionsOpen(false); setPersonaOpen(true); }} />
       {session.memoryCount > 0 && <MenuRow label={`Saved memory · ${session.memoryCount}`} onPress={() => { setOptionsOpen(false); router.push('/memory'); }} />}
       <MenuRow label="Conversation branches" description="Switch between forks of this chat or start a new one." onPress={() => { setOptionsOpen(false); router.push(`/chat-branches?id=${chatId}`); }} />
@@ -489,11 +500,13 @@ function summarizePayload(body: string): { question: string; turns: number; pass
   }
 }
 
-function ConsentCard({ consent, expanded, onToggle, onApprove, onKeepOffline }: {
+function ConsentCard({ consent, expanded, onToggle, onApprove, onAllowChat, canAllowChat, onKeepOffline }: {
   consent: NonNullable<ReturnType<typeof useChatSession>['consent']>;
   expanded: boolean;
   onToggle: () => void;
   onApprove: () => void;
+  onAllowChat: () => void;
+  canAllowChat: boolean;
   onKeepOffline: () => void;
 }) {
   const { colors } = useTheme();
@@ -525,6 +538,10 @@ function ConsentCard({ consent, expanded, onToggle, onApprove, onKeepOffline }: 
     <Button quiet label={expanded ? 'Hide exact payload' : 'Inspect exact payload'} onPress={onToggle} />
     {expanded && <Copy variant="mono" selectable>{consent.body}</Copy>}
     <Button label="Send this request" onPress={onApprove} />
+    {canAllowChat && <>
+      <Copy muted>Allow only this chat and provider. Later sends skip this preview until you close Knoveliq, change the provider, or switch to Sealed.</Copy>
+      <Button quiet label="Send and allow this chat" onPress={onAllowChat} />
+    </>}
     <Button quiet label="Keep offline" onPress={onKeepOffline} />
   </View>;
 }

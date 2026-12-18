@@ -39,7 +39,9 @@ export default function DeleteData() {
     void (async () => {
       try {
         const { releaseAllEngines } = await import('@/engines/llm');
+        const { clearChatConsents } = await import('@/privacy/chat-consent');
         await releaseAllEngines().catch(() => undefined);
+        clearChatConsents();
         await workspace.wipe();
         await load();
         router.replace('/welcome');

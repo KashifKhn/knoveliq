@@ -17,8 +17,9 @@ import { prepareGeneration, prepareRemote } from '@/chat/orchestrator';
 import { answerRestriction, applyCitations, type Evidence } from '@/rag/citations';
 import { approve, currentMode, isSealed, payloadDigest, revokeApproval } from '@/privacy/gateway';
 import { providerSignature, type ProviderIdentity } from '@/privacy/provider';
+import { chatConsentKey, grantChatConsent, hasChatConsent, revokeChatConsent } from '@/privacy/chat-consent';
 import { streamProviderChat, ProviderError } from '@/providers/adapter';
-import type { ApiFormat } from '@/providers/wire';
+import { providerEndpoint, type ApiFormat } from '@/providers/wire';
 import { useWorkspace } from '@/features/workspace/state';
 import { beginHeavyWork, endHeavyWork } from '@/resources/activity';
 import { DEFAULT_GENERATION, loadGenerationSettings, type GenerationSettings } from '@/features/generation/settings';
@@ -64,6 +65,7 @@ export function useChatSession() {
   const { state: workspaceState } = useWorkspace();
   const workspaceStatus = workspaceState.status;
   const workspaceMode = workspaceState.status === 'ready' ? workspaceState.mode : 'sealed';
+  const vaultId = workspaceState.status === 'ready' ? workspaceState.vaultId : '';
   const defaultGenerationModel = workspaceState.status === 'ready' ? workspaceState.generationModel : undefined;
   const chatIdParam = params.id ?? 'temp';
   const temporary = chatIdParam.startsWith('temp');
@@ -76,6 +78,7 @@ export function useChatSession() {
   const [consent, setConsent] = useState<Consent | null>(null);
   const [scopeCount, setScopeCount] = useState(0);
   const [providerLabel, setProviderLabel] = useState<string | null>(null);
+  const [chatGranted, setChatGranted] = useState(false);
   const [generationEntry, setGenerationEntry] = useState<(EngineModel & { template: 'chatml' | 'llama3' }) | null>(null);
   const [generationOptions, setGenerationOptions] = useState<{ id: string; name: string }[]>([]);
   const [persona, setPersona] = useState<{ id: number; name: string; body: string; restricted: boolean } | null>(null);
@@ -158,14 +161,40 @@ export function useChatSession() {
     if (flushRef.current) clearInterval(flushRef.current);
   }, []);
 
+  const grantKey = useCallback(() => {
+    if (temporary || !chat || chat.id === 0) return null;
+    return chatConsentKey(vaultId, chat.id);
+  }, [chat, temporary, vaultId]);
+
+  const refreshChatGrant = useCallback((provider?: ProviderIdentity) => {
+    const key = grantKey();
+    if (!key) { setChatGranted(false); return; }
+    if (workspaceMode === 'sealed') {
+      revokeChatConsent(key);
+      setChatGranted(false);
+      return;
+    }
+    if (!provider || currentMode() !== provider.kind) { setChatGranted(false); return; }
+    setChatGranted(hasChatConsent(key, {
+      endpoint: providerEndpoint(provider.baseUrl, provider.format),
+      signature: providerSignature(provider),
+      mode: provider.kind,
+    }));
+  }, [grantKey, workspaceMode]);
+
   useFocusEffect(useCallback(() => {
-    if (workspaceMode === 'sealed') return;
+    if (workspaceMode === 'sealed') {
+      refreshChatGrant();
+      return;
+    }
     let active = true;
     void workspace.providers.get().then((provider) => {
-      if (active) setProviderLabel(provider?.label ?? null);
+      if (!active) return;
+      setProviderLabel(provider?.label ?? null);
+      refreshChatGrant(provider);
     }).catch(() => undefined);
     return () => { active = false; };
-  }, [workspaceMode]));
+  }, [refreshChatGrant, workspaceMode]));
 
   const patchMessage = useCallback((key: string, patch: Partial<UiMessage>) => {
     setMessages((current) => current.map((message) => (message.key === key ? { ...message, ...patch } : message)));
@@ -257,6 +286,97 @@ export function useChatSession() {
       await workspace.chats.touch(chat.id).catch(() => undefined);
     })());
   }, [chat, patchMessage, temporary, trackWrite]);
+
+  const dispatchProvider = useCallback(async (pending: Consent, options?: { allowChat?: boolean }) => {
+    beginHeavyWork();
+    setConsent(null);
+    streamingRef.current = true;
+    setStreaming(true);
+    const assistantKey = pending.assistantKey;
+    let controller: AbortController | null = null;
+    try {
+      const provider = await workspace.providers.get();
+      if (!provider) throw new Error('No provider is configured.');
+      if (providerSignature(provider) !== pending.signature) {
+        throw new Error('The provider settings changed. Review and approve this request again.');
+      }
+      const current = currentMode();
+      if (current === 'sealed' || current !== pending.mode || current !== provider.kind) {
+        throw new Error('The privacy mode changed. Review and approve this request again.');
+      }
+      const apiKey = await getItemAsync(provider.apiKeyRef);
+      if (apiKey === null) throw new Error('The provider API key is missing. Re-enter it in Settings.');
+      const digest = await payloadDigest(pending.body);
+      if (options?.allowChat) {
+        const key = grantKey();
+        if (key) {
+          grantChatConsent(key, { endpoint: pending.endpoint, signature: pending.signature, mode: pending.mode });
+          setChatGranted(true);
+        }
+      }
+      approve({
+        destination: pending.endpoint,
+        digest,
+        mode: pending.mode,
+        providerKind: provider.kind,
+        configSignature: pending.signature,
+      });
+      controller = new AbortController();
+      abortRef.current = controller;
+      patchMessage(assistantKey, { content: '', state: 'complete', destination: pending.endpoint, model: pending.providerModel });
+      beginStream(assistantKey);
+      let content = '';
+      try {
+        content = await streamProviderChat({
+          endpoint: pending.endpoint,
+          format: pending.format,
+          apiKey,
+          body: pending.body,
+          signal: controller.signal,
+          mode: pending.mode,
+          providerKind: provider.kind,
+          configSignature: pending.signature,
+          onToken: (token) => { pendingRef.current += token; },
+          meta: { providerLabel: pending.providerLabel, model: pending.providerModel },
+        });
+      } catch (error) {
+        if (!(error instanceof Error && error.name === 'AbortError')) {
+          const message = error instanceof ProviderError ? error.message : 'The provider request failed.';
+          patchMessage(assistantKey, { state: 'failed', content: message });
+          await persistFinal(assistantKey, { role: 'assistant', content: message, state: 'failed', model: pending.providerModel, destination: pending.endpoint, restricted: false, evidence: [], retrieved: [] });
+          return;
+        }
+      }
+      const streamed = contentRef.current.length > content.length ? contentRef.current : content;
+      const sentEvidence = pending.evidence
+        .filter((entry) => !pending.localOnly.has(entry.documentId))
+        .map((entry, index) => ({ ...entry, id: `S${index + 1}` }));
+      const cited = applyCitations(streamed, sentEvidence, pending.localOnly);
+      const restricted = answerRestriction(sentEvidence, pending.localOnly, cited);
+      const state: MessageRow['state'] = controller.signal.aborted ? 'stopped' : 'complete';
+      patchMessage(assistantKey, {
+        content: cited.content,
+        state,
+        model: pending.providerModel,
+        destination: pending.endpoint,
+        restricted,
+        evidence: cited.used,
+        retrieved: sentEvidence,
+        unverified: cited.unverified,
+      });
+      await persistFinal(assistantKey, { role: 'assistant', content: cited.content, state, model: pending.providerModel, destination: pending.endpoint, restricted, evidence: cited.used, retrieved: sentEvidence });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'The provider request failed.';
+      patchMessage(assistantKey, { content: message, state: 'failed' });
+      await persistFinal(assistantKey, { role: 'assistant', content: message, state: 'failed', model: null, destination: null, restricted: false, evidence: [], retrieved: [] });
+    } finally {
+      endStream();
+      streamingRef.current = false;
+      setStreaming(false);
+      if (abortRef.current === controller) abortRef.current = null;
+      endHeavyWork();
+    }
+  }, [beginStream, endStream, grantKey, patchMessage, persistFinal]);
 
   const runLocal = useCallback(async (input: { question: string; prior: PromptTurn[]; plan: Awaited<ReturnType<typeof prepareGeneration>>; assistantKey: string; signal: AbortSignal }) => {
     const entry = generationEntry;
@@ -418,8 +538,7 @@ export function useChatSession() {
           await persistFinal(assistantKey, { role: 'assistant', content: request.reason, state: 'failed', model: provider.model, destination: provider.baseUrl, restricted: false, evidence: [], retrieved: [] });
           return;
         }
-        patchMessage(assistantKey, { content: 'Waiting for your approval before anything is sent.', state: 'stopped', destination: request.endpoint, model: provider.model });
-        setConsent({
+        const pending: Consent = {
           assistantKey,
           endpoint: request.endpoint,
           body: request.body,
@@ -431,7 +550,16 @@ export function useChatSession() {
           providerModel: provider.model,
           evidence: plan.evidence,
           localOnly: plan.localOnly,
-        });
+        };
+        const key = grantKey();
+        if (key && hasChatConsent(key, { endpoint: request.endpoint, signature, mode })) {
+          setChatGranted(true);
+          await dispatchProvider(pending, { allowChat: false });
+          return;
+        }
+        setChatGranted(false);
+        patchMessage(assistantKey, { content: 'Waiting for your approval before anything is sent.', state: 'stopped', destination: request.endpoint, model: provider.model });
+        setConsent(pending);
         return;
       }
       await runLocal({ question: trimmed, prior, plan, assistantKey, signal: controller.signal });
@@ -451,88 +579,13 @@ export function useChatSession() {
       setStreaming(false);
       endHeavyWork();
     }
-  }, [appendMessage, chat, destination, history, patchMessage, persistFinal, persistUser, runLocal, temporary]);
+  }, [appendMessage, chat, destination, dispatchProvider, grantKey, history, patchMessage, persistFinal, persistUser, runLocal, temporary]);
 
-  const approveSend = useCallback(async () => {
+  const approveSend = useCallback(async (allowChat = false) => {
     const pending = consent;
     if (!pending) return;
-    beginHeavyWork();
-    setConsent(null);
-    streamingRef.current = true;
-    setStreaming(true);
-    const assistantKey = pending.assistantKey;
-    patchMessage(assistantKey, { content: '', state: 'complete', destination: pending.endpoint, model: pending.providerModel });
-    try {
-      const provider = await workspace.providers.get();
-      if (!provider) throw new Error('No provider is configured.');
-      if (providerSignature(provider) !== pending.signature) {
-        throw new Error('The provider settings changed. Review and approve this request again.');
-      }
-      const apiKey = await getItemAsync(provider.apiKeyRef);
-      if (apiKey === null) throw new Error('The provider API key is missing. Re-enter it in Settings.');
-      const digest = await payloadDigest(pending.body);
-      approve({
-        destination: pending.endpoint,
-        digest,
-        mode: pending.mode,
-        providerKind: provider.kind,
-        configSignature: pending.signature,
-      });
-      const controller = new AbortController();
-      abortRef.current = controller;
-      beginStream(assistantKey);
-      let content = '';
-      try {
-        content = await streamProviderChat({
-          endpoint: pending.endpoint,
-          format: pending.format,
-          apiKey,
-          body: pending.body,
-          signal: controller.signal,
-          mode: pending.mode,
-          providerKind: provider.kind,
-          configSignature: pending.signature,
-          onToken: (token) => { pendingRef.current += token; },
-          meta: { providerLabel: pending.providerLabel, model: pending.providerModel },
-        });
-      } catch (error) {
-        if (!(error instanceof Error && error.name === 'AbortError')) {
-          const message = error instanceof ProviderError ? error.message : 'The provider request failed.';
-          patchMessage(assistantKey, { state: 'failed', content: message });
-          await persistFinal(assistantKey, { role: 'assistant', content: message, state: 'failed', model: pending.providerModel, destination: pending.endpoint, restricted: false, evidence: [], retrieved: [] });
-          return;
-        }
-      }
-      const streamed = contentRef.current.length > content.length ? contentRef.current : content;
-      const sentEvidence = pending.evidence
-        .filter((entry) => !pending.localOnly.has(entry.documentId))
-        .map((entry, index) => ({ ...entry, id: `S${index + 1}` }));
-      const cited = applyCitations(streamed, sentEvidence, pending.localOnly);
-      const restricted = answerRestriction(sentEvidence, pending.localOnly, cited);
-      const state: MessageRow['state'] = controller.signal.aborted ? 'stopped' : 'complete';
-      patchMessage(assistantKey, {
-        content: cited.content,
-        state,
-        model: pending.providerModel,
-        destination: pending.endpoint,
-        restricted,
-        evidence: cited.used,
-        retrieved: sentEvidence,
-        unverified: cited.unverified,
-      });
-      await persistFinal(assistantKey, { role: 'assistant', content: cited.content, state, model: pending.providerModel, destination: pending.endpoint, restricted, evidence: cited.used, retrieved: sentEvidence });
-    } catch (error) {
-      const message = error instanceof Error ? error.message : 'The provider request failed.';
-      patchMessage(assistantKey, { content: message, state: 'failed' });
-      await persistFinal(assistantKey, { role: 'assistant', content: message, state: 'failed', model: null, destination: null, restricted: false, evidence: [], retrieved: [] });
-    } finally {
-      endStream();
-      streamingRef.current = false;
-      setStreaming(false);
-      abortRef.current = null;
-      endHeavyWork();
-    }
-  }, [beginStream, consent, endStream, patchMessage, persistFinal]);
+    await dispatchProvider(pending, { allowChat });
+  }, [consent, dispatchProvider]);
 
   const keepOffline = useCallback(async () => {
     const pending = consent;
@@ -556,6 +609,12 @@ export function useChatSession() {
   const stop = useCallback(() => {
     abortRef.current?.abort();
   }, []);
+
+  const revokeChatRemote = useCallback(() => {
+    const key = grantKey();
+    if (key) revokeChatConsent(key);
+    setChatGranted(false);
+  }, [grantKey]);
 
   const regenerate = useCallback(async () => {
     if (streamingRef.current) return;
@@ -600,10 +659,15 @@ export function useChatSession() {
 
   const deleteChat = useCallback(async () => {
     await writesRef.current;
-    if (!temporary && chat && chat.id !== 0) await workspace.chats.delete(chat.id).catch(() => undefined);
+    if (!temporary && chat && chat.id !== 0) {
+      const key = grantKey();
+      if (key) revokeChatConsent(key);
+      setChatGranted(false);
+      await workspace.chats.delete(chat.id).catch(() => undefined);
+    }
     if (router.canGoBack()) router.back();
     else router.replace('/chats');
-  }, [chat, router, temporary]);
+  }, [chat, grantKey, router, temporary]);
 
   const renameChat = useCallback(async (title: string) => {
     const trimmed = title.trim().slice(0, 80);
@@ -716,6 +780,8 @@ export function useChatSession() {
     consent,
     approveSend,
     keepOffline,
+    chatGranted,
+    revokeChatRemote,
     send,
     stop,
     regenerate,

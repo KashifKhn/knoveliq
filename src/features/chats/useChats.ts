@@ -2,6 +2,7 @@ import { useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { workspace, type ChatRow } from '@/database/workspace';
 import type { ChatMode } from '@/chat/prompt';
+import { chatConsentKey, revokeChatConsent } from '@/privacy/chat-consent';
 
 export function useChats() {
   const [chats, setChats] = useState<ChatRow[] | null>(null);
@@ -31,6 +32,9 @@ export function useChats() {
   }
 
   async function remove(id: number) {
+    const active = await workspace.vaults.active().catch(() => null);
+    const key = active ? chatConsentKey(active.id, id) : null;
+    if (key) revokeChatConsent(key);
     await workspace.chats.delete(id).catch(() => undefined);
     setChats((current) => current?.filter((row) => row.id !== id) ?? null);
   }
