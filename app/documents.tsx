@@ -161,6 +161,6 @@ const styles = StyleSheet.create({
   nameRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   name: { fontFamily: 'Manrope_600SemiBold', fontSize: 14, lineHeight: 20, letterSpacing: 0.1, flexShrink: 1 },
   rowActions: { flexDirection: 'row', alignItems: 'center', gap: 2 },
-  moreButton: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
-  closeRow: { minHeight: 44, alignItems: 'center', justifyContent: 'center' },
+  moreButton: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
+  closeRow: { minHeight: 48, alignItems: 'center', justifyContent: 'center' },
 });

@@ -101,7 +101,7 @@ const styles = StyleSheet.create({
   caption: { fontFamily: 'Manrope_400Regular', fontSize: 12, lineHeight: 16 },
   mono: { fontFamily: 'JetBrainsMono_500Medium', fontSize: 12, lineHeight: 16 },
   scanner: { height: 96, borderRadius: 16, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
-  outlineButton: { minHeight: 40, paddingHorizontal: 12, borderRadius: 16, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  outlineButton: { minHeight: 48, paddingHorizontal: 12, borderRadius: 16, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   outlineLabel: { fontFamily: 'Manrope_500Medium', fontSize: 13, lineHeight: 18 },
   actions: { flexDirection: 'row', gap: 12 },
   actionCell: { flex: 1 },

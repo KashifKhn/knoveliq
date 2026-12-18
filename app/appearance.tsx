@@ -4,15 +4,13 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Notice, Page } from '@/components/atelier';
 import { DetailHeader } from '@/components/shell';
 import { useWorkspace } from '@/features/workspace/state';
-import { textScaleFor, textSizeOptions, useTheme, type TextSize, type ThemeChoice } from '@/theme';
+import { textSizeLabel, textSizeOptions, useTheme, type TextSize, type ThemeChoice } from '@/theme';
 
 const THEMES = [
   { value: 'dark', label: 'Aurum Night' },
   { value: 'light', label: 'Ivory Atelier' },
   { value: 'system', label: 'System' },
 ] as const;
-
-const SIZE_LABEL: Record<TextSize, string> = { regular: 'Regular', large: 'Large', larger: 'Larger' };
 
 const DARK = { bg: '#0D0A12', border: '#2E2740', chip: '#262033', line: '#1D1826', dot: '#D8B36A', text: '#F4EFE7' };
 const LIGHT = { bg: '#FAF6EF', border: '#E6DDCE', chip: '#F3EDE2', line: '#E6DDCE', dot: '#C79A3B', text: '#1B1524' };
@@ -64,7 +62,7 @@ export default function Appearance() {
     <View style={[styles.card, { borderColor: colors.outline, backgroundColor: colors.containerLow }]}>
       <View style={styles.cardTop}>
         <Text accessibilityRole="header" style={[styles.cardTitle, { color: colors.text }]}>Reading size</Text>
-        <Text style={[styles.mono, { color: colors.accent }]}>{SIZE_LABEL[size]} ({Math.round(16 * textScaleFor(size))}sp)</Text>
+        <Text style={[styles.mono, { color: colors.accent }]}>{textSizeLabel(size)}</Text>
       </View>
       <View style={styles.sizes}>
         {textSizeOptions.map((option) => {
@@ -75,7 +73,7 @@ export default function Appearance() {
               borderColor: selected ? colors.gold : colors.outline,
               backgroundColor: selected ? colors.primaryContainer : colors.container,
             }]}>
-            <Text style={[styles.sizeLabel, { color: selected ? colors.sealed : colors.textVariant }]}>{SIZE_LABEL[option.value]}</Text>
+            <Text style={[styles.sizeLabel, { color: selected ? colors.sealed : colors.textVariant }]}>{textSizeLabel(option.value)}</Text>
           </Pressable>;
         })}
       </View>

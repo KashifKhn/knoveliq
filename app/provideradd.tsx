@@ -293,7 +293,7 @@ const styles = StyleSheet.create({
   kindLabel: { fontFamily: 'Manrope_600SemiBold', fontSize: 14, lineHeight: 20 },
   kindDescription: { fontFamily: 'Manrope_400Regular', fontSize: 11, lineHeight: 15 },
   endpointRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 6 },
-  presetLink: { flexDirection: 'row', alignItems: 'center', gap: 4, alignSelf: 'flex-start', minHeight: 44 },
+  presetLink: { flexDirection: 'row', alignItems: 'center', gap: 4, alignSelf: 'flex-start', minHeight: 48 },
   presetLabel: { fontFamily: 'Manrope_600SemiBold', fontSize: 12, lineHeight: 16 },
   note: { flexDirection: 'row', alignItems: 'flex-start', gap: 8, borderWidth: 1, borderRadius: 16, padding: 12 },
   footer: { position: 'absolute', left: 0, right: 0, bottom: 0, borderTopWidth: StyleSheet.hairlineWidth, paddingHorizontal: 20, paddingVertical: 12 },

@@ -94,5 +94,5 @@ const styles = StyleSheet.create({
   answer: { fontFamily: 'Manrope_400Regular', fontSize: 16, lineHeight: 24 },
   footer: { flexDirection: 'row', gap: 12, marginTop: 'auto' },
   footerCell: { flex: 1 },
-  quit: { minHeight: 44, alignItems: 'center', justifyContent: 'center' },
+  quit: { minHeight: 48, alignItems: 'center', justifyContent: 'center' },
 });

@@ -9,11 +9,14 @@ export const themeOptions = [
 export type ThemeChoice = (typeof themeOptions)[number]['value'];
 
 export const textSizeOptions = [
-  { value: 'regular', label: 'Regular' },
-  { value: 'large', label: 'Large' },
-  { value: 'larger', label: 'Larger' },
+  { value: 'regular', label: 'Compact' },
+  { value: 'large', label: 'Standard' },
+  { value: 'larger', label: 'Large' },
 ] as const;
 export type TextSize = (typeof textSizeOptions)[number]['value'];
+
+export const textSizeLabel = (size: TextSize): string =>
+  textSizeOptions.find((option) => option.value === size)?.label ?? 'Standard';
 
 const TEXT_SCALE: Record<TextSize, number> = { regular: 1, large: 1.15, larger: 1.3 };
 export const textScaleFor = (size: TextSize): number => TEXT_SCALE[size];

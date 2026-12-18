@@ -7,7 +7,7 @@ import { useWorkspace, type ExecutionMode } from '@/features/workspace/state';
 import { effectiveMode as resolveEffectiveMode } from '@/features/workspace/mode';
 import { workspace, type ProviderConfig } from '@/database/workspace';
 import { modelsDiskBytes } from '@/models/downloader';
-import { useTheme, type TextSize, type ThemeChoice } from '@/theme';
+import { textSizeLabel, useTheme, type ThemeChoice } from '@/theme';
 import { formatCount } from '@/format';
 import { Paths } from 'expo-file-system';
 import { isLockEnabled } from '@/features/lock/lock';
@@ -28,12 +28,6 @@ const THEME_LABEL: Record<ThemeChoice, string> = {
   dark: 'Aurum Night',
   light: 'Ivory Atelier',
   system: 'System',
-};
-
-const SIZE_LABEL: Record<TextSize, string> = {
-  regular: 'Regular',
-  large: 'Large',
-  larger: 'Larger',
 };
 
 const GB = 1024 * 1024 * 1024;
@@ -91,7 +85,7 @@ export default function Settings() {
     <View style={styles.section}>
       <Text accessibilityRole="header" style={[styles.sectionHeading, { color: colors.text }]}>Appearance</Text>
       <View style={[styles.card, { borderColor: colors.outline, backgroundColor: colors.containerLow }]}>
-        <SettingsRow label="Theme & text size" value={`${THEME_LABEL[theme]} · ${SIZE_LABEL[textSize]}`}
+        <SettingsRow label="Theme & text size" value={`${THEME_LABEL[theme]} · ${textSizeLabel(textSize)}`}
           onPress={() => router.push('/appearance')} last />
       </View>
     </View>

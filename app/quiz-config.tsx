@@ -111,9 +111,9 @@ const styles = StyleSheet.create({
   sectionHeading: { fontFamily: 'Fraunces_500Medium', fontSize: 18, lineHeight: 24 },
   body: { fontFamily: 'Manrope_400Regular', fontSize: 14, lineHeight: 20 },
   chips: { gap: 8 },
-  chip: { borderRadius: 12, borderWidth: 1, paddingHorizontal: 12, minHeight: 40, justifyContent: 'center' },
+  chip: { borderRadius: 12, borderWidth: 1, paddingHorizontal: 12, minHeight: 48, justifyContent: 'center' },
   chipLabel: { fontFamily: 'Manrope_500Medium', fontSize: 13, lineHeight: 18, letterSpacing: 0.1 },
   counts: { flexDirection: 'row', gap: 8 },
-  countChip: { flex: 1, minHeight: 44, borderRadius: 12, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  countChip: { flex: 1, minHeight: 48, borderRadius: 12, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   footer: { position: 'absolute', left: 0, right: 0, bottom: 0, borderTopWidth: StyleSheet.hairlineWidth, paddingHorizontal: 20, paddingVertical: 12 },
 });

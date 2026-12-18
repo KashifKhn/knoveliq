@@ -99,6 +99,6 @@ const styles = StyleSheet.create({
   body: { fontFamily: 'Manrope_400Regular', fontSize: 14, lineHeight: 20 },
   mono: { fontFamily: 'JetBrainsMono_500Medium', fontSize: 12, lineHeight: 16 },
   actions: { flexDirection: 'row', gap: 8 },
-  actionButton: { flex: 1, minHeight: 44, borderRadius: 16, borderWidth: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },
+  actionButton: { flex: 1, minHeight: 48, borderRadius: 16, borderWidth: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },
   actionLabel: { fontFamily: 'Manrope_500Medium', fontSize: 13, lineHeight: 18 },
 });

@@ -126,7 +126,7 @@ function SegmentedRow({ options, value, onChange }: {
 const styles = StyleSheet.create({
   page: { paddingTop: 8, paddingBottom: 40, gap: 16 },
   header: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingBottom: 8, borderBottomWidth: StyleSheet.hairlineWidth },
-  headerIcon: { width: 40, height: 48, alignItems: 'center', justifyContent: 'center' },
+  headerIcon: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
   title: { flex: 1, fontFamily: 'Fraunces_500Medium', fontSize: 18, lineHeight: 24 },
   reset: { fontFamily: 'Manrope_500Medium', fontSize: 13, lineHeight: 18, letterSpacing: 0.1 },
   contextPill: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, borderWidth: 1, borderRadius: 20, padding: 12 },
@@ -137,7 +137,7 @@ const styles = StyleSheet.create({
   cardTitle: { fontFamily: 'Fraunces_500Medium', fontSize: 18, lineHeight: 24 },
   body: { fontFamily: 'Manrope_400Regular', fontSize: 14, lineHeight: 20 },
   segmented: { flexDirection: 'row', borderWidth: 1, borderRadius: 16, padding: 4, gap: 4 },
-  segment: { flex: 1, minHeight: 40, alignItems: 'center', justifyContent: 'center', borderRadius: 12, borderWidth: 1, borderColor: 'transparent', paddingHorizontal: 8 },
+  segment: { flex: 1, minHeight: 48, alignItems: 'center', justifyContent: 'center', borderRadius: 12, borderWidth: 1, borderColor: 'transparent', paddingHorizontal: 8 },
   segmentLabel: { fontFamily: 'Manrope_500Medium', fontSize: 13, lineHeight: 18, letterSpacing: 0.1 },
   chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
 });

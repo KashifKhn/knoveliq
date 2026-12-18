@@ -76,7 +76,7 @@ export function PinPad({ value, length, onLengthChange, onKey, onClear, onBacksp
 
 const styles = StyleSheet.create({
   selector: { flexDirection: 'row', alignSelf: 'center', borderWidth: 1, borderRadius: radii.full, padding: spacing.xs, gap: spacing.xs },
-  lengthOption: { minHeight: 40, borderRadius: radii.full, borderWidth: 1, paddingHorizontal: spacing.md, alignItems: 'center', justifyContent: 'center' },
+  lengthOption: { minHeight: 48, borderRadius: radii.full, borderWidth: 1, paddingHorizontal: spacing.md, alignItems: 'center', justifyContent: 'center' },
   dots: { flexDirection: 'row', justifyContent: 'center', flexWrap: 'wrap', gap: spacing.md, paddingVertical: spacing.sm },
   dot: { width: 13, height: 13, borderRadius: 7, borderWidth: 2 },
   pad: { gap: spacing.lg, alignItems: 'stretch' },

@@ -96,6 +96,6 @@ const styles = StyleSheet.create({
   rowMain: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, flex: 1, minWidth: 0 },
   rowText: { flex: 1, minWidth: 0, gap: 2 },
   rowTitle: { fontFamily: 'Fraunces_500Medium', fontSize: 18, lineHeight: 24 },
-  linkRow: { flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 44 },
+  linkRow: { flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 48 },
   link: { fontFamily: 'Manrope_600SemiBold', fontSize: 13, lineHeight: 18 },
 });

@@ -111,7 +111,7 @@ export function ModeSeal({ mode, label, onPress }: { mode: ExecutionTone; label?
   </>;
   const base = [styles.seal, { borderColor: color, backgroundColor: colors.card }];
   if (!onPress) return <View style={base} accessibilityLabel={`Privacy mode: ${text}`}>{content}</View>;
-  return <Pressable accessibilityRole="button" accessibilityLabel={`Privacy mode: ${text}. Change mode`} onPress={onPress}
+  return <Pressable accessibilityRole="button" accessibilityLabel={`Privacy mode: ${text}. Change mode`} onPress={onPress} hitSlop={10}
     style={({ pressed }) => [...base, { opacity: pressed ? 0.75 : 1 }]}>{content}</Pressable>;
 }
 
@@ -244,7 +244,7 @@ export function Dialog({ visible, title, children, onClose }: PropsWithChildren<
         <View style={[styles.grabber, { backgroundColor: colors.border }]} />
         <View style={styles.sheetHeader}>
           <Copy variant="heading">{title}</Copy>
-          <Pressable accessibilityRole="button" accessibilityLabel="Close" onPress={onClose} style={styles.dialogClose}>
+          <Pressable accessibilityRole="button" accessibilityLabel="Close" onPress={onClose} hitSlop={12} style={styles.dialogClose}>
             <Copy variant="label" muted>✕</Copy>
           </Pressable>
         </View>
@@ -352,7 +352,7 @@ const styles = StyleSheet.create({
   group: { gap: spacing.xs },
   screenHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.md },
   screenHeaderMain: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, flex: 1 },
-  backHit: { minWidth: 40, minHeight: 40, justifyContent: 'center' },
+  backHit: { minWidth: 48, minHeight: 48, justifyContent: 'center' },
   sectionHeader: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', gap: spacing.md },
   button: { minHeight: 48, justifyContent: 'center', paddingHorizontal: spacing.lg, paddingVertical: spacing.md, borderRadius: radii.button, borderWidth: 1, overflow: 'hidden' },
   card: { padding: spacing.lg, borderRadius: radii.card, borderWidth: 1, gap: spacing.sm },
@@ -360,7 +360,7 @@ const styles = StyleSheet.create({
   notice: { paddingHorizontal: spacing.md, paddingVertical: spacing.sm, borderRadius: radii.chip, borderWidth: 1 },
   empty: { alignItems: 'center', gap: spacing.md, paddingVertical: spacing['2xl'] },
   emptyAction: { marginTop: spacing.sm, alignSelf: 'stretch' },
-  chip: { borderRadius: radii.chip, borderWidth: 1, paddingHorizontal: spacing.md, paddingVertical: spacing.xs + 2, alignSelf: 'flex-start' },
+  chip: { borderRadius: radii.chip, borderWidth: 1, minHeight: 48, justifyContent: 'center', paddingHorizontal: spacing.md, paddingVertical: spacing.xs + 2, alignSelf: 'flex-start' },
   track: { height: 6, borderRadius: 3, overflow: 'hidden' },
   fill: { height: 6, borderRadius: 3 },
   stat: { flex: 1, gap: 2 },
@@ -381,5 +381,5 @@ const styles = StyleSheet.create({
   thinkingDots: { flexDirection: 'row', alignItems: 'center', gap: 4, height: 16 },
   thinkingDot: { width: 6, height: 6, borderRadius: 3 },
   segmented: { flexDirection: 'row', borderWidth: 1, borderRadius: radii.button, padding: 3, gap: 3 },
-  segment: { flex: 1, minHeight: 42, alignItems: 'center', justifyContent: 'center', borderRadius: radii.chip, borderWidth: 1, borderColor: 'transparent', paddingHorizontal: spacing.sm },
+  segment: { flex: 1, minHeight: 48, alignItems: 'center', justifyContent: 'center', borderRadius: radii.chip, borderWidth: 1, borderColor: 'transparent', paddingHorizontal: spacing.sm },
 });

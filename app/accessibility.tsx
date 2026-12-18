@@ -3,9 +3,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { Notice, Page } from '@/components/atelier';
 import { DetailHeader, SettingsRow, Toggle } from '@/components/shell';
 import { useWorkspace } from '@/features/workspace/state';
-import { textScaleFor, useTheme, type TextSize } from '@/theme';
-
-const SIZE_LABEL: Record<TextSize, string> = { regular: 'Regular', large: 'Large', larger: 'Larger' };
+import { textSizeLabel, useTheme } from '@/theme';
 
 export default function Accessibility() {
   const router = useRouter();
@@ -36,7 +34,7 @@ export default function Accessibility() {
           </View>
           <Text style={[styles.mono, { color: colors.sealed }]}>Always on</Text>
         </View>
-        <SettingsRow label="Reading size" value={`${SIZE_LABEL[size]} (${Math.round(16 * textScaleFor(size))}px)`}
+        <SettingsRow label="Reading size" value={textSizeLabel(size)}
           onPress={() => router.push('/appearance')} last />
       </View>
     </View>

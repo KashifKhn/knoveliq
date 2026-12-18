@@ -60,6 +60,6 @@ const styles = StyleSheet.create({
   body: { fontFamily: 'Manrope_400Regular', fontSize: 14, lineHeight: 20 },
   mono: { fontFamily: 'JetBrainsMono_500Medium', fontSize: 12, lineHeight: 16 },
   split: { flexDirection: 'row', gap: 8 },
-  linkRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 44 },
+  linkRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 48 },
   link: { fontFamily: 'Manrope_600SemiBold', fontSize: 13, lineHeight: 18 },
 });

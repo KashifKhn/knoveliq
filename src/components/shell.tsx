@@ -77,9 +77,10 @@ export function SettingsRow({ label, value, description, onPress, danger, last, 
 export function Toggle({ value, onChange, label, disabled }: { value: boolean; onChange: (value: boolean) => void; label: string; disabled?: boolean }) {
   const { colors } = useTheme();
   return <Pressable accessibilityRole="switch" accessibilityLabel={label} accessibilityState={{ checked: value, disabled }} disabled={disabled}
-    onPress={() => onChange(!value)} hitSlop={{ top: 12, bottom: 12, left: 8, right: 8 }}
-    style={[styles.toggleTrack, { backgroundColor: value ? colors.gold : colors.container, borderColor: value ? colors.gold : colors.outline, opacity: disabled ? 0.5 : 1 }]}>
-    <View style={[styles.toggleKnob, { backgroundColor: value ? colors.onGold : colors.textVariant, alignSelf: value ? 'flex-end' : 'flex-start' }]} />
+    onPress={() => onChange(!value)} hitSlop={8} style={styles.toggleHit}>
+    <View style={[styles.toggleTrack, { backgroundColor: value ? colors.gold : colors.container, borderColor: value ? colors.gold : colors.outline, opacity: disabled ? 0.5 : 1 }]}>
+      <View style={[styles.toggleKnob, { backgroundColor: value ? colors.onGold : colors.textVariant, alignSelf: value ? 'flex-end' : 'flex-start' }]} />
+    </View>
   </Pressable>;
 }
 
@@ -348,6 +349,7 @@ const styles = StyleSheet.create({
   settingsLabel: { fontFamily: 'Manrope_600SemiBold', fontSize: 14, lineHeight: 20, letterSpacing: 0.1 },
   settingsValue: { fontFamily: 'JetBrainsMono_500Medium', fontSize: 12, lineHeight: 16 },
   settingsDescription: { fontFamily: 'Manrope_400Regular', fontSize: 13, lineHeight: 18 },
+  toggleHit: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
   toggleTrack: { width: 44, height: 24, borderRadius: 12, borderWidth: 1, justifyContent: 'center', paddingHorizontal: 2 },
   toggleKnob: { width: 18, height: 18, borderRadius: 9 },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.md },

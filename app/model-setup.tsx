@@ -122,5 +122,5 @@ const styles = StyleSheet.create({
   altRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, borderWidth: 1, borderRadius: 20, padding: 16 },
   altInfo: { flex: 1, minWidth: 0, gap: 2 },
   altTitle: { fontFamily: 'Fraunces_500Medium', fontSize: 18, lineHeight: 24 },
-  browse: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 44, paddingHorizontal: 4 },
+  browse: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 48, paddingHorizontal: 4 },
 });

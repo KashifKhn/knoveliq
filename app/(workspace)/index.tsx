@@ -159,7 +159,7 @@ const styles = StyleSheet.create({
   headerMain: { flex: 1, gap: 8 },
   sealRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   greeting: { fontFamily: 'Fraunces_500Medium', fontSize: 32, lineHeight: 40, letterSpacing: -0.5 },
-  workspaceChip: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', gap: 4, paddingVertical: 2, minHeight: 44 },
+  workspaceChip: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', gap: 4, paddingVertical: 2, minHeight: 48 },
   workspaceName: { fontFamily: 'Manrope_500Medium', fontSize: 13, lineHeight: 18, maxWidth: 220 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
   section: { gap: 12 },
