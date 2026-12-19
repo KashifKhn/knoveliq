@@ -17,7 +17,7 @@ on:
       create_release:
         description: 'Create a GitHub Release with the signed artifacts'
         required: false
-        default: true
+        default: false
         type: boolean
 
 permissions:
@@ -121,6 +121,7 @@ jobs:
           KNOVELIQ_RELEASE_STORE_PASSWORD: ${{ secrets.KNOVELIQ_RELEASE_STORE_PASSWORD }}
           KNOVELIQ_RELEASE_KEY_ALIAS: ${{ secrets.KNOVELIQ_RELEASE_KEY_ALIAS }}
           KNOVELIQ_RELEASE_KEY_PASSWORD: ${{ secrets.KNOVELIQ_RELEASE_KEY_PASSWORD }}
+          KNOVELIQ_RELEASE_SLIM: '1'
         run: npx expo prebuild -p android --no-install
       - name: Build signed AAB and APK
         working-directory: android
@@ -129,7 +130,7 @@ jobs:
           KNOVELIQ_RELEASE_STORE_PASSWORD: ${{ secrets.KNOVELIQ_RELEASE_STORE_PASSWORD }}
           KNOVELIQ_RELEASE_KEY_ALIAS: ${{ secrets.KNOVELIQ_RELEASE_KEY_ALIAS }}
           KNOVELIQ_RELEASE_KEY_PASSWORD: ${{ secrets.KNOVELIQ_RELEASE_KEY_PASSWORD }}
-        run: ./gradlew bundleRelease assembleRelease
+        run: ./gradlew bundleRelease assembleRelease -PreactNativeArchitectures=arm64-v8a -Pandroid.enableShrinkResourcesInReleaseBuilds=true
       - name: Verify release signature
         run: |
           set -euo pipefail
@@ -140,19 +141,25 @@ jobs:
             exit 1
           fi
           jarsigner -verify android/app/build/outputs/bundle/release/app-release.aab | tail -n 5
-      - name: Generate checksums
+      - name: Stage release artifacts
+        env:
+          VERSION_NAME: ${{ steps.version.outputs.name }}
         run: |
           set -euo pipefail
-          cd android/app/build/outputs
-          sha256sum apk/release/app-release.apk bundle/release/app-release.aab > "$GITHUB_WORKSPACE/SHA256SUMS.txt"
+          mkdir -p release-artifacts
+          cp android/app/build/outputs/apk/release/app-release.apk "release-artifacts/knoveliq-${VERSION_NAME}-arm64.apk"
+          cp android/app/build/outputs/bundle/release/app-release.aab "release-artifacts/knoveliq-${VERSION_NAME}.aab"
+          cd release-artifacts
+          sha256sum "knoveliq-${VERSION_NAME}-arm64.apk" "knoveliq-${VERSION_NAME}.aab" > SHA256SUMS.txt
+          ls -lh
       - name: Upload release artifact
         uses: actions/upload-artifact@v4
         with:
           name: knoveliq-release-${{ steps.version.outputs.name }}-${{ steps.version.outputs.code }}
           path: |
-            android/app/build/outputs/apk/release/app-release.apk
-            android/app/build/outputs/bundle/release/app-release.aab
-            SHA256SUMS.txt
+            release-artifacts/*.apk
+            release-artifacts/*.aab
+            release-artifacts/SHA256SUMS.txt
           retention-days: 30
           if-no-files-found: error
       - name: Create GitHub Release
@@ -165,9 +172,9 @@ jobs:
           TAG="v$VERSION_NAME"
           TITLE="Knoveliq $VERSION_NAME"
           FILES=(
-            "android/app/build/outputs/apk/release/app-release.apk"
-            "android/app/build/outputs/bundle/release/app-release.aab"
-            "SHA256SUMS.txt"
+            "release-artifacts/knoveliq-${VERSION_NAME}-arm64.apk"
+            "release-artifacts/knoveliq-${VERSION_NAME}.aab"
+            "release-artifacts/SHA256SUMS.txt"
           )
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" "${FILES[@]}" --clobber
