@@ -2220,17 +2220,122 @@ td:last-child {
 }
 
 .table-wrap {
-  max-width: 100
-.split > *,
-.grid-12 > * {
-  min-width: 0;
-}
-
-.table-wrap {
   max-width: 100%;
 }
 
 .section-header-side.mono {
   font-size: 12px;
   line-height: 16px;
+}
+
+/* Long-form answer and definition blocks */
+.answer-box {
+  margin: 0;
+  padding: 20px 24px;
+  border: 1px solid var(--primary);
+  border-left-width: 4px;
+  border-radius: var(--radius-card);
+  background: var(--surface-container-high);
+  color: var(--on-surface);
+  font-size: 16px;
+  line-height: 26px;
+}
+
+.last-updated {
+  margin: 0;
+  color: var(--on-surface-muted);
+  font-family: "JetBrains Mono", monospace;
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.def-list {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 12px 24px;
+  margin: 24px 0 0;
+  padding: 20px 24px;
+  border: 1px solid var(--outline);
+  border-radius: var(--radius-card);
+  background: var(--surface-container-low);
+}
+
+.def-list dt {
+  margin: 0 0 4px;
+  font-weight: 700;
+  color: var(--on-surface);
+}
+
+.def-list dd {
+  margin: 0;
+  color: var(--on-surface-variant);
+  font-size: 14px;
+  line-height: 21px;
+}
+
+.key-facts,
+.source-list,
+.content-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  padding-left: 22px;
+  color: var(--on-surface-variant);
+  font-size: 15px;
+  line-height: 24px;
+}
+
+.key-facts strong,
+.content-list strong {
+  color: var(--on-surface);
+}
+
+.content-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.content-stack p {
+  margin: 0;
+  color: var(--on-surface-variant);
+  line-height: 26px;
+}
+
+.content-stack h3 {
+  margin: 8px 0 0;
+  font-family: "Manrope", sans-serif;
+  font-size: 18px;
+  line-height: 24px;
+  color: var(--on-surface);
+}
+
+.faq-details {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.faq-details summary {
+  cursor: pointer;
+  font-family: "Manrope", sans-serif;
+  font-weight: 700;
+  color: var(--on-surface);
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+}
+
+.faq-details p {
+  margin: 0;
+  color: var(--on-surface-variant);
+  font-size: 14px;
+  line-height: 22px;
+}
+
+@media (min-width: 768px) {
+  .def-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }

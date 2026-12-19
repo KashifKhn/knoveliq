@@ -1,0 +1,30 @@
+{
+  "name": "Knoveliq FAQ",
+  "updated": "2026-12-19",
+  "faq": [
+    {
+      "question": "Does Knoveliq require an account or internet connection?",
+      "answer": "No account or developer backend is required. Model downloads and approved remote requests use the network; after the models you want are installed, search, OCR, WAV transcription and local chat work offline."
+    },
+    {
+      "question": "What Android hardware do I need?",
+      "answer": "Knoveliq runs on Android 7.0+ (API 24). Keyword search works with no model installed. Local generation models list memory guidance in the catalog: SmolLM2 360M Instruct for 4 GB devices and Qwen2.5 1.5B Instruct for 6 GB devices."
+    },
+    {
+      "question": "How do I verify an APK download?",
+      "answer": "Signed release builds publish a SHA-256 checksum alongside the APK. Compare the downloaded file's SHA-256 hash with the published checksum before installing."
+    },
+    {
+      "question": "Can I export or move my vaults to another phone?",
+      "answer": "Yes. Create a passphrase-encrypted backup using scrypt and XChaCha20-Poly1305, or export Markdown and JSON, then restore it on another Android device."
+    },
+    {
+      "question": "What are the trade-offs of running AI on-device?",
+      "answer": "On-device models are smaller than hosted cloud models, so complex reasoning can be more limited and speed depends on phone memory and thermal state. Knoveliq keeps Sealed mode for private work and lets you explicitly approve Home or Open mode when a larger remote model is useful."
+    },
+    {
+      "question": "Is Knoveliq available on iOS or the Play Store?",
+      "answer": "Knoveliq is Android-first; iOS is deferred. A Google Play listing is planned, and v0.1.0 is a release candidate in preparation. The releases page will link the signed APK, its SHA-256 checksum and the Play listing when available."
+    }
+  ]
+}

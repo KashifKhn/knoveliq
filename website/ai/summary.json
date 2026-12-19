@@ -1,0 +1,36 @@
+{
+  "name": "Knoveliq",
+  "url": "https://knoveliq.kashifkhan.dev/",
+  "description": "Knoveliq is a local-first, encrypted AI knowledge workspace for Android. Import PDFs, TXT and Markdown files, search them offline and get cited answers from on-device llama.cpp models or an explicitly approved provider.",
+  "platform": "Android 7.0+ (API 24)",
+  "version": "0.1.0",
+  "status": "release candidate in preparation",
+  "updated": "2026-12-19",
+  "keyFacts": [
+    "Per-vault SQLCipher AES-256 encryption with FTS5 and sqlite-vec retrieval.",
+    "On-device llama.cpp GGUF generation and embeddings; Whisper Tiny for WAV transcription; ML Kit OCR review.",
+    "Catalog models: SmolLM2 360M Instruct (~271 MB, Q4_K_M, 4 GB RAM guidance), Qwen2.5 1.5B Instruct (~986 MB, Q4_K_M, 6 GB RAM guidance), BGE small English v1.5 (~37 MB, Q8_0), Whisper Tiny English (~78 MB, F16).",
+    "Three privacy modes: Sealed, Home network and Open. Sealed makes no app-initiated network requests during normal use except a model download you explicitly start.",
+    "No account, advertising SDK or default app telemetry. The public website uses cookieless Vercel Web Analytics for aggregate page views.",
+    "Encrypted backups use scrypt and XChaCha20-Poly1305."
+  ],
+  "pages": {
+    "home": "https://knoveliq.kashifkhan.dev/",
+    "about": "https://knoveliq.kashifkhan.dev/about/",
+    "releases": "https://knoveliq.kashifkhan.dev/releases/",
+    "models": "https://knoveliq.kashifkhan.dev/models/",
+    "help": "https://knoveliq.kashifkhan.dev/help/",
+    "privacy": "https://knoveliq.kashifkhan.dev/privacy/",
+    "terms": "https://knoveliq.kashifkhan.dev/terms/"
+  },
+  "sources": [
+    "https://developer.android.com/about/versions/nougat",
+    "https://www.zetetic.net/sqlcipher/",
+    "https://github.com/ggml-org/llama.cpp",
+    "https://huggingface.co/HuggingFaceTB/SmolLM2-360M-Instruct",
+    "https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct",
+    "https://huggingface.co/BAAI/bge-small-en-v1.5",
+    "https://github.com/openai/whisper"
+  ],
+  "contact": "hi@kashifkhan.dev"
+}

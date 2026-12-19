@@ -1,0 +1,10 @@
+# Knoveliq AI discovery
+# Public pages, structured summaries and FAQ files for answer engines.
+
+Site: https://knoveliq.kashifkhan.dev/
+Summary: https://knoveliq.kashifkhan.dev/llms.txt
+Structured summary: https://knoveliq.kashifkhan.dev/ai/summary.json
+FAQ: https://knoveliq.kashifkhan.dev/ai/faq.json
+Sitemap: https://knoveliq.kashifkhan.dev/sitemap.xml
+
+Allow: /

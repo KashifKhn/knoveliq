@@ -18,6 +18,7 @@
 ## Pages
 
 - [Home](https://knoveliq.kashifkhan.dev/): product overview, use cases, privacy modes, app screens and comparison.
+- [About](https://knoveliq.kashifkhan.dev/about/): project scope, verification practice and transparency commitments.
 - [Releases](https://knoveliq.kashifkhan.dev/releases/): Android release status, checksum verification and installation steps.
 - [Hardware & Models](https://knoveliq.kashifkhan.dev/models/): on-device model catalog, sizes, memory guidance and Home network endpoint policy.
 - [Privacy Policy](https://knoveliq.kashifkhan.dev/privacy/): data storage, permissions, remote approval, local-only rules and deletion.
@@ -28,3 +29,6 @@
 
 - Email: hi@kashifkhan.dev
 - Website: https://knoveliq.kashifkhan.dev/
+- Structured summary: https://knoveliq.kashifkhan.dev/ai/summary.json
+- FAQ JSON: https://knoveliq.kashifkhan.dev/ai/faq.json
+- Feed: https://knoveliq.kashifkhan.dev/feed.xml

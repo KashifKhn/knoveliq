@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">
+  <channel>
+    <title>Knoveliq updates</title>
+    <link>https://knoveliq.kashifkhan.dev/</link>
+    <atom:link href="https://knoveliq.kashifkhan.dev/feed.xml" rel="self" type="application/rss+xml"/>
+    <description>Release status, documentation and privacy updates for Knoveliq, a local-first encrypted AI workspace for Android.</description>
+    <language>en</language>
+    <lastBuildDate>Sat, 19 Dec 2026 00:00:00 +0000</lastBuildDate>
+    <item>
+      <title>Knoveliq v0.1.0 release candidate in preparation</title>
+      <link>https://knoveliq.kashifkhan.dev/releases/</link>
+      <guid isPermaLink="true">https://knoveliq.kashifkhan.dev/releases/</guid>
+      <pubDate>Sat, 19 Dec 2026 00:00:00 +0000</pubDate>
+      <description>Signed Android builds, SHA-256 checksum verification and installation steps for Knoveliq v0.1.0 are being prepared for publication.</description>
+    </item>
+    <item>
+      <title>Knoveliq privacy, security and website updates</title>
+      <link>https://knoveliq.kashifkhan.dev/privacy/</link>
+      <guid isPermaLink="true">https://knoveliq.kashifkhan.dev/privacy/</guid>
+      <pubDate>Fri, 18 Dec 2026 00:00:00 +0000</pubDate>
+      <description>How Knoveliq stores documents in encrypted SQLCipher vaults, excludes local-only material from remote previews and handles optional model downloads.</description>
+    </item>
+    <item>
+      <title>Hardware and local model guidance for Android</title>
+      <link>https://knoveliq.kashifkhan.dev/models/</link>
+      <guid isPermaLink="true">https://knoveliq.kashifkhan.dev/models/</guid>
+      <pubDate>Fri, 18 Dec 2026 00:00:00 +0000</pubDate>
+      <description>SmolLM2 360M Instruct, Qwen2.5 1.5B Instruct, BGE small English v1.5 and Whisper Tiny English with memory guidance and quantization details.</description>
+    </item>
+  </channel>
+</rss>

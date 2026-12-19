@@ -8,6 +8,7 @@ Static marketing and legal site for `https://knoveliq.kashifkhan.dev`, matching 
 | Route | File | Purpose |
 |---|---|---|
 | `/` | `index.html` | Campaign landing page (hero, use cases, modes, app tour, comparison, release/FAQ) |
+| `/about/` | `about/index.html` | Project scope, verification practice and transparency |
 | `/releases/` | `releases/index.html` | Release status, checksum verification, installation and changelog |
 | `/models/` | `models/index.html` | Hardware and local model catalog guidance |
 | `/privacy/` | `privacy/index.html` | Privacy policy and security architecture |
@@ -16,7 +17,8 @@ Static marketing and legal site for `https://knoveliq.kashifkhan.dev`, matching 
 | `/support/` | `support/index.html` | Redirect to `/help/` |
 | `404.html` | `404.html` | Not-found page |
 
-Supporting files: `robots.txt`, `sitemap.xml`, `llms.txt` (AEO), `_headers`, `vercel.json`, `assets/`.
+Supporting files: `robots.txt`, `sitemap.xml`, `llms.txt` (AEO), `feed.xml`, `ai/summary.json`, `ai/faq.json`,
+`.well-known/ai.txt`, `_headers`, `vercel.json`, `assets/`.
 There is no build step and no external runtime dependency: fonts, icons, styles and screenshots are local.
 
 ## Deploy to Vercel
