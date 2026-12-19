@@ -2,14 +2,20 @@ name: CI
 
 on:
   push:
+    branches: ['**']
   pull_request:
 
 permissions:
   contents: read
 
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   host-checks:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -22,3 +28,36 @@ jobs:
       - run: npm run eval:rag
       - run: npx expo install --check
       - run: npm audit --omit=dev --audit-level=high
+
+  android-build:
+    needs: host-checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+      - name: Install Android SDK packages
+        run: |
+          yes | sdkmanager --licenses >/dev/null || true
+          sdkmanager --install "ndk;27.1.12297006" "platforms;android-36" "build-tools;36.0.0"
+      - run: npm ci
+      - name: Ensure llama native artifacts
+        run: node node_modules/llama.rn/install/download-native-artifacts.js
+      - run: npx expo prebuild -p android --no-install
+      - name: Build release-like APK
+        working-directory: android
+        run: ./gradlew :app:assembleRelease -x lint -PreactNativeArchitectures=arm64-v8a
+      - uses: actions/upload-artifact@v4
+        with:
+          name: knoveliq-ci-apk
+          path: android/app/build/outputs/apk/release/app-release.apk
+          retention-days: 7
+          if-no-files-found: error
