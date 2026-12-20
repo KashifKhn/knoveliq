@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Download Knoveliq for Android | Release Status &amp; Checksums</title>
-  <meta name="description" content="Check the Knoveliq Android release status, signed build, SHA-256 checksum and offline installation steps. v0.1.0 is a release candidate in preparation.">
+  <meta name="description" content="Download the latest signed Knoveliq Android APK, verify its SHA-256 checksum and follow the offline installation steps. Builds are published directly from GitHub releases.">
   <meta name="robots" content="index,follow,max-image-preview:large">
   <meta name="theme-color" content="#FAF6EF" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#0D0A12" media="(prefers-color-scheme: dark)">
@@ -21,7 +21,7 @@
   <script src="/assets/app.js" defer></script>
   <meta property="og:type" content="website">
   <meta property="og:title" content="Download Knoveliq for Android | Release Status &amp; Checksums">
-  <meta property="og:description" content="Check the Knoveliq Android release status, signed build, SHA-256 checksum and offline installation steps. v0.1.0 is a release candidate in preparation.">
+  <meta property="og:description" content="Download the latest signed Knoveliq Android APK, verify its SHA-256 checksum and follow the offline installation steps. Builds are published directly from GitHub releases.">
   <meta property="og:url" content="https://knoveliq.kashifkhan.dev/releases/">
   <meta property="og:image" content="https://knoveliq.kashifkhan.dev/assets/og-image.png">
   <meta name="twitter:card" content="summary_large_image">
@@ -34,7 +34,7 @@
       "@id": "https://knoveliq.kashifkhan.dev/releases/#webpage",
       "url": "https://knoveliq.kashifkhan.dev/releases/",
       "name": "Download Knoveliq for Android",
-      "description": "Knoveliq Android release status, SHA-256 verification and installation steps.",
+      "description": "Download the latest signed Knoveliq Android APK, verify its SHA-256 checksum and install it offline.",
       "isPartOf": {
         "@id": "https://knoveliq.kashifkhan.dev/#website"
       },
@@ -122,7 +122,7 @@
   <meta name="twitter:title" content="Download Knoveliq for Android | Release Status &amp; Checksums">
   <meta name="twitter:image" content="https://knoveliq.kashifkhan.dev/assets/og-image.png">
   <meta name="twitter:image:alt" content="Knoveliq — Your knowledge. Your device. Your choice.">
-  <meta name="twitter:description" content="Check the Knoveliq Android release status, signed build, SHA-256 checksum and offline installation steps. v0.1.0 is a release candidate in preparation.">
+  <meta name="twitter:description" content="Download the latest signed Knoveliq Android APK, verify its SHA-256 checksum and follow the offline installation steps. Builds are published directly from GitHub releases.">
   <meta name="referrer" content="no-referrer">
   <link rel="icon" type="image/png" sizes="192x192" href="/assets/icons/icon-192.png">
   <link rel="icon" type="image/png" sizes="512x512" href="/assets/icons/icon-512.png">
@@ -147,7 +147,7 @@
           <svg class="icon" aria-hidden="true" focusable="false"><use href="/assets/icons.svg#moon"></use></svg>
           <span data-theme-label>Aurum Night</span>
         </button>
-        <a class="btn btn-primary btn-sm" href="#apk-release" aria-label="Download APK">
+        <a class="btn btn-primary btn-sm" href="https://github.com/KashifKhn/knoveliq/releases/download/v0.1.1/knoveliq-0.1.1-arm64.apk" data-release-download aria-label="Download the latest signed Knoveliq APK">
           <svg class="icon" aria-hidden="true" focusable="false"><use href="/assets/icons.svg#download"></use></svg>
           <span>Download APK</span>
         </a>
@@ -171,8 +171,8 @@
       <h1>Download Knoveliq for Android.</h1>
       <p class="lead">
         Every release is built from a clean prebuild, signed with the release key and published with its SHA-256
-        checksum so you can verify integrity before installing. The v0.1.0 build is in release preparation; no APK is
-        published on this page yet.
+        checksum so you can verify integrity before installing. Downloads below point straight to the signed APK on
+        GitHub releases and update automatically when a new build is published.
       </p>
     </section>
 
@@ -183,37 +183,40 @@
           <div class="release-top">
             <div class="release-brandline">
               <img src="/assets/logo.svg" alt="" width="28" height="28">
-              <span class="eyebrow">Latest build · v0.1.0</span>
+              <span class="eyebrow">Latest build · <span data-release-version>v0.1.1</span></span>
             </div>
-            <span class="chip chip-primary">Release candidate</span>
+            <span class="chip chip-primary" data-release-status>Stable release</span>
           </div>
 
           <div class="release-stats">
             <div class="release-stat">
               <span>Package Size</span>
-              <span>In preparation</span>
+              <span data-release-size>140.1 MB</span>
             </div>
             <div class="release-stat">
-              <span>Minimum OS</span>
-              <span>Android 7.0+</span>
+              <span>APK Downloads</span>
+              <span data-release-downloads>2</span>
             </div>
             <div class="release-stat">
               <span>Release Date</span>
-              <span>In preparation</span>
+              <time datetime="2026-12-19T12:53:57Z" data-release-date>Dec 19, 2026</time>
             </div>
           </div>
 
           <div class="checksum">
             <span>SHA-256 Checksum</span>
-            <strong>Published with the signed APK</strong>
+            <strong data-release-checksum>6ed3ac29b783406750f6062bdcba170df215de7602707e6f17c7215f79f8449e</strong>
           </div>
 
-          <a class="btn btn-primary btn-block" href="mailto:hi@kashifkhan.dev?subject=Knoveliq%20Android%20release">
-            <svg class="icon" aria-hidden="true" focusable="false"><use href="/assets/icons.svg#mail"></use></svg>
-            <span>Get release updates</span>
+          <a class="btn btn-primary btn-block" href="https://github.com/KashifKhn/knoveliq/releases/download/v0.1.1/knoveliq-0.1.1-arm64.apk" data-release-download rel="noopener">
+            <svg class="icon" aria-hidden="true" focusable="false"><use href="/assets/icons.svg#download"></use></svg>
+            <span>Download APK</span>
           </a>
           <p class="release-desc">
-            A Google Play listing is planned. This page will link the signed APK, its checksum and the Play listing when available.
+            Signed arm64 build for Android 7.0+. Downloads go straight to the published GitHub release; the size,
+            date and checksum above are read from that release. Prefer to check manually?
+            <a href="https://github.com/KashifKhn/knoveliq/releases/download/v0.1.1/SHA256SUMS.txt" data-release-checksums rel="noopener">Open SHA256SUMS.txt</a>
+            or <a href="https://github.com/KashifKhn/knoveliq/releases" data-release-all rel="noopener">browse all releases</a>.
           </p>
         </div>
       </div>
@@ -225,7 +228,7 @@
             <span class="step-num">1</span>
             <div class="step-copy">
               <span class="step-title">Verify the APK checksum</span>
-              <p>Run <code class="mono">sha256sum Knoveliq-&lt;version&gt;-arm64.apk</code> or check it in a file hash app before installing.</p>
+              <p>Run <code class="mono">sha256sum <span data-release-filename>knoveliq-0.1.1-arm64.apk</span></code> or check it in a file hash app, then compare it with the published checksum.</p>
             </div>
           </li>
           <li class="step">
@@ -248,48 +251,32 @@
 
     <section class="section-title-row" aria-labelledby="changelog-title">
       <h2 id="changelog-title">Release Changelog</h2>
-      <div class="changelog">
+      <div class="changelog" data-release-notes>
+        <article class="card changelog-card">
+          <div class="changelog-top">
+            <h3>v0.1.1</h3>
+            <span class="mono">Stable · Dec 19, 2026</span>
+          </div>
+          <p class="release-desc">
+            <strong>Full Changelog</strong>:
+            <a href="https://github.com/KashifKhn/knoveliq/compare/v0.1.0...v0.1.1" rel="noopener">v0.1.0...v0.1.1</a>
+          </p>
+        </article>
         <article class="card changelog-card">
           <div class="changelog-top">
             <h3>v0.1.0</h3>
-            <span class="mono">Release candidate</span>
+            <span class="mono">Stable · Dec 19, 2026</span>
           </div>
-          <ul>
-            <li>Encrypted SQLCipher vaults, FTS5 and native vector retrieval.</li>
-            <li>On-device llama.cpp generation and embeddings with checksum-verified downloads.</li>
-            <li>On-device OCR review and WAV speech transcription.</li>
-            <li>Revision-aware citations, stale-source warnings and original PDF layout.</li>
-            <li>Passphrase-encrypted backup and restore, vault PIN and optional biometric unlock.</li>
-            <li>Sealed, Open and Home network modes with exact-payload approval.</li>
-          </ul>
-        </article>
-
-        <article class="card changelog-card">
-          <div class="changelog-top">
-            <h3>Release readiness</h3>
-            <span class="mono">In progress</span>
-          </div>
-          <ul>
-            <li>Signed release CI and non-debug signature verification.</li>
-            <li>Scripted release-APK smoke checks and a RAG evaluation harness.</li>
-            <li>Dependency disposition and third-party notices.</li>
-            <li>Play data-safety draft; physical-device validation and store submission remain release-owner gates.</li>
-          </ul>
-        </article>
-
-        <article class="card changelog-card">
-          <div class="changelog-top">
-            <h3>Not in this release</h3>
-            <span class="mono">Deferred</span>
-          </div>
-          <ul>
-            <li>iOS build.</li>
-            <li>Live microphone capture and text-to-speech playback.</li>
-            <li>Encrypted device-to-device sync.</li>
-            <li>DOCX, CSV and XLSX import.</li>
-          </ul>
+          <p class="release-desc">
+            <strong>Full Changelog</strong>:
+            <a href="https://github.com/KashifKhn/knoveliq/commits/v0.1.0" rel="noopener">Commits for v0.1.0</a>
+          </p>
         </article>
       </div>
+      <p class="release-desc">
+        Changelog entries are read live from the public GitHub releases API.
+        <a href="https://github.com/KashifKhn/knoveliq/releases" data-release-all rel="noopener">Browse every release and checksum on GitHub</a>.
+      </p>
     </section>
   </main>
 

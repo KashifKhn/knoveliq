@@ -6,13 +6,13 @@
     <atom:link href="https://knoveliq.kashifkhan.dev/feed.xml" rel="self" type="application/rss+xml"/>
     <description>Release status, documentation and privacy updates for Knoveliq, a local-first encrypted AI workspace for Android.</description>
     <language>en</language>
-    <lastBuildDate>Sat, 19 Dec 2026 00:00:00 +0000</lastBuildDate>
+    <lastBuildDate>Sun, 20 Dec 2026 00:00:00 +0000</lastBuildDate>
     <item>
-      <title>Knoveliq v0.1.0 release candidate in preparation</title>
+      <title>Knoveliq v0.1.1 signed Android APK published</title>
       <link>https://knoveliq.kashifkhan.dev/releases/</link>
       <guid isPermaLink="true">https://knoveliq.kashifkhan.dev/releases/</guid>
-      <pubDate>Sat, 19 Dec 2026 00:00:00 +0000</pubDate>
-      <description>Signed Android builds, SHA-256 checksum verification and installation steps for Knoveliq v0.1.0 are being prepared for publication.</description>
+      <pubDate>Sun, 20 Dec 2026 00:00:00 +0000</pubDate>
+      <description>Download the latest signed Knoveliq Android APK directly from GitHub releases with its SHA-256 checksum and offline installation steps. The releases page reads release data live.</description>
     </item>
     <item>
       <title>Knoveliq privacy, security and website updates</title>

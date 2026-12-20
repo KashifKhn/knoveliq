@@ -21,6 +21,14 @@ Supporting files: `robots.txt`, `sitemap.xml`, `llms.txt` (AEO), `feed.xml`, `ai
 `.well-known/ai.txt`, `_headers`, `vercel.json`, `assets/`.
 There is no build step and no external runtime dependency: fonts, icons, styles and screenshots are local.
 
+`api/releases.js` is a Vercel serverless function that reads the public GitHub releases for
+`KashifKhn/knoveliq`, normalizes the latest signed APK (version, size, SHA-256 digest, download
+count, publish date, release notes), and returns it at same-origin `/api/releases` with edge
+caching. The page hydrates those values in `assets/app.js`; the HTML carries the last published
+release as a no-JavaScript fallback. Set an optional `GITHUB_TOKEN` environment variable in the
+Vercel project to raise the GitHub API rate limit. On hosts without serverless functions the page
+keeps the fallback and links to GitHub releases.
+
 ## Deploy to Vercel
 
 1. Import the repository in Vercel.

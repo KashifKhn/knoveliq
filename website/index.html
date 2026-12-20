@@ -90,7 +90,7 @@
         "width": 1024,
         "height": 500
       },
-      "dateModified": "2026-12-19",
+      "dateModified": "2026-12-20",
       "inLanguage": "en",
       "about": {
         "@id": "https://knoveliq.kashifkhan.dev/#software"
@@ -109,7 +109,7 @@
       "name": "Knoveliq",
       "operatingSystem": "Android 7.0+",
       "applicationCategory": "ProductivityApplication",
-      "softwareVersion": "0.1.0",
+      "softwareVersion": "0.1.1",
       "url": "https://knoveliq.kashifkhan.dev/",
       "releaseNotes": "https://knoveliq.kashifkhan.dev/releases/",
       "inLanguage": "en",
@@ -186,7 +186,7 @@
           "name": "Is Knoveliq available on iOS or the Play Store?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "Knoveliq is Android-first; iOS is deferred. A Google Play listing is planned, and v0.1.0 is a release candidate in preparation. The releases page will link the signed APK, its SHA-256 checksum and the Play listing when available."
+            "text": "Knoveliq is Android-first; iOS is deferred. Signed Android builds are published directly on GitHub releases with a SHA-256 checksum, and the releases page links the latest signed APK. A Google Play listing is planned."
           }
         }
       ]
@@ -265,7 +265,7 @@
           <svg class="icon" aria-hidden="true" focusable="false"><use href="/assets/icons.svg#moon"></use></svg>
           <span data-theme-label>Aurum Night</span>
         </button>
-        <a class="btn btn-primary btn-sm" href="/releases/" aria-label="Download APK">
+        <a class="btn btn-primary btn-sm" href="https://github.com/KashifKhn/knoveliq/releases/download/v0.1.1/knoveliq-0.1.1-arm64.apk" data-release-download rel="noopener" aria-label="Download the latest signed Knoveliq APK">
           <svg class="icon" aria-hidden="true" focusable="false"><use href="/assets/icons.svg#download"></use></svg>
           <span>Download APK</span>
         </a>
@@ -289,7 +289,7 @@
       <div class="hero-aura" aria-hidden="true"></div>
       <div class="container">
         <div class="hero-copy">
-          <span class="eyebrow-badge">Android release in preparation · Local-first AI</span>
+          <span class="eyebrow-badge">Android <span data-release-version>v0.1.1</span> · Direct APK · Local-first AI</span>
           <h1>Private offline AI workspace for Android. <em>Inside a pocket vault.</em></h1>
           <p class="lead">
             Knoveliq is a private, offline AI workspace for Android that turns PDFs, text and Markdown files into an
@@ -297,9 +297,9 @@
             answer against citations tied to the source passage and revision.
           </p>
           <div class="hero-actions">
-            <a class="btn btn-primary" href="/releases/">
-              <svg class="icon" aria-hidden="true" focusable="false"><use href="/assets/icons.svg#android"></use></svg>
-              <span>View release status</span>
+            <a class="btn btn-primary" href="https://github.com/KashifKhn/knoveliq/releases/download/v0.1.1/knoveliq-0.1.1-arm64.apk" data-release-download rel="noopener">
+              <svg class="icon" aria-hidden="true" focusable="false"><use href="/assets/icons.svg#download"></use></svg>
+              <span>Download APK</span>
             </a>
             <a class="btn btn-secondary" href="#app-tour">
               <svg class="icon" aria-hidden="true" focusable="false"><use href="/assets/icons.svg#smartphone"></use></svg>
@@ -721,7 +721,7 @@
 
         <div class="grid-2">
           <ol class="content-list">
-            <li><strong>Install the Android app:</strong> the v0.1.0 release candidate targets Android 7.0 and newer; signed builds publish a SHA-256 checksum on the <a href="/releases/">releases page</a>.</li>
+            <li><strong>Install the Android app:</strong> the latest signed build, <span data-release-version>v0.1.1</span>, targets Android 7.0 and newer; its SHA-256 checksum is published on the <a href="/releases/">releases page</a> and <a href="https://github.com/KashifKhn/knoveliq/releases/download/v0.1.1/knoveliq-0.1.1-arm64.apk" data-release-download rel="noopener">downloads directly from GitHub releases</a>.</li>
             <li><strong>Import your sources:</strong> add text PDFs, TXT files, Markdown files or camera images through on-device OCR review. Every vault is encrypted with SQLCipher.</li>
             <li><strong>Search before models:</strong> keyword search works immediately with no model installed. Download SmolLM2 360M, Qwen2.5 1.5B, BGE small or Whisper Tiny only when you need them.</li>
             <li><strong>Ask with citations:</strong> local <code>llama.cpp</code> models answer from retrieved passages and link back to the revision, excerpt and page locator so you can verify each claim.</li>
@@ -911,22 +911,41 @@
                 <img src="/assets/logo.svg" alt="" width="28" height="28">
                 <span class="eyebrow">Direct Android Release</span>
               </div>
-              <span class="chip">Release candidate</span>
+              <span class="chip" data-release-status>Stable release</span>
             </div>
             <div>
-              <h2 class="release-title" id="download-title">Knoveliq v0.1.0</h2>
+              <h2 class="release-title" id="download-title">Knoveliq <span data-release-version>v0.1.1</span></h2>
               <p class="release-desc">
-                Signed Android build for Android 7.0+. The release channel is in preparation; the signed APK and its SHA-256 checksum will be published here and on the releases page.
+                Signed arm64 build for Android 7.0+ published on GitHub releases. Size, date and checksum update from the published release.
               </p>
+            </div>
+            <div class="release-stats">
+              <div class="release-stat">
+                <span>Package Size</span>
+                <span data-release-size>140.1 MB</span>
+              </div>
+              <div class="release-stat">
+                <span>APK Downloads</span>
+                <span data-release-downloads>2</span>
+              </div>
+              <div class="release-stat">
+                <span>Release Date</span>
+                <time datetime="2026-12-19T12:53:57Z" data-release-date>Dec 19, 2026</time>
+              </div>
             </div>
             <div class="checksum">
               <span>SHA-256 Checksum</span>
-              <strong>Published with the signed APK</strong>
+              <strong data-release-checksum>6ed3ac29b783406750f6062bdcba170df215de7602707e6f17c7215f79f8449e</strong>
             </div>
-            <a class="btn btn-primary btn-block" href="/releases/">
+            <a class="btn btn-primary btn-block" href="https://github.com/KashifKhn/knoveliq/releases/download/v0.1.1/knoveliq-0.1.1-arm64.apk" data-release-download rel="noopener">
               <svg class="icon" aria-hidden="true" focusable="false"><use href="/assets/icons.svg#download"></use></svg>
-              <span>View release status</span>
+              <span>Download APK</span>
             </a>
+            <p class="release-desc">
+              <a href="https://github.com/KashifKhn/knoveliq/releases/download/v0.1.1/SHA256SUMS.txt" data-release-checksums rel="noopener">SHA256SUMS.txt</a>
+              · <a href="https://github.com/KashifKhn/knoveliq/releases" data-release-all rel="noopener">All releases</a>
+              · <a href="/releases/">Installation steps</a>
+            </p>
           </div>
         </div>
 
@@ -964,7 +983,7 @@
           <div class="faq-item">
             <h3>Is Knoveliq available on iOS or the Play Store?</h3>
             <p>
-              Knoveliq is Android-first; iOS is deferred. A Google Play listing is planned, and v0.1.0 is a release candidate in preparation. The releases page will link the signed APK, its SHA-256 checksum and the Play listing when available.
+              Knoveliq is Android-first; iOS is deferred. Signed Android builds are published on GitHub releases; the latest is <span data-release-version>v0.1.1</span> with its SHA-256 checksum on the releases page. A Google Play listing is planned.
             </p>
           </div>
         </div>
@@ -995,9 +1014,8 @@
             <p>
               We do not display customer reviews, ratings, awards or third-party certifications because none have been
               verified yet. Once independent testing, store reviews or security audits exist, we will link them with
-              their source rather than presenting badges that cannot be checked. The v0.1.0 release candidate is still
-              pending physical-device validation, so this page distinguishes measured emulator results from future release
-              gates.
+              their source rather than presenting badges that cannot be checked. Physical-device validation remains an
+              ongoing release gate, so this page distinguishes measured emulator results from unverified claims.
             </p>
           </div>
         </div>
@@ -1044,9 +1062,9 @@
         <h2 id="conclusion-title">Conclusion</h2>
         <p class="section-lede">
           Knoveliq is a strong fit for Android users who want encrypted, offline document search and cited answers without
-          an account or default cloud dependency. It is still a v0.1.0 release candidate, so verify the published checksum
-          and test on a physical device when the signed APK arrives. If your work depends on very large hosted models, keep
-          Home or Open mode as an explicit, approved option rather than the default.
+          an account or default cloud dependency. Verify the published SHA-256 checksum of the signed APK before installing
+          and test on a physical device. If your work depends on very large hosted models, keep Home or Open mode as an
+          explicit, approved option rather than the default.
         </p>
       </div>
     </section>

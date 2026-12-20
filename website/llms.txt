@@ -5,7 +5,7 @@
 ## Key facts
 
 - Platform: Android 7.0+ (API 24); Android first, iOS deferred.
-- Current version: 0.1.0, release candidate in preparation.
+- Current version: 0.1.1, signed Android APK published on GitHub releases with a SHA-256 checksum; the releases page reads release data live.
 - Storage: per-vault SQLCipher-encrypted SQLite with FTS5 and native sqlite-vec cosine retrieval; original files stored as encrypted BLOBs.
 - AI runtime: llama.rn (llama.cpp) for local GGUF generation and embeddings; whisper.rn for WAV speech transcription; ML Kit for on-device OCR.
 - Models in catalog: SmolLM2 360M Instruct (Q4_K_M, about 271 MB, 4 GB RAM guidance), Qwen2.5 1.5B Instruct (Q4_K_M, about 986 MB, 6 GB RAM guidance), BGE small English v1.5 (Q8_0, about 37 MB, semantic embeddings), Whisper Tiny English (F16, about 78 MB, speech).

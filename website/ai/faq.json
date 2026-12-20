@@ -1,6 +1,6 @@
 {
   "name": "Knoveliq FAQ",
-  "updated": "2026-12-19",
+  "updated": "2026-12-20",
   "faq": [
     {
       "question": "Does Knoveliq require an account or internet connection?",
@@ -24,7 +24,7 @@
     },
     {
       "question": "Is Knoveliq available on iOS or the Play Store?",
-      "answer": "Knoveliq is Android-first; iOS is deferred. A Google Play listing is planned, and v0.1.0 is a release candidate in preparation. The releases page will link the signed APK, its SHA-256 checksum and the Play listing when available."
+      "answer": "Knoveliq is Android-first; iOS is deferred. Signed Android builds are published directly on GitHub releases with a SHA-256 checksum, and the releases page links the latest APK. A Google Play listing is planned."
     }
   ]
 }
