@@ -4,6 +4,7 @@ import { Copy, Gem, Page, ScreenHeader } from '@/components/atelier';
 import { Icon, type IconName } from '@/components/shell';
 import { modelCatalog } from '@/models/catalog';
 import { useTheme } from '@/theme';
+import { APP_VERSION } from '@/version';
 
 const LICENSES: readonly { name: string; license: string }[] = [
   { name: 'llama.cpp inference engine', license: 'MIT' },
@@ -22,7 +23,7 @@ export default function About() {
     <View style={styles.brand}>
       <Gem size={52} />
       <Text accessibilityRole="header" style={[styles.name, { color: dark ? colors.text : colors.brandDepth }]}>Knoveliq</Text>
-      <Text style={[styles.version, { color: colors.accent }]}>Version 0.1.0 · Android</Text>
+      <Text style={[styles.version, { color: colors.accent }]}>Version {APP_VERSION} · Android</Text>
       <Text style={[styles.tagline, { color: colors.textVariant }]}>Your knowledge. Your device. Your choice.</Text>
     </View>
 

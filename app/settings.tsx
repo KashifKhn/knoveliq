@@ -11,6 +11,7 @@ import { textSizeLabel, useTheme, type ThemeChoice } from '@/theme';
 import { formatCount } from '@/format';
 import { Paths } from 'expo-file-system';
 import { isLockEnabled } from '@/features/lock/lock';
+import { APP_VERSION_LABEL } from '@/version';
 
 const MODE_HELP: Record<ExecutionMode, string> = {
   sealed: 'Everything stays on this device. No app-initiated network requests; a model download you start is the only exception.',
@@ -127,7 +128,7 @@ export default function Settings() {
         <SettingsRow label="About Us" onPress={() => router.push('/about-us')} />
         <SettingsRow label="Privacy Policy" onPress={() => router.push('/privacy-policy')} />
         <SettingsRow label="Terms & Conditions" onPress={() => router.push('/terms')} />
-        <SettingsRow label="About & licenses" value="v0.1.0 · Android" onPress={() => router.push('/about')} last />
+        <SettingsRow label="About & licenses" value={APP_VERSION_LABEL} onPress={() => router.push('/about')} last />
       </View>
     </View>
 
