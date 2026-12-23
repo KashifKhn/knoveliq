@@ -13,7 +13,7 @@ const MB = 1024 * 1024;
 export default function ModelSetup() {
   const router = useRouter();
   const { colors, dark } = useTheme();
-  const { models, error, download, cancel, chooseDefault, activeGeneration } = useModels();
+  const { models, error, download, pause, cancel, chooseDefault, activeGeneration } = useModels();
   const [free, setFree] = useState<number | null>(null);
 
   useEffect(() => {
@@ -44,6 +44,7 @@ export default function ModelSetup() {
 
     {recommended && (() => {
       const { entry, installed: isInstalled, phase } = recommended;
+      const paused = phase.status === 'paused';
       const downloading = phase.status === 'downloading' || phase.status === 'verifying';
       const isDefault = activeGeneration === entry.id;
       return <View style={[styles.recommended, { borderColor: colors.gold, backgroundColor: colors.containerLow }]}>
@@ -61,14 +62,27 @@ export default function ModelSetup() {
             {(phase.received / GB).toFixed(2)} / {((phase.total > 0 ? phase.total : entry.size) / GB).toFixed(2)} GB
           </Text>
         </>}
+        {paused && <>
+          <Progress value={phase.received} total={entry.size} />
+          <Text style={[styles.mono, { color: colors.accent }]}>
+            Paused at {(phase.received / GB).toFixed(2)} / {(entry.size / GB).toFixed(2)} GB
+          </Text>
+        </>}
         {isInstalled
           ? <View style={styles.inline}>
             <Icon name="check-circle-outline" size={18} color={colors.sealed} />
             <Text style={[styles.body, { color: colors.sealed, flex: 1 }]}>{isDefault ? 'Ready and set for chat.' : 'Installed. Use it for chat.'}</Text>
             {!isDefault && <Button quiet label="Use for chat" onPress={() => void chooseDefault(entry)} />}
           </View>
-          : <Button label={downloading ? 'Cancel download' : `Download (${(entry.size / GB).toFixed(1)} GB)`}
-            onPress={() => void (downloading ? cancel(entry) : download(entry))} />}
+          : phase.status === 'downloading' || paused
+            ? <View style={styles.inline}>
+              <Button label={paused ? 'Resume download' : 'Pause download'} quiet={false}
+                onPress={() => void (paused ? download(entry) : pause(entry))} />
+              <Button quiet label="Cancel" onPress={() => void cancel(entry)} />
+            </View>
+            : downloading
+              ? <Button label="Cancel download" onPress={() => void cancel(entry)} />
+              : <Button label={`Download (${(entry.size / GB).toFixed(1)} GB)`} onPress={() => void download(entry)} />}
       </View>;
     })()}
 

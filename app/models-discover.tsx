@@ -22,7 +22,7 @@ export default function ModelsDiscover() {
   const router = useRouter();
   const { colors } = useTheme();
   const guard = useTapGuard();
-  const { models, error, download, cancel } = useModels();
+  const { models, error, download, pause, cancel } = useModels();
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<Filter>('all');
 
@@ -53,6 +53,7 @@ export default function ModelsDiscover() {
     {error && <Notice error message={error} />}
 
     {visible.map(({ entry, installed, phase }) => {
+      const paused = phase.status === 'paused';
       const downloading = phase.status === 'downloading' || phase.status === 'verifying';
       const tag = installed ? 'Installed' : entry.minRamGB >= 8 ? 'Too large' : entry.minRamGB >= 6 ? 'May be slow' : 'Fits RAM';
       const tone = installed ? 'sealed' : entry.minRamGB >= 8 ? 'error' : entry.minRamGB >= 6 ? 'warning' : 'sealed';
@@ -73,11 +74,25 @@ export default function ModelsDiscover() {
           <Progress value={phase.received} total={phase.total > 0 ? phase.total : entry.size} />
           <Text style={[styles.mono, { color: colors.textVariant }]}>{Math.round(phase.received / MB)} / {Math.round((phase.total > 0 ? phase.total : entry.size) / MB)} MB</Text>
         </>}
+        {paused && <>
+          <Progress value={phase.received} total={entry.size} />
+          <Text style={[styles.mono, { color: colors.textVariant }]}>Paused at {Math.round(phase.received / MB)} / {Math.round(entry.size / MB)} MB</Text>
+        </>}
         <View style={styles.actions}>
-          <Pressable accessibilityRole="button" onPress={() => void (downloading ? cancel(entry) : installed ? guard(() => router.push({ pathname: '/model/[id]', params: { id: entry.id } })) : download(entry))}
+          {phase.status === 'downloading' && <Pressable accessibilityRole="button" onPress={() => void pause(entry)}
             style={[styles.actionButton, { borderColor: colors.outline, backgroundColor: colors.container }]}>
-            <Icon name={downloading ? 'close' : installed ? 'information-outline' : 'download'} size={18} color={colors.accent} />
-            <Text style={[styles.actionLabel, { color: colors.accent }]}>{downloading ? 'Cancel' : installed ? 'Details' : 'Download'}</Text>
+            <Icon name="pause" size={18} color={colors.accent} />
+            <Text style={[styles.actionLabel, { color: colors.accent }]}>Pause</Text>
+          </Pressable>}
+          {paused && <Pressable accessibilityRole="button" onPress={() => void download(entry)}
+            style={[styles.actionButton, { borderColor: colors.outline, backgroundColor: colors.container }]}>
+            <Icon name="download" size={18} color={colors.accent} />
+            <Text style={[styles.actionLabel, { color: colors.accent }]}>Resume</Text>
+          </Pressable>}
+          <Pressable accessibilityRole="button" onPress={() => void (paused ? cancel(entry) : downloading ? cancel(entry) : installed ? guard(() => router.push({ pathname: '/model/[id]', params: { id: entry.id } })) : download(entry))}
+            style={[styles.actionButton, { borderColor: colors.outline, backgroundColor: colors.container }]}>
+            <Icon name={downloading || paused ? 'close' : installed ? 'information-outline' : 'download'} size={18} color={colors.accent} />
+            <Text style={[styles.actionLabel, { color: colors.accent }]}>{downloading || paused ? 'Cancel' : installed ? 'Details' : 'Download'}</Text>
           </Pressable>
         </View>
       </Pressable>;

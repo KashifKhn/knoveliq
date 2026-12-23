@@ -15,14 +15,14 @@ export default function Downloads() {
   const router = useRouter();
   const { colors } = useTheme();
   const guard = useTapGuard();
-  const { models, error, download, cancel } = useModels();
+  const { models, error, download, pause, cancel } = useModels();
   const [free, setFree] = useState<number | null>(null);
 
   useEffect(() => {
     try { setFree(Paths.availableDiskSpace); } catch { setFree(null); }
   }, []);
 
-  const active = models.filter((row) => row.phase.status === 'downloading' || row.phase.status === 'verifying');
+  const active = models.filter((row) => row.phase.status === 'downloading' || row.phase.status === 'verifying' || row.phase.status === 'paused');
   const verified = models.filter((row) => row.installed);
   const available = models.filter((row) => !row.installed && row.phase.status === 'idle');
 
@@ -35,7 +35,7 @@ export default function Downloads() {
     <View style={styles.section}>
       <Text accessibilityRole="header" style={[styles.sectionHeading, { color: colors.text }]}>Active</Text>
       {active.length === 0
-        ? <Text style={[styles.body, { color: colors.textVariant }]}>No downloads running. Keep this screen open while a model downloads.</Text>
+        ? <Text style={[styles.body, { color: colors.textVariant }]}>No active or paused downloads. A download keeps running when you move to another screen; leaving the app pauses it so you can resume later.</Text>
         : active.map(({ entry, phase }) => <View key={entry.id} style={[styles.card, { borderColor: colors.gold, backgroundColor: colors.containerLow }]}>
           <View style={styles.cardTop}>
             <View style={styles.cardInfo}>
@@ -43,18 +43,28 @@ export default function Downloads() {
               <Text style={[styles.mono, { color: colors.accent }]}>
                 {phase.status === 'downloading'
                   ? `${(phase.received / GB).toFixed(2)} / ${((phase.total > 0 ? phase.total : entry.size) / GB).toFixed(2)} GB · ${Math.round(phase.received / MB)} MB`
-                  : 'Verifying checksum…'}
+                  : phase.status === 'paused'
+                    ? `Paused at ${(phase.received / GB).toFixed(2)} / ${(entry.size / GB).toFixed(2)} GB`
+                    : 'Verifying checksum…'}
               </Text>
             </View>
             <Text style={[styles.mono, { color: colors.sealed }]}>
-              {phase.status === 'downloading' ? `${Math.round((phase.received / Math.max(1, phase.total > 0 ? phase.total : entry.size)) * 100)}%` : 'SHA'}
+              {phase.status === 'downloading'
+                ? `${Math.round((phase.received / Math.max(1, phase.total > 0 ? phase.total : entry.size)) * 100)}%`
+                : phase.status === 'paused' ? 'Paused' : 'SHA'}
             </Text>
           </View>
-          {phase.status === 'downloading' && <Progress value={phase.received} total={phase.total > 0 ? phase.total : entry.size} />}
+          {(phase.status === 'downloading' || phase.status === 'paused') && <Progress value={phase.received} total={phase.status === 'downloading' && phase.total > 0 ? phase.total : entry.size} />}
           <View style={styles.actions}>
-            <Pressable accessibilityRole="button" onPress={() => cancel(entry)} style={[styles.outlineButton, { borderColor: colors.outline }]}>
+            {phase.status === 'downloading' && <Pressable accessibilityRole="button" onPress={() => void pause(entry)} style={[styles.outlineButton, { borderColor: colors.outline }]}>
+              <Text style={[styles.outlineLabel, { color: colors.text }]}>Pause</Text>
+            </Pressable>}
+            {phase.status === 'paused' && <Pressable accessibilityRole="button" onPress={() => void download(entry)} style={[styles.outlineButton, { borderColor: colors.outline }]}>
+              <Text style={[styles.outlineLabel, { color: colors.accent }]}>Resume</Text>
+            </Pressable>}
+            {phase.status !== 'verifying' && <Pressable accessibilityRole="button" onPress={() => void cancel(entry)} style={[styles.outlineButton, { borderColor: colors.outline }]}>
               <Text style={[styles.outlineLabel, { color: colors.error }]}>Cancel</Text>
-            </Pressable>
+            </Pressable>}
           </View>
         </View>)}
     </View>

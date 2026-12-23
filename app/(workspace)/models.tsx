@@ -29,7 +29,7 @@ export default function Models() {
   const router = useRouter();
   const { colors } = useTheme();
   const guard = useTapGuard();
-  const { models, error, download, cancel, remove, chooseDefault, activeGeneration } = useModels();
+  const { models, error, download, pause, cancel, remove, chooseDefault, activeGeneration } = useModels();
   const [tab, setTab] = useState<string>('installed');
   const [deleteTarget, setDeleteTarget] = useState<CatalogEntry | null>(null);
   const [disk, setDisk] = useState<{ used: number; total: number } | null>(null);
@@ -123,7 +123,9 @@ export default function Models() {
       </View>}
       {shown.map(({ entry, installed, phase }) => {
         const isDefault = installed && activeGeneration === entry.id;
+        const paused = phase.status === 'paused';
         const downloading = phase.status === 'downloading' || phase.status === 'verifying';
+        const busy = downloading || paused;
         const tag = isDefault ? 'Default' : installed ? 'Installed' : entry.minRamGB >= 8 ? 'Too large' : entry.minRamGB >= 6 ? 'May be slow' : 'Available';
         const tone = isDefault || installed ? 'sealed' : entry.minRamGB >= 8 ? 'error' : entry.minRamGB >= 6 ? 'warning' : 'sealed';
         return <View key={entry.id} style={[styles.card, { borderColor: isDefault ? colors.gold : colors.outline, backgroundColor: colors.containerLow }]}>
@@ -143,15 +145,23 @@ export default function Models() {
               Downloading… {Math.round(phase.received / MB)} / {Math.round((phase.total > 0 ? phase.total : entry.size) / MB)} MB
             </Text>
           </>}
+          {paused && <>
+            <Progress value={phase.received} total={entry.size} />
+            <Text style={[styles.mono, { color: colors.textVariant }]}>
+              Paused at {Math.round(phase.received / MB)} / {Math.round(entry.size / MB)} MB
+            </Text>
+          </>}
           {phase.status === 'verifying' && <Text style={[styles.mono, { color: colors.textVariant }]}>Verifying checksum…</Text>}
 
           <View style={[styles.cardFooter, { borderTopColor: colors.outline }]}>
             <Text style={[styles.statusText, { color: installed ? colors.sealed : colors.textVariant }]}>
-              {isDefault ? 'Great for your phone' : installed ? 'Ready on device' : downloading ? 'Working…' : 'Download to use on this device'}
+              {isDefault ? 'Great for your phone' : installed ? 'Ready on device' : paused ? 'Paused — resume when ready' : busy ? 'Working…' : 'Download to use on this device'}
             </Text>
             <View style={styles.actions}>
-              {!installed && !downloading && <GoldButton label="Download" onPress={() => void download(entry)} />}
-              {phase.status === 'downloading' && <OutlineButton label="Cancel" onPress={() => cancel(entry)} />}
+              {!installed && !busy && <GoldButton label="Download" onPress={() => void download(entry)} />}
+              {paused && <GoldButton label="Resume" onPress={() => void download(entry)} />}
+              {phase.status === 'downloading' && <OutlineButton label="Pause" onPress={() => void pause(entry)} />}
+              {(phase.status === 'downloading' || paused) && <OutlineButton label="Cancel" onPress={() => void cancel(entry)} />}
               {installed && entry.purpose === 'generation' && !isDefault && <GoldButton label="Use for chat" onPress={() => void chooseDefault(entry)} />}
               {installed && <OutlineButton label="Delete" tone="error" onPress={() => confirmRemove(entry)} />}
               <Pressable accessibilityRole="button" accessibilityLabel={`Details for ${entry.name}`} onPress={() => guard(() => router.push({ pathname: '/model/[id]', params: { id: entry.id } }))} hitSlop={8} style={styles.detailsButton}>

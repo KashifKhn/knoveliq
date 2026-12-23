@@ -18,11 +18,12 @@ export default function ModelDetails() {
   const params = useLocalSearchParams<{ id?: string }>();
   const id = typeof params.id === 'string' ? params.id : '';
   const entry = catalogEntry(id);
-  const { models, download, cancel, remove, chooseDefault, activeGeneration } = useModels();
+  const { models, download, pause, cancel, remove, chooseDefault, activeGeneration } = useModels();
   const view = models.find((row) => row.entry.id === id);
   const installed = view?.installed ?? false;
   const phase = view?.phase ?? { status: 'idle' as const };
   const isDefault = installed && activeGeneration === id;
+  const paused = phase.status === 'paused';
   const downloading = phase.status === 'downloading' || phase.status === 'verifying';
   const [confirmingDelete, setConfirmingDelete] = useState(false);
 
@@ -47,14 +48,19 @@ export default function ModelDetails() {
 
   return <Page contentStyle={styles.page}
     overlay={<View style={[styles.footer, { borderTopColor: colors.outline, backgroundColor: colors.background }]}>
-      {downloading
-        ? <Button quiet label="Cancel download" onPress={() => cancel(entry)} />
-        : installed
-          ? <View style={styles.footerRow}>
-            {entry.purpose === 'generation' && !isDefault && <View style={styles.footerCell}><Button label="Use for chat" onPress={() => void chooseDefault(entry)} /></View>}
-            <View style={styles.footerCell}><Button quiet danger label="Delete model" onPress={() => setConfirmingDelete(true)} /></View>
-          </View>
-          : <Button label={`Download (${sizeGB} GB)`} onPress={() => void download(entry)} />}
+      {phase.status === 'downloading' || paused
+        ? <View style={styles.footerRow}>
+          <View style={styles.footerCell}><Button label={paused ? 'Resume download' : 'Pause download'} onPress={() => void (paused ? download(entry) : pause(entry))} /></View>
+          <View style={styles.footerCell}><Button quiet label="Cancel download" onPress={() => void cancel(entry)} /></View>
+        </View>
+        : downloading
+          ? <Button quiet label="Cancel download" onPress={() => void cancel(entry)} />
+          : installed
+            ? <View style={styles.footerRow}>
+              {entry.purpose === 'generation' && !isDefault && <View style={styles.footerCell}><Button label="Use for chat" onPress={() => void chooseDefault(entry)} /></View>}
+              <View style={styles.footerCell}><Button quiet danger label="Delete model" onPress={() => setConfirmingDelete(true)} /></View>
+            </View>
+            : <Button label={`Download (${sizeGB} GB)`} onPress={() => void download(entry)} />}
     </View>}>
     <DetailHeader title="Model Details" onBack={() => router.canGoBack() ? router.back() : router.replace('/models')}
       right={<Tag label="Offline" />} />
@@ -73,6 +79,12 @@ export default function ModelDetails() {
       <Progress value={phase.received} total={phase.total > 0 ? phase.total : entry.size} />
       <Text style={[styles.mono, { color: colors.textVariant }]}>
         {Math.round(phase.received / MB)} / {Math.round((phase.total > 0 ? phase.total : entry.size) / MB)} MB · verified after download
+      </Text>
+    </View>}
+    {paused && <View style={[styles.card, { borderColor: colors.outline, backgroundColor: colors.containerLow }]}>
+      <Progress value={phase.received} total={entry.size} />
+      <Text style={[styles.mono, { color: colors.textVariant }]}>
+        Paused at {Math.round(phase.received / MB)} / {Math.round(entry.size / MB)} MB · resume to continue
       </Text>
     </View>}
     {phase.status === 'verifying' && <Notice message="Verifying the download against its SHA-256…" />}

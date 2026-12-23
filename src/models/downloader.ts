@@ -1,17 +1,24 @@
-import { Directory, File, Paths } from 'expo-file-system';
+import { Directory, DownloadTask, File, Paths, type DownloadPauseState } from 'expo-file-system';
 import { catalogEntry, type CatalogEntry } from './catalog';
 import { workspace } from '@/database/workspace';
 import { WorkspaceError } from '@/database/open';
 import { recordOutboundEvent } from '@/privacy/gateway';
 import { beginHeavyWork, endHeavyWork } from '@/resources/activity';
-import { llmEngine } from '@/engines/llm';
+import { embeddingEngine, llmEngine } from '@/engines/llm';
+import { acquireGate, releaseGate } from '@/resources/gate';
+import { MODEL_DOWNLOADS_ALLOWED } from '@/pilot';
 import { artifactMatches } from './verify';
 
 export type DownloadPhase =
   | { status: 'idle' }
   | { status: 'downloading'; received: number; total: number }
   | { status: 'verifying' }
+  | { status: 'paused'; received: number }
   | { status: 'error'; message: string };
+
+export type DownloadOutcome = { status: 'complete' } | { status: 'paused'; state: DownloadPauseState; received: number };
+
+export type DownloadControl = { pause: () => Promise<void>; cancel: () => void };
 
 const modelsDirectory = () => {
   const directory = new Directory(Paths.document, 'models');
@@ -23,6 +30,10 @@ const modelFile = (entry: CatalogEntry, partial: boolean) => new File(modelsDire
 
 export function installedFile(entry: CatalogEntry): File {
   return modelFile(entry, false);
+}
+
+export function discardPartialDownload(entry: CatalogEntry): void {
+  tryDelete(modelFile(entry, true));
 }
 
 export async function isInstalled(entry: CatalogEntry): Promise<boolean> {
@@ -49,8 +60,18 @@ function tryDelete(file: File) {
   }
 }
 
-export async function downloadModel(input: { entry: CatalogEntry; signal: AbortSignal; onPhase: (phase: DownloadPhase) => void }): Promise<void> {
-  const { entry, signal, onPhase } = input;
+export async function downloadModel(input: {
+  entry: CatalogEntry;
+  resumed?: DownloadPauseState;
+  resumedReceived?: number;
+  onPhase: (phase: DownloadPhase) => void;
+  register?: (control: DownloadControl) => void;
+}): Promise<DownloadOutcome> {
+  const { entry, onPhase } = input;
+  if (!MODEL_DOWNLOADS_ALLOWED) {
+    recordOutboundEvent({ destination: entry.url, providerLabel: 'Model download', model: entry.id, digest: entry.sha256, outcome: 'denied' });
+    throw new WorkspaceError('Model downloads are disabled in this build.');
+  }
   const partial = modelFile(entry, true);
   const final = modelFile(entry, false);
   if (final.exists) {
@@ -58,21 +79,55 @@ export async function downloadModel(input: { entry: CatalogEntry; signal: AbortS
       && await final.digest('SHA-256').then((digest) => digest === entry.sha256).catch(() => false);
     if (valid) {
       await installVerified(entry, final);
-      return;
+      return { status: 'complete' };
     }
     tryDelete(final);
   }
-  tryDelete(partial);
-  onPhase({ status: 'downloading', received: 0, total: entry.size });
+
+  let pauseState = input.resumed;
+  let task: DownloadTask | undefined;
+  let onProgress = ({ bytesWritten, totalBytes }: { bytesWritten: number; totalBytes: number }) => {
+    onPhase({ status: 'downloading', received: bytesWritten, total: totalBytes > 0 ? totalBytes : entry.size });
+  };
+  if (pauseState && partial.exists) {
+    try {
+      task = DownloadTask.fromSavable(pauseState, { onProgress });
+    } catch {
+      task = undefined;
+      pauseState = undefined;
+    }
+  }
+  if (!task) {
+    pauseState = undefined;
+    tryDelete(partial);
+    task = File.createDownloadTask(entry.url, partial, { onProgress });
+  }
+
+  let cancelRequested = false;
+  input.register?.({
+    pause: async () => {
+      if (task?.state === 'active') await task.pauseAsync();
+    },
+    cancel: () => {
+      cancelRequested = true;
+      task?.cancel();
+    },
+  });
+
+  onPhase({ status: 'downloading', received: pauseState ? input.resumedReceived ?? 0 : 0, total: entry.size });
   beginHeavyWork();
   let outcome: 'sent' | 'failed' | null = null;
+  let paused: DownloadOutcome | undefined;
   try {
-    const task = File.createDownloadTask(entry.url, partial, {
-      onProgress: ({ bytesWritten, totalBytes }) => onPhase({ status: 'downloading', received: bytesWritten, total: totalBytes > 0 ? totalBytes : entry.size }),
-      signal,
-    });
-    const file = await task.downloadAsync();
-    if (!file) throw new WorkspaceError('The download was canceled.');
+    const file = pauseState ? await task.resumeAsync() : await task.downloadAsync();
+    if (!file) {
+      if (task.state === 'paused') {
+        const received = partial.exists ? partial.size ?? input.resumedReceived ?? 0 : input.resumedReceived ?? 0;
+        paused = { status: 'paused', state: task.savable(), received };
+        return paused;
+      }
+      throw new WorkspaceError('The download was canceled.');
+    }
     onPhase({ status: 'verifying' });
     const digest = await partial.digest('SHA-256');
     if (digest !== entry.sha256) {
@@ -86,19 +141,21 @@ export async function downloadModel(input: { entry: CatalogEntry; signal: AbortS
     await partial.move(final, { overwrite: true });
     await installVerified(entry, final);
     outcome = 'sent';
+    return { status: 'complete' };
   } catch (error) {
     tryDelete(partial);
-    if (signal.aborted) {
+    outcome = 'failed';
+    if (cancelRequested || (error instanceof Error && error.name === 'AbortError')) {
       throw new WorkspaceError('The download was canceled.');
     }
-    outcome = 'failed';
     if (error instanceof WorkspaceError) throw error;
     throw new WorkspaceError('The download failed. Check your connection and try again.');
   } finally {
+    try { task.release(); } catch {}
     if (outcome) {
       recordOutboundEvent({ destination: entry.url, providerLabel: 'Model download', model: entry.id, digest: entry.sha256, outcome });
     }
-    onPhase({ status: 'idle' });
+    if (!paused) onPhase({ status: 'idle' });
     endHeavyWork();
   }
 }
@@ -106,7 +163,19 @@ export async function downloadModel(input: { entry: CatalogEntry; signal: AbortS
 export async function removeModel(id: string): Promise<void> {
   await llmEngine.unloadGeneration().catch(() => undefined);
   const entry = catalogEntry(id);
-  if (entry) tryDelete(modelFile(entry, false));
+  if (entry?.purpose === 'embedding') {
+    const owner = 'unload:embedding';
+    await acquireGate(owner);
+    try {
+      await embeddingEngine.unload().catch(() => undefined);
+    } finally {
+      releaseGate(owner);
+    }
+  }
+  if (entry) {
+    tryDelete(modelFile(entry, false));
+    tryDelete(modelFile(entry, true));
+  }
   await workspace.models.remove(id);
 }
 
