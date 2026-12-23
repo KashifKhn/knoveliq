@@ -47,11 +47,11 @@ A screenshot that is only a few KB or fully black means the screen is off — wa
 
 ## 2. Build the APK
 
-Release-like build (workdir `android/`). This machine's NDK 27.1 install is broken, so pass an installed NDK; the emulator only needs `x86_64`:
+Release-like build (workdir `android/`). If the default NDK install is incomplete, pass an installed NDK (this machine uses `28.2.13676358`); the emulator only needs `x86_64`:
 
 ```bash
 ./gradlew :app:assembleRelease -x lint \
-  -PndkVersion=27.0.12077973 \
+  -PndkVersion=28.2.13676358 \
   -PreactNativeArchitectures=x86_64
 ```
 

@@ -76,7 +76,7 @@ Prerequisites: Node `^22.13 || ^24.3 || ^26 || >=27`, npm, JDK 17, and the Andro
 ```bash
 npm ci
 npm run typecheck
-npm test          # 196 host tests
+npm test          # 234 host tests
 npm run eval:rag  # deterministic retrieval/abstention harness
 ```
 

@@ -7,7 +7,7 @@ Local builds intentionally use the debug keystore so the release-like APK can be
 ```bash
 npx expo prebuild -p android
 cd android
-./gradlew :app:assembleRelease -x lint -PndkVersion=27.0.12077973 -PreactNativeArchitectures=x86_64
+./gradlew :app:assembleRelease -x lint -PndkVersion=28.2.13676358 -PreactNativeArchitectures=x86_64
 adb install -r app/build/outputs/apk/release/app-release.apk
 ```
 

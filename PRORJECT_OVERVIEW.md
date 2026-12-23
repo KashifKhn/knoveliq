@@ -93,7 +93,7 @@ Known gaps / next steps:
 ```bash
 npm ci
 npm run typecheck      # strict TypeScript
-npm test               # 196 host tests (schema, import, retrieval, vector SQL, excerpts, keyword phrases, payload, prompts, backup crypto, revisions, search sync, citation health, knowledge map, audit/personas, memory, retrieved sources, OCR naming, voice text, load guard, model verification, key policy, effective mode, PIN hash format, sufficiency)
+npm test               # 234 host tests (schema, import, retrieval, vector SQL, excerpts, keyword phrases, payload, prompts, backup crypto, revisions, search sync, citation health, knowledge map, audit/personas, memory, retrieved sources, OCR naming, voice text, load guard, model verification, key policy, effective mode, PIN hash format, sufficiency)
 npm run eval:rag       # deterministic lexical retrieval/abstention harness
 npm run android:smoke  # release-APK smoke pass (requires emulator-5554)
 ```
@@ -105,11 +105,11 @@ npx expo start --dev-client
 npx expo run:android
 ```
 
-Release-like offline build (this machine has a broken NDK 27.1 partial install; override to an installed NDK):
+Release-like offline build (override to an installed NDK if the default one is incomplete; this machine uses 28.2.13676358):
 
 ```bash
 cd android
-./gradlew :app:assembleRelease -PndkVersion=27.0.12077973
+./gradlew :app:assembleRelease -PndkVersion=28.2.13676358
 ```
 
 Output: `android/app/build/outputs/apk/release/app-release.apk`.
