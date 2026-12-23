@@ -1,6 +1,6 @@
 # Knoveliq — UI Screen HTML Mockups
 
-- **88 screens**, each in **both themes** = **176 HTML files**.
+- **91 screens**, each in **both themes** = **182 HTML files**.
 - One folder per screen (same names as `../knoveliq_pngs/`). Inside: `light.html` (**Ivory Atelier**) and `dark.html` (**Aurum Night**).
 
 ## Screens
@@ -94,6 +94,9 @@
 | 86 | `voice_transcription_review` | Review and edit a voice transcription. | [light](light.html) | [dark](dark.html) |
 | 87 | `workspace_switcher_sheet` | Sheet to switch between workspaces. | [light](light.html) | [dark](dark.html) |
 | 88 | `workspaces` | Manage workspaces: separate libraries and contexts. | [light](light.html) | [dark](dark.html) |
+| 89 | `change_vault_pin` | Change the vault PIN: verify the current PIN, then set a new one. | [light](light.html) | [dark](dark.html) |
+| 90 | `edit_workspace_passphrase` | Edit workspace details and set a new vault passphrase. | [light](light.html) | [dark](dark.html) |
+| 91 | `set_change_vault_pin` | Set a new vault PIN with a 4, 6, or 8-digit choice. | [light](light.html) | [dark](dark.html) |
 
 ## Themes
 

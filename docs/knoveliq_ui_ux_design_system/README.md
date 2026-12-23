@@ -7,7 +7,7 @@ Native UI/UX design system for Knoveliq: every screen mockup as **HTML** and **P
 - `compare.html` — side-by-side viewer (PNG ⇄ HTML, light ⇄ dark). Serve the folder locally (`python3 -m http.server`) and open `http://localhost:8000/compare.html`.
 - `knoveliq_design_system.md` — design tokens and system notes.
 
-## Screens (88)
+## Screens (91)
 
 | #   | Page (folder)             | Link (HTML)                                                    |
 |-----|---------------------------|----------------------------------------------------------------|
@@ -99,6 +99,9 @@ Native UI/UX design system for Knoveliq: every screen mockup as **HTML** and **P
 | 86  | `voice_transcription_review` | [light](knoveliq_htmls/voice_transcription_review/light.html) / [dark](knoveliq_htmls/voice_transcription_review/dark.html) |
 | 87  | `workspaces`              | [light](knoveliq_htmls/workspaces/light.html) / [dark](knoveliq_htmls/workspaces/dark.html) |
 | 88  | `workspace_switcher_sheet` | [light](knoveliq_htmls/workspace_switcher_sheet/light.html) / [dark](knoveliq_htmls/workspace_switcher_sheet/dark.html) |
+| 89  | `change_vault_pin`        | [light](knoveliq_htmls/change_vault_pin/light.html) / [dark](knoveliq_htmls/change_vault_pin/dark.html) |
+| 90  | `edit_workspace_passphrase` | [light](knoveliq_htmls/edit_workspace_passphrase/light.html) / [dark](knoveliq_htmls/edit_workspace_passphrase/dark.html) |
+| 91  | `set_change_vault_pin`    | [light](knoveliq_htmls/set_change_vault_pin/light.html) / [dark](knoveliq_htmls/set_change_vault_pin/dark.html) |
 
 ## Themes
 
