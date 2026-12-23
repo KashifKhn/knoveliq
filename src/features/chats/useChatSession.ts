@@ -4,9 +4,9 @@ import { getItemAsync } from 'expo-secure-store';
 import { workspace, type MessageRow } from '@/database/workspace';
 import { catalogEntry } from '@/models/catalog';
 import { llmEngine, type EngineModel } from '@/engines/llm';
-import { buildPrompt, abstainMessage, type ChatMode, type PromptTurn } from '@/chat/prompt';
+import { buildPrompt, abstainMessage, type ChatMode } from '@/chat/prompt';
 import { PROVIDER_REQUESTS_ENABLED } from '@/pilot';
-import { selectHistory, type HistoryTurn } from '@/chat/history';
+import { historyHasRestricted, selectHistory, type HistoryTurn } from '@/chat/history';
 import { hydrateTurnIds, regeneratePlan, undoPlan } from '@/chat/turns';
 import { mergeLoadedMessages } from '@/chat/load-guard';
 import { resolveQuery } from '@/chat/query';
@@ -386,7 +386,7 @@ export function useChatSession() {
     }
   }, [beginStream, endStream, grantKey, patchMessage, persistFinal]);
 
-  const runLocal = useCallback(async (input: { question: string; prior: PromptTurn[]; plan: Awaited<ReturnType<typeof prepareGeneration>>; assistantKey: string; signal: AbortSignal }) => {
+  const runLocal = useCallback(async (input: { question: string; prior: HistoryTurn[]; plan: Awaited<ReturnType<typeof prepareGeneration>>; assistantKey: string; signal: AbortSignal }) => {
     const entry = generationEntry;
     if (!entry) {
       patchMessage(input.assistantKey, {
@@ -440,7 +440,8 @@ export function useChatSession() {
       return;
     }
     const restrictedInputs = Boolean(personaRef.current?.restricted)
-      || memoryRef.current.some((fact) => fact.restricted);
+      || memoryRef.current.some((fact) => fact.restricted)
+      || historyHasRestricted(input.prior);
     beginStream(input.assistantKey);
     try {
       const text = await llmEngine.generate({

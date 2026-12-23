@@ -4,6 +4,8 @@ import { textSizeOptions, themeOptions, type TextSize, type ThemeChoice } from '
 import { reconcileModels } from '@/features/models/reconcile';
 import { releaseAllEngines } from '@/engines/llm';
 import { heavyWorkActive } from '@/resources/activity';
+import { clearChatConsents } from '@/privacy/chat-consent';
+import { revokeApproval } from '@/privacy/gateway';
 import { VAULT_CREATION_FROZEN, VAULT_DELETION_FROZEN, VAULT_SWITCHING_FROZEN } from '@/pilot';
 import { DEFAULT_WORKSPACE_ICON, DEFAULT_WORKSPACE_NAME } from './identity';
 import type { ExecutionMode } from './mode';
@@ -104,6 +106,8 @@ export function WorkspaceProvider({ children }: PropsWithChildren) {
 
   async function changeMode(mode: ExecutionMode) {
     await workspace.savePreference('mode', mode);
+    clearChatConsents();
+    revokeApproval();
     save({ mode });
   }
 
@@ -135,6 +139,8 @@ export function WorkspaceProvider({ children }: PropsWithChildren) {
     if (state.status !== 'ready' || id === state.vaultId) return;
     if (VAULT_SWITCHING_FROZEN) throw new Error('Workspace switching is disabled in this build.');
     if (heavyWorkActive()) throw new Error('Finish or cancel AI work before switching workspaces.');
+    clearChatConsents();
+    revokeApproval();
     await releaseAllEngines();
     await workspace.vaults.switch(id);
     await load();
@@ -144,6 +150,8 @@ export function WorkspaceProvider({ children }: PropsWithChildren) {
     if (state.status !== 'ready') throw new Error('The workspace is still opening.');
     if (VAULT_CREATION_FROZEN) throw new Error('Workspace creation is disabled in this build.');
     if (heavyWorkActive()) throw new Error('Finish or cancel AI work before creating a workspace.');
+    clearChatConsents();
+    revokeApproval();
     const current = state;
     await releaseAllEngines();
     const meta = await workspace.vaults.create(name, icon);
@@ -170,6 +178,8 @@ export function WorkspaceProvider({ children }: PropsWithChildren) {
   async function deleteVault(id: string) {
     if (VAULT_DELETION_FROZEN) throw new Error('Workspace deletion is disabled in this build.');
     if (heavyWorkActive()) throw new Error('Finish or cancel AI work before deleting a workspace.');
+    clearChatConsents();
+    revokeApproval();
     await releaseAllEngines();
     await workspace.vaults.remove(id);
     await load();

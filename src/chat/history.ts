@@ -10,3 +10,7 @@ export function selectHistory(messages: readonly HistorySource[], limit: number)
     .slice(-limit)
     .map((message) => ({ role: message.role, content: message.content, restricted: message.restricted }));
 }
+
+export function historyHasRestricted(history: readonly Pick<HistoryTurn, 'restricted'>[]): boolean {
+  return history.some((turn) => turn.restricted);
+}

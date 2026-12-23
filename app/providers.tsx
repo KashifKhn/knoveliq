@@ -6,6 +6,8 @@ import { DetailHeader, Icon, Tag } from '@/components/shell';
 import { workspace, type ProviderConfig } from '@/database/workspace';
 import { deleteItemAsync } from 'expo-secure-store';
 import { providerEndpoint } from '@/privacy/payload';
+import { clearChatConsents } from '@/privacy/chat-consent';
+import { revokeApproval } from '@/privacy/gateway';
 import { formatInfo } from '@/providers/wire';
 import { useTheme } from '@/theme';
 
@@ -25,6 +27,8 @@ export default function Providers() {
   function remove() {
     if (!provider) return;
     void (async () => {
+      clearChatConsents();
+      revokeApproval();
       await deleteItemAsync(provider.apiKeyRef).catch(() => undefined);
       await workspace.providers.clear().catch(() => setError(true));
       refresh();

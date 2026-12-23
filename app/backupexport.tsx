@@ -5,6 +5,8 @@ import { Button, ConfirmDialog, Dialog, Field, Notice, NoticeDialog, Page } from
 import { DetailHeader, Icon, SettingsRow, Tag } from '@/components/shell';
 import { useWorkspace } from '@/features/workspace/state';
 import { BACKUP_RESTORE_ENABLED } from '@/pilot';
+import { clearChatConsents } from '@/privacy/chat-consent';
+import { revokeApproval } from '@/privacy/gateway';
 import { workspace } from '@/database/workspace';
 import { collectBackup, restoreBackup, type BackupData } from '@/features/backup/backup';
 import { decryptBackup, encryptBackup } from '@/features/backup/crypto';
@@ -112,6 +114,8 @@ export default function BackupExport() {
     try {
       const plaintext = await decryptBackup(backupText, pass);
       const parsed = JSON.parse(plaintext) as BackupData;
+      clearChatConsents();
+      revokeApproval();
       const summary = await restoreBackup(parsed);
       await load();
       setMode(null);
