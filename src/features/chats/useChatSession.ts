@@ -22,6 +22,7 @@ import { streamProviderChat, ProviderError } from '@/providers/adapter';
 import { providerEndpoint, type ApiFormat } from '@/providers/wire';
 import { useWorkspace } from '@/features/workspace/state';
 import { beginHeavyWork, endHeavyWork } from '@/resources/activity';
+import { trackAbortable } from '@/resources/cancellation';
 import { DEFAULT_GENERATION, loadGenerationSettings, type GenerationSettings } from '@/features/generation/settings';
 
 export type UiMessage = Omit<MessageRow, 'id' | 'createdAt'> & { key: string; dbId?: number; unverified?: boolean };
@@ -160,6 +161,7 @@ export function useChatSession() {
   }, [chatIdParam, temporary, workspaceStatus, workspaceMode, defaultGenerationModel]);
 
   useEffect(() => () => {
+    abortRef.current?.abort();
     if (flushRef.current) clearInterval(flushRef.current);
   }, []);
 
@@ -495,6 +497,7 @@ export function useChatSession() {
     setStreaming(true);
     const controller = new AbortController();
     abortRef.current = controller;
+    const untrack = trackAbortable(controller);
     revokeApproval();
     generationSettings.current = await loadGenerationSettings().catch(() => generationSettings.current);
     const savedMemories = await workspace.memories.list().catch(() => []);
@@ -586,6 +589,7 @@ export function useChatSession() {
         });
       }
     } finally {
+      untrack();
       if (abortRef.current === controller) abortRef.current = null;
       streamingRef.current = false;
       setStreaming(false);

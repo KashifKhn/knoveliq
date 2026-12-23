@@ -1,9 +1,10 @@
 import { useFocusEffect } from 'expo-router';
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { getDocumentAsync } from 'expo-document-picker';
 import { workspace } from '@/database/workspace';
 import { catalogEntry } from '@/models/catalog';
-import { discardCachedFile } from '@/features/media-cache';
+import { discardCachedFile, stageCachedFile } from '@/features/media-cache';
+import { trackAbortable } from '@/resources/cancellation';
 import { VoiceError, transcribeWav } from './transcribe';
 
 type SpeechModel = { id: string; name: string; path: string };
@@ -20,6 +21,8 @@ export function useVoice() {
   const [modelLoading, setModelLoading] = useState(true);
   const [state, setState] = useState<VoiceState>({ status: 'idle' });
   const controllerRef = useRef<AbortController | null>(null);
+
+  useEffect(() => () => { controllerRef.current?.abort(); }, []);
 
   useFocusEffect(useCallback(() => {
     let active = true;
@@ -48,13 +51,18 @@ export function useVoice() {
       if (response.canceled) { setState({ status: 'idle' }); return; }
       const asset = response.assets[0];
       if (!asset) { setState({ status: 'error', message: 'No audio file was returned.' }); return; }
-      uri = asset.uri;
+      uri = await stageCachedFile(asset.uri);
       const fileName = asset.name || 'Audio file';
       setState({ status: 'transcribing', fileName });
       const controller = new AbortController();
       controllerRef.current = controller;
-      const text = await transcribeWav({ modelPath: model.path, audioPath: asset.uri, signal: controller.signal });
-      setState({ status: 'ready', fileName, text });
+      const untrack = trackAbortable(controller);
+      try {
+        const text = await transcribeWav({ modelPath: model.path, audioPath: uri ?? asset.uri, signal: controller.signal });
+        setState({ status: 'ready', fileName, text });
+      } finally {
+        untrack();
+      }
     } catch (error) {
       setState({ status: 'error', message: error instanceof VoiceError ? error.message : 'Could not transcribe this audio.' });
     } finally {

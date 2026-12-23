@@ -7,6 +7,7 @@ import {
   addVault,
   activateVault,
   defaultRegistry,
+  defaultVault,
   isRegistry,
   LEGACY_PROVIDER_KEY_REF,
   LEGACY_VAULT_ID,
@@ -18,7 +19,10 @@ import {
 } from './vault-registry';
 
 const REGISTRY_KEY = 'knoveliq.vaults.v1';
+const MANIFEST_KEY = 'knoveliq.vaults.manifest.v1';
 const OPTIONS = { keychainAccessible: WHEN_UNLOCKED_THIS_DEVICE_ONLY };
+
+type VaultArtifact = Pick<VaultMeta, 'id' | 'dbFile' | 'keyRef'>;
 
 export class VaultError extends Error {}
 
@@ -34,8 +38,32 @@ async function readRegistry(): Promise<VaultRegistry | null> {
   }
 }
 
+async function writeManifest(registry: VaultRegistry): Promise<void> {
+  try {
+    const entries: VaultArtifact[] = registry.vaults.map(({ id, dbFile, keyRef }) => ({ id, dbFile, keyRef }));
+    await setItemAsync(MANIFEST_KEY, JSON.stringify(entries), OPTIONS);
+  } catch {}
+}
+
+async function readManifest(): Promise<VaultArtifact[]> {
+  try {
+    const raw = await getItemAsync(MANIFEST_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw) as unknown;
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter((entry): entry is VaultArtifact =>
+      typeof entry === 'object' && entry !== null
+      && typeof (entry as VaultArtifact).id === 'string'
+      && typeof (entry as VaultArtifact).dbFile === 'string'
+      && typeof (entry as VaultArtifact).keyRef === 'string');
+  } catch {
+    return [];
+  }
+}
+
 async function writeRegistry(registry: VaultRegistry): Promise<void> {
   await setItemAsync(REGISTRY_KEY, JSON.stringify(registry), OPTIONS);
+  await writeManifest(registry);
 }
 
 export async function ensureRegistry(): Promise<VaultRegistry> {
@@ -83,7 +111,7 @@ export async function renameVault(id: string, name: string, icon: string): Promi
   await writeRegistry(renameIn(await ensureRegistry(), id, name.trim().slice(0, 80) || 'Workspace', icon));
 }
 
-async function deleteVaultFiles(meta: VaultMeta): Promise<string[]> {
+async function deleteVaultFiles(meta: VaultArtifact): Promise<string[]> {
   const failures: string[] = [];
   const folder = new Directory(Paths.document, 'SQLite');
   for (const name of [meta.dbFile, `${meta.dbFile}-wal`, `${meta.dbFile}-shm`]) {
@@ -125,14 +153,42 @@ export async function deleteVault(id: string): Promise<void> {
 }
 
 export async function clearVaults(): Promise<void> {
-  const registry = await readRegistry();
   const failures: string[] = [];
-  if (registry) {
-    for (const meta of registry.vaults) failures.push(...await deleteVaultFiles(meta));
+  const artifacts = new Map<string, VaultArtifact>();
+  try {
+    const registry = await readRegistry();
+    if (registry) {
+      for (const meta of registry.vaults) artifacts.set(meta.keyRef, meta);
+    }
+  } catch {}
+  for (const meta of await readManifest()) artifacts.set(meta.keyRef, meta);
+  for (const meta of [defaultVault()]) artifacts.set(meta.keyRef, meta);
+  for (const meta of artifacts.values()) failures.push(...await deleteVaultFiles(meta));
+  const folder = new Directory(Paths.document, 'SQLite');
+  if (folder.exists) {
+    try {
+      for (const entry of folder.list()) {
+        if (!(entry instanceof File)) continue;
+        if (!/^workspace(?:-[a-z0-9]+)?\.db(?:-wal|-shm)?$/i.test(entry.name)) continue;
+        try {
+          entry.delete();
+        } catch {
+          if (!failures.includes(entry.name)) failures.push(entry.name);
+        }
+      }
+    } catch {
+      failures.push('SQLite');
+    }
   }
   if (failures.length > 0) throw new VaultError('Some workspace files could not be erased. Try again.');
-  await deleteItemAsync(LEGACY_PROVIDER_KEY_REF);
-  await deleteItemAsync(REGISTRY_KEY);
+  for (const key of [REGISTRY_KEY, MANIFEST_KEY]) {
+    try {
+      await deleteItemAsync(key);
+    } catch {
+      failures.push(key);
+    }
+  }
+  if (failures.length > 0) throw new VaultError('Some workspace files could not be erased. Try again.');
 }
 
 export type { VaultMeta };

@@ -22,9 +22,10 @@ import { useWorkspace, WorkspaceProvider } from '@/features/workspace/state';
 import { effectiveMode } from '@/features/workspace/mode';
 import { workspace } from '@/database/workspace';
 import { releaseAllEngines } from '@/engines/llm';
-import { configureGateway, setOutboundRecorder } from '@/privacy/gateway';
+import { configureGateway, revokeApproval, setOutboundRecorder } from '@/privacy/gateway';
 import { clearChatConsents } from '@/privacy/chat-consent';
-import { pauseAllDownloads, restorePausedDownloads } from '@/models/download-manager';
+import { abortAllJobs } from '@/resources/cancellation';
+import { cancelAllDownloads, pauseAllDownloads, restorePausedDownloads } from '@/models/download-manager';
 import { AtelierTheme, textScaleFor, useTheme } from '@/theme';
 export default function RootLayout() {
   const [loaded, error] = useFonts({ Fraunces_500Medium, JetBrainsMono_400Regular, JetBrainsMono_500Medium, Manrope_400Regular, Manrope_500Medium, Manrope_600SemiBold });
@@ -122,8 +123,11 @@ function Navigation() {
     setConfirmingReset(false);
     void (async () => {
       setResetError(false);
-      await releaseAllEngines().catch(() => undefined);
+      abortAllJobs();
+      await cancelAllDownloads().catch(() => undefined);
       clearChatConsents();
+      revokeApproval();
+      await releaseAllEngines().catch(() => undefined);
       try {
         await workspace.wipe();
         await load();

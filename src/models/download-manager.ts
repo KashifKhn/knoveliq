@@ -213,6 +213,23 @@ export async function pauseAllDownloads(): Promise<void> {
   await Promise.all(active.map((job) => job.control?.pause().catch(() => undefined)));
 }
 
+export async function cancelAllDownloads(): Promise<void> {
+  const running = [...jobs.values()].filter((job) => job.running);
+  for (const job of running) {
+    job.cancelRequested = true;
+    job.control?.cancel();
+  }
+  await Promise.all(running.map((job) => job.active.catch(() => undefined)));
+  for (const id of [...jobs.keys()]) {
+    const job = jobs.get(id);
+    const entry = catalogEntry(id);
+    if (!entry || !job) continue;
+    if (job.phase.status === 'paused' || job.phase.status === 'downloading' || job.phase.status === 'verifying') {
+      await cancelDownload(entry);
+    }
+  }
+}
+
 export function clearDownloadErrors(): void {
   if (errors.size === 0) return;
   errors.clear();

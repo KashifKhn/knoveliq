@@ -2,10 +2,16 @@ const LEGACY_VAULT_ID = 'default';
 
 export function vaultLockKeys(vaultId: string) {
   if (vaultId === LEGACY_VAULT_ID) {
-    return { enabled: 'knoveliq.lock.enabled', salt: 'knoveliq.lock.salt', hash: 'knoveliq.lock.hash' };
+    return {
+      enabled: 'knoveliq.lock.enabled',
+      credential: 'knoveliq.lock.credential',
+      salt: 'knoveliq.lock.salt',
+      hash: 'knoveliq.lock.hash',
+    };
   }
   return {
     enabled: `knoveliq.lock.${vaultId}.enabled`,
+    credential: `knoveliq.lock.${vaultId}.credential`,
     salt: `knoveliq.lock.${vaultId}.salt`,
     hash: `knoveliq.lock.${vaultId}.hash`,
   };
@@ -21,5 +27,5 @@ export function vaultThrottleKey(vaultId: string): string {
 
 export function vaultSecretKeys(vaultId: string): string[] {
   const keys = vaultLockKeys(vaultId);
-  return [keys.enabled, keys.salt, keys.hash, vaultBiometricKey(vaultId), vaultThrottleKey(vaultId)];
+  return [keys.enabled, keys.credential, keys.salt, keys.hash, vaultBiometricKey(vaultId), vaultThrottleKey(vaultId)];
 }

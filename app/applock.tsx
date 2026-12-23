@@ -27,6 +27,7 @@ export default function AppLock() {
   const [biometric, setBiometric] = useState<BiometricStatus | null>(null);
   const [bioEnabled, setBioEnabled] = useState(false);
   const [bioBusy, setBioBusy] = useState(false);
+  const [saving, setSaving] = useState(false);
 
   const refresh = useCallback(() => {
     if (!vaultId) {
@@ -73,35 +74,44 @@ export default function AppLock() {
   }
 
   async function apply() {
-    if (!action || !vaultId) return;
-    const pin = next.replace(/\D/g, '');
-    const currentPin = current.replace(/\D/g, '');
-    if (action === 'disable' || action === 'change') {
-      if (!(await verifyLockPin(vaultId, currentPin))) {
-        setError(true);
-        setMessage('That PIN did not match.');
+    if (!action || !vaultId || saving) return;
+    setSaving(true);
+    setError(false);
+    try {
+      const pin = next.replace(/\D/g, '');
+      const currentPin = current.replace(/\D/g, '');
+      if (action === 'disable' || action === 'change') {
+        if (!(await verifyLockPin(vaultId, currentPin))) {
+          setError(true);
+          setMessage('That PIN did not match.');
+          return;
+        }
+      }
+      if (action === 'disable') {
+        await disableLock(vaultId);
+        setEnabled(false);
+        setAction(null);
         return;
       }
-    }
-    if (action === 'disable') {
-      await disableLock(vaultId);
-      setEnabled(false);
+      if (!isValidPin(pin)) {
+        setError(true);
+        setMessage('Use 4 to 8 digits.');
+        return;
+      }
+      if (pin !== confirm.replace(/\D/g, '')) {
+        setError(true);
+        setMessage('The PINs do not match.');
+        return;
+      }
+      await setLockPin(vaultId, pin);
+      setEnabled(true);
       setAction(null);
-      return;
-    }
-    if (!isValidPin(pin)) {
+    } catch {
       setError(true);
-      setMessage('Use 4 to 8 digits.');
-      return;
+      setMessage('Could not update the vault lock. Try again.');
+    } finally {
+      setSaving(false);
     }
-    if (pin !== confirm.replace(/\D/g, '')) {
-      setError(true);
-      setMessage('The PINs do not match.');
-      return;
-    }
-    await setLockPin(vaultId, pin);
-    setEnabled(true);
-    setAction(null);
   }
 
   const title = action === 'disable' ? 'Disable app lock' : action === 'change' ? 'Change PIN' : 'Set app lock';
@@ -167,7 +177,7 @@ export default function AppLock() {
         <Field label="Confirm PIN" value={confirm} onChangeText={setConfirm} secure placeholder="Repeat PIN" />
       </>}
       {message && <Notice error={error} message={message} />}
-      <Button label={action === 'disable' ? 'Disable lock' : action === 'change' ? 'Save new PIN' : 'Enable lock'} onPress={() => void apply()} />
+      <Button label={saving ? 'Saving…' : action === 'disable' ? 'Disable lock' : action === 'change' ? 'Save new PIN' : 'Enable lock'} disabled={saving} onPress={() => void apply()} />
       <Button quiet label="Cancel" onPress={() => setAction(null)} />
     </Dialog>
   </Page>;

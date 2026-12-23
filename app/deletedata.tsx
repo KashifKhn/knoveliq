@@ -40,8 +40,14 @@ export default function DeleteData() {
       try {
         const { releaseAllEngines } = await import('@/engines/llm');
         const { clearChatConsents } = await import('@/privacy/chat-consent');
-        await releaseAllEngines().catch(() => undefined);
+        const { revokeApproval } = await import('@/privacy/gateway');
+        const { abortAllJobs } = await import('@/resources/cancellation');
+        const { cancelAllDownloads } = await import('@/models/download-manager');
+        abortAllJobs();
+        await cancelAllDownloads();
         clearChatConsents();
+        revokeApproval();
+        await releaseAllEngines().catch(() => undefined);
         await workspace.wipe();
         await load();
         router.replace('/welcome');

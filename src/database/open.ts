@@ -38,7 +38,12 @@ export function database(): Promise<SQLiteDatabase> {
 
 async function open(): Promise<SQLiteDatabase> {
   const meta = await activeVault();
-  const key = await readKey(meta.keyRef, databaseFile(meta.dbFile).exists);
+  const file = databaseFile(meta.dbFile);
+  const storedKey = await getItemAsync(meta.keyRef);
+  if (storedKey !== null && !file.exists) {
+    throw new WorkspaceError('The workspace database is missing. Restore a backup or reset this workspace.');
+  }
+  const key = await readKey(meta.keyRef, file.exists);
   const db = await openDatabaseAsync(meta.dbFile, { useNewConnection: true });
   try {
     await db.execAsync(`PRAGMA key = "x'${key}'";`);
@@ -92,7 +97,7 @@ export async function wipeWorkspace(): Promise<void> {
   } catch (error) {
     failures.push(error instanceof Error ? error.message : 'vault registry');
   }
-  for (const ref of ['knoveliq.workspace.v1', 'knoveliq.provider.key.active', 'knoveliq.lock.enabled', 'knoveliq.lock.salt', 'knoveliq.lock.hash', 'knoveliq.biometric.enabled']) {
+  for (const ref of ['knoveliq.workspace.v1', 'knoveliq.provider.key.active', 'knoveliq.lock.enabled', 'knoveliq.lock.credential', 'knoveliq.lock.salt', 'knoveliq.lock.hash', 'knoveliq.biometric.enabled']) {
     try {
       await deleteItemAsync(ref);
     } catch {
@@ -121,12 +126,10 @@ export async function wipeWorkspace(): Promise<void> {
   if (cache.exists) {
     try {
       for (const entry of cache.list()) {
-        if (entry instanceof File && entry.name.startsWith('knoveliq-')) {
-          try {
-            entry.delete();
-          } catch {
-            failures.push(entry.name);
-          }
+        try {
+          entry.delete();
+        } catch {
+          failures.push(entry.name || 'cache');
         }
       }
     } catch {

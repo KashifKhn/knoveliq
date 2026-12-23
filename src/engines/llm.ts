@@ -31,6 +31,7 @@ function llama(): LlamaModule {
 
 let generation: { key: string; context: LlamaContext } | undefined;
 let embedding: { key: string; context: LlamaContext } | undefined;
+let releaseSequence = 0;
 
 async function release(entry: { context: LlamaContext } | undefined) {
   if (!entry) return;
@@ -187,11 +188,17 @@ export const embeddingEngine = {
 };
 
 export async function releaseAllEngines(): Promise<void> {
+  const owner = `release:${++releaseSequence}`;
+  await acquireGate(owner);
   try {
-    await Promise.resolve(llama().releaseAllLlama()).catch(() => undefined);
-  } catch {
-    // The native module may be absent; cleanup is best-effort.
+    try {
+      await Promise.resolve(llama().releaseAllLlama()).catch(() => undefined);
+    } catch {
+      // The native module may be absent; cleanup is best-effort.
+    }
+    generation = undefined;
+    embedding = undefined;
+  } finally {
+    releaseGate(owner);
   }
-  generation = undefined;
-  embedding = undefined;
 }
