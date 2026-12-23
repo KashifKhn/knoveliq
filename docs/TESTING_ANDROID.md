@@ -11,7 +11,7 @@ The goal is **evidence-based verification**: every claim about behavior comes fr
 | Emulator AVD | `my_emulator` (do not wipe it, do not create a new AVD) |
 | Launcher | `~/launch_emulator.sh` (KVM, `-gpu host`, `-memory 6144`) |
 | ADB serial | `emulator-5554` |
-| App ID | `app.knoveliq.mobile` |
+| App ID | `dev.kashifkhan.knoveliq` |
 | Activity | `.MainActivity` |
 | Deep-link scheme | `knoveliq:///` |
 | Fixtures | push to `/sdcard/Download/` |
@@ -71,11 +71,11 @@ npm run android  # builds/installs the debug dev-client APK
 
 ```bash
 adb -s emulator-5554 install -r app/build/outputs/apk/release/app-release.apk
-adb -s emulator-5554 shell am start -n app.knoveliq.mobile/.MainActivity
-adb -s emulator-5554 shell pidof app.knoveliq.mobile
+adb -s emulator-5554 shell am start -n dev.kashifkhan.knoveliq/.MainActivity
+adb -s emulator-5554 shell pidof dev.kashifkhan.knoveliq
 ```
 
-`install -r` preserves app data. To start from a clean state, use the in-app delete-all flow or uninstall first. Capture a logcat baseline and watch for crashes:
+`install -r` preserves app data within the same package ID. A package-ID change (for example from `app.knoveliq.mobile` to `dev.kashifkhan.knoveliq`) cannot upgrade in place: uninstall the old package first, which deletes its app data. To start from a clean state, use the in-app delete-all flow or uninstall first. Capture a logcat baseline and watch for crashes:
 
 ```bash
 adb -s emulator-5554 logcat -d | grep -iE "fatal|exception|anr" | tail -20
@@ -174,7 +174,7 @@ After installing a release-like APK, run the scripted smoke pass:
 npm run android:smoke
 ```
 
-It launches the app, skips onboarding when present, checks Home/Settings/Privacy/Library/Knowledge Search/Models, writes screenshots to `/tmp/opencode/smoke-*.png`, and fails on a missing state or an app crash.
+It launches the app, skips onboarding when present, checks Home/Settings/Privacy/Library/Knowledge Search/Models, Providers and provider setup (both API formats), Workspaces, workspace creation and the backup/restore entry point, writes screenshots to `/tmp/opencode/smoke-*.png`, and fails on a missing state or an app crash.
 
 After a device pass, report what changed, what was verified with evidence, and what remains blocked or unverified.
 
@@ -205,8 +205,11 @@ The app's Device benchmark measures workspace search/list latency and, when a ge
 - [ ] Share-sheet import, camera OCR and file-based WAV transcription on real sensors/microphone.
 - [ ] App lock: set, background, wrong PIN fails, correct PIN unlocks, disable works.
 - [ ] Encrypted backup and restore round-trip preserves documents, chats, study items and provenance.
+- [ ] Create a second vault, verify isolated documents/chats, switch back to the original vault and verify its data, then delete the second vault.
+- [ ] Attempt a vault switch while indexing or generation is active; it must be blocked with an actionable message and no cross-vault write.
 - [ ] Both themes, largest text, reduce motion, 48dp targets and screen-reader traversal.
-- [ ] Network capture: zero app-initiated traffic in Sealed; approved provider request matches the previewed payload.
+- [ ] Network capture: zero app-initiated traffic in Sealed; OpenAI-compatible and Anthropic approval payloads match exactly; streaming works; denied/changed mode or provider invalidates approval.
+- [ ] Home endpoint policy: HTTPS for LAN servers; localhost/10.0.2.2/.local HTTP only for development.
 - [ ] Delete-all removes database, keys, originals and downloaded models; restart shows a clean welcome.
 - [ ] Two-device sync per [DEVICE_SYNC_DESIGN.md](DEVICE_SYNC_DESIGN.md) (when implemented).
 - [ ] No unresolved crash, data-loss, privacy or citation-integrity defect.

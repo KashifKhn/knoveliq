@@ -19,7 +19,7 @@ Knoveliq is a local-first, encrypted AI knowledge workspace for Android. Import 
 - **Assistant** — reusable personas, inspectable opt-in memory, generation controls (temperature, top-p, max answer length), two-model comparison, a device benchmark (workspace latency plus load/time-to-first-token/tokens-per-second) and an on-device knowledge map of documents and collections.
 - **Voice** — on-device WAV speech-to-text with whisper.cpp (Whisper Tiny English); review the transcript before asking in chat or saving it as a note. Audio is not uploaded.
 - **Models** — GGUF catalog, SHA-256 verified downloads, cancel/remove, default selection, and local generation through `llama.rn`.
-- **Providers** — OpenAI-compatible cloud or home server endpoints, masked secure keys, endpoint test, edit/remove, exact-payload approval and a local outbound audit log.
+- **Providers** — OpenAI-compatible and Anthropic cloud or home server endpoints, masked secure keys, format-aware endpoint test, edit/remove, exact-payload approval and a local outbound audit log. Home servers use HTTPS; localhost/10.0.2.2/.local HTTP is allowed for development.
 - **Study** — saved notes, reusable prompts, flashcards and quiz items with self-graded review results.
 - **Security & data** — PIN app lock (re-arms on background), passphrase-encrypted backup/restore (scrypt + XChaCha20-Poly1305), JSON export, and delete-all for data, keys and models.
 - **Interface** — Private Atelier design with Aurum Night and Ivory Atelier themes, bundled fonts, scalable text, a reduce-motion option, mode seal and bottom-sheet primitives.
@@ -53,7 +53,7 @@ src/
   rag/                    chunker, hybrid retrieval, citations, indexer
   chat/                   prompt templates, generation orchestration
   privacy/                policy gateway, exact payload builder
-  providers/              OpenAI-compatible streaming adapter
+  providers/              OpenAI-compatible and Anthropic streaming adapters
   engines/                llama.rn generation engine
   models/                 catalog, verified downloader
   resources/              AI resource gate (serializes heavy indexing)
@@ -102,7 +102,8 @@ Output: `android/app/build/outputs/apk/release/app-release.apk`. If your environ
 - **M1 — foundation and first usable workflow:** implemented and verified on an Android 14 emulator (onboarding → encrypted workspace → TXT import → keyword search → open → restart persistence, including airplane mode).
 - **M2–M6:** implemented in code, pending physical-device validation — models, library, grounded chat, providers/privacy, and data/settings.
 - **Later features:** chat organization and branching, personas, memory, generation controls, model comparison, device benchmark, knowledge map, bookmarks/highlights, original PDF layout, study tools with self-graded review, PIN lock, encrypted backup/restore, privacy audit log, and revision-aware stale-citation messaging.
-- **Release engineering:** signed-release CI workflow, dependency disposition, third-party notices, a scripted release-APK smoke pass, and a deterministic RAG/abstention harness. Store secrets and physical-device sign-off remain owner tasks.
+- **Workspaces & restore:** multiple encrypted vaults can be created, switched and deleted; heavyweight AI/import/backup work blocks switching, and stale writes are fenced by a vault epoch. Encrypted backup and in-place restore are enabled, with a direct “Save to Downloads” flow verified together with a delete-and-restore round-trip on the release APK.
+- **Release engineering:** signed-release CI workflow, dependency disposition, third-party notices, a scripted release-APK smoke pass, a deterministic RAG/abstention harness, a Play data-safety draft, and provider validation evidence. Store secrets and physical-device sign-off remain owner tasks.
 - **On-device generation:** verified with SmolLM2 360M and Qwen2.5 1.5B — local answers, grounded document retrieval, revision re-import, retrieved-source citations, stale-source warnings, in-session model switching and two-model comparison. A Stop crash from an unguarded native promise was found and fixed.
 - **On-device OCR:** image and camera capture via ML Kit, reviewed before import, verified online and in airplane mode. Release builds include R8 keep rules supplied by `plugins/withReleaseProguard.js`; a Library layout bug that hid new import actions was also fixed by making the page scroll.
 - **Benchmarks:** the Device benchmark now reports workspace search/list latency and, with a generation model installed, load time, time to first token, tokens and tokens per second. On the emulator, SmolLM2 360M measured ~1.5 s load, ~3.7 s to first token and ~8 tok/s.
@@ -120,6 +121,7 @@ See [PRORJECT_OVERVIEW.md](PRORJECT_OVERVIEW.md) for the current status summary.
 
 - Sealed mode makes no app-initiated network calls; downloads and remote AI require explicit user action and approval.
 - Local-only documents and private collections are excluded from every remote payload.
+- Home network endpoints use HTTPS; HTTP is limited to localhost, 10.0.2.2 and `.local` hosts for development.
 - Workspace and provider keys live in SecureStore; the database and stored originals are encrypted.
 - Original-layout PDF viewing writes a decrypted copy to the app's private cache only while the view is open and deletes it on exit (and at startup).
 - Shared-file plaintext copies are deleted after import.
@@ -130,6 +132,9 @@ See [PRORJECT_OVERVIEW.md](PRORJECT_OVERVIEW.md) for the current status summary.
 - [Developer docs](docs/Knoveliq_Developer_Docs/README.md) — product scope, architecture, design, roadmap and engineering rules. This is the authoritative source.
 - [Android emulator testing](docs/TESTING_ANDROID.md) — build, install, evidence-based UI testing, and the physical-device release pass.
 - [Encrypted device sync design](docs/DEVICE_SYNC_DESIGN.md) — pairing, encryption, consent and conflict plan (design only).
+- [Release process](docs/RELEASE.md) — signing, CI, and release gates.
+- [Play data safety draft](docs/PLAY_DATA_SAFETY.md) — store disclosure working draft and review checklist.
+- [Provider validation](docs/PROVIDER_VALIDATION.md) — OpenAI-compatible/Anthropic controlled-endpoint evidence.
 - [Project overview](PRORJECT_OVERVIEW.md) — concise status and coverage summary.
 - [UI/UX design reference](docs/knoveliq_ui_ux_design_system/) — read-only visual reference; PNGs lead visual decisions.
 

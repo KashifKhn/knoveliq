@@ -15,6 +15,8 @@ Do not publish an APK built this way.
 
 ## Signed production build
 
+Bump `expo.version` and `expo.android.versionCode` in `app.json` for every production build unless you use EAS remote versioning with auto-increment.
+
 The `plugins/withReleaseSigning.js` config plugin switches the release build to a real keystore only when all four variables are present. If any variable is missing it leaves the debug signing config in place, which is suitable only for local verification.
 
 ```bash
@@ -40,7 +42,7 @@ apksigner verify --print-certs android/app/build/outputs/apk/release/app-release
 
 ## CI
 
-`.github/workflows/release-android.yml` is a manual workflow. Add these repository secrets:
+`.github/workflows/release-android.yml` is a manual workflow. It fails when the signing secrets are missing and verifies that the built APK is not debug-signed. Add these repository secrets:
 
 | Secret | Purpose |
 |---|---|
@@ -55,8 +57,9 @@ Keep the keystore and passwords outside the repository. Rotating the key after p
 
 Before publishing:
 
-1. Run the physical-device checklist in [TESTING_ANDROID.md](../TESTING_ANDROID.md).
+1. Run the physical-device checklist in [TESTING_ANDROID.md](../TESTING_ANDROID.md). This is still a release-owner gate.
 2. Confirm `npx expo install --check` is clean.
 3. Review [DEPENDENCY_DISPOSITION.md](DEPENDENCY_DISPOSITION.md) and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
-4. Confirm the privacy policy and Play data-safety form match the shipped behavior.
-5. Confirm no unresolved Critical/High audit finding remains.
+4. Review [PLAY_DATA_SAFETY.md](PLAY_DATA_SAFETY.md) and confirm the data-safety form matches the shipped behavior.
+5. Review [PROVIDER_VALIDATION.md](PROVIDER_VALIDATION.md) and repeat controlled-endpoint checks for any provider change.
+6. Confirm no unresolved Critical/High audit finding remains.

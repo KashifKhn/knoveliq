@@ -54,6 +54,7 @@ jobs:
           npm run typecheck
           npm test
           npm run eval:rag
+          npm run eval:rag:quality
           npx expo install --check
           npm audit --omit=dev --audit-level=high
       - name: Resolve release version

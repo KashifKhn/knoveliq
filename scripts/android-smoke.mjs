@@ -125,7 +125,7 @@ async function main() {
   screenshot('backup-export');
 
   const crash = adb('logcat', '-d', '-b', 'crash', '-t', '200');
-  if (/app\.knoveliq\.mobile/.test(crash)) throw new Error('The app crashed during the smoke pass.');
+  if (crash.includes(packageName)) throw new Error('The app crashed during the smoke pass.');
   console.log('SMOKE PASSED');
 }
 

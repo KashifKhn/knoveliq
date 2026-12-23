@@ -34,7 +34,7 @@ src/
   rag/          chunker, hybrid retrieval, citations, indexer
   chat/         prompt templates, generation orchestration
   privacy/      policy gateway, exact payload builder
-  providers/    OpenAI-compatible streaming adapter
+  providers/    OpenAI-compatible and Anthropic streaming adapters
   engines/      llama.rn generation + embedding engine
   models/       catalog, verified downloader
   resources/    AI resource gate
@@ -49,8 +49,8 @@ tests/          Node host tests (schema, import, retrieval, payload, prompts)
 - M2 Models: catalog, SHA-256 verified download, cancel, remove, default selection, model details, local generation.
 - M3 Library: TXT/Markdown/PDF import, collections, dedupe, keyword indexing, reindex, delete/review, share-sheet import.
 - M4 Grounded chat: scoped sources, hybrid keyword+vector retrieval, citations, preview + deep link, abstention.
-- M5 Providers/privacy: OpenAI-compatible adapter, masked secure keys, exact-payload approval, endpoint test, provider edit/remove, Sealed default.
-- M6 Data/settings: themes, text size, storage overview, export (document text + chats), delete-all (DB, keys, models), temporary chats.
+- M5 Providers/privacy: OpenAI-compatible and Anthropic adapters, masked secure keys, exact-payload approval bound to mode/provider/key, format-aware endpoint test, provider edit/remove, Sealed default. Home uses HTTPS; localhost/10.0.2.2/.local HTTP is development-only.
+- M6 Data/settings: themes, text size, storage overview, export (document text + chats), encrypted backup with direct save and in-place restore (native round-trip verified), multiple vaults with heavy-work admission and stale-write fencing (switch/isolation/delete verified), delete-all (DB, keys, models), temporary chats.
 
 **Emulator verification (later features):** the following were exercised on the Android 14 emulator with a release-like APK and evidence-based checks: import review + keyword search (airplane mode), persistence across restart, Home mode switch, knowledge map, privacy audit log (receipt of a failed provider attempt and clear), personas create/attach, generation setting persistence, chat branching, Study self-grading, document summary hand-off, save-answer-as-note, JSON chat export, device benchmark, archive/unarchive, both themes, largest text, and reduce motion.
 
