@@ -99,7 +99,7 @@ export default function Providers() {
         <Icon name="router" size={20} color={colors.homeNetwork} />
         <View style={styles.cardText}>
           <Text style={[styles.addTitle, { color: colors.text }]}>Home network server</Text>
-          <Text style={[styles.body, { color: colors.textVariant }]}>Keep approved requests on your local network.</Text>
+          <Text style={[styles.body, { color: colors.textVariant }]}>Send approved requests to your configured server.</Text>
         </View>
       </View>
       <Icon name="chevron-right" size={20} color={colors.textVariant} />

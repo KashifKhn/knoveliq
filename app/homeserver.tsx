@@ -24,12 +24,12 @@ export default function HomeServer() {
 
   return <Page contentStyle={styles.page}>
     <DetailHeader title="Home network server" onBack={() => router.canGoBack() ? router.back() : router.replace('/providers')}
-      right={<Tag label={configured && info ? info.shortLabel : 'LAN only'} />} />
+      right={<Tag label={configured && info ? info.shortLabel : 'User server'} />} />
 
     <View style={[styles.notice, { borderColor: colors.outline, backgroundColor: colors.container }]}>
       <Icon name="router" size={20} color={colors.homeNetwork} />
       <Text style={[styles.body, { color: colors.textVariant }]}>
-        Requests go to your own server over HTTPS. For development, localhost, 10.0.2.2 and .local HTTP hosts are allowed. The app still asks before sending an exact payload, and local-only material is excluded.
+        Requests go to the server you configure over HTTPS. For development, localhost, 10.0.2.2 and .local HTTP hosts are allowed. A server outside your local network is still remote disclosure; the app asks before sending an exact payload, and local-only material is excluded.
       </Text>
     </View>
 

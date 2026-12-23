@@ -252,7 +252,7 @@ export default function BackupExport() {
       <View style={[styles.card, { borderColor: colors.outline, backgroundColor: colors.containerLow }]}>
         {BACKUP_RESTORE_ENABLED && <SettingsRow label="Restore from backup" description="Import a .knoveliq archive" onPress={() => void chooseRestoreFile()} />}
         <SettingsRow label="Export chats as Markdown" description="Plain text notes with citations" onPress={() => void exportMarkdown()} />
-        <SettingsRow label="Export workspace JSON" description="All documents, chats and metadata" onPress={() => void exportJson()} last />
+        <SettingsRow label="Export workspace JSON" description="Documents, chats and message text" onPress={() => void exportJson()} last />
       </View>
     </View>
 

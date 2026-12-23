@@ -417,7 +417,7 @@ export const documentStatusQuery = `
     (SELECT COUNT(*) FROM chunks c WHERE c.document_id = d.id) AS chunks,
     (SELECT COUNT(*) FROM embeddings e JOIN chunks c2 ON c2.id = e.chunk_id
       WHERE c2.document_id = d.id AND e.model_id = ?) AS embedded
-  FROM documents d ORDER BY d.id DESC LIMIT 200`;
+  FROM documents d ORDER BY d.id DESC`;
 
 export const collectionListQuery = `
   SELECT c.id, c.name, c.local_only AS localOnly, COUNT(m.document_id) AS documents
@@ -429,7 +429,7 @@ export const chatListQuery = `
     c.pinned AS pinned, c.archived AS archived,
     (SELECT COUNT(*) FROM messages m WHERE m.chat_id = c.id) AS messageCount,
     (SELECT content FROM messages m WHERE m.chat_id = c.id ORDER BY m.id DESC LIMIT 1) AS lastMessage
-  FROM chats c ORDER BY c.pinned DESC, c.updated_at DESC LIMIT 100`;
+  FROM chats c ORDER BY c.pinned DESC, c.updated_at DESC`;
 
 export const messageListQuery = `
   SELECT id, role, content, state, model, destination, restricted, evidence, retrieved, created_at AS createdAt
