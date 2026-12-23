@@ -56,7 +56,7 @@ jobs:
           npm run eval:rag
           npm run eval:rag:quality
           npx expo install --check
-          npm audit --omit=dev --audit-level=high
+          node scripts/audit-gate.mjs
       - name: Resolve release version
         id: version
         env:
