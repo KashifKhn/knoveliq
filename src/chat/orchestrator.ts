@@ -39,6 +39,7 @@ export async function prepareGeneration(input: {
       const vectors = await embeddingEngine.embed([input.question]);
       questionVector = vectors[0];
     } finally {
+      await embeddingEngine.unload().catch(() => undefined);
       releaseGate(owner);
     }
   }

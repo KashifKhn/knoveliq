@@ -49,6 +49,7 @@ export function useKnowledgeSearch(query: string): KnowledgeSearchState {
               if (controller.signal.aborted) return;
               questionVector = (await embeddingEngine.embed([trimmed]))[0];
             } finally {
+              await embeddingEngine.unload().catch(() => undefined);
               releaseGate(owner);
             }
           } catch {

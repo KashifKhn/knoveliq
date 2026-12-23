@@ -59,21 +59,36 @@ export const llmEngine = {
   async ensureLoaded(entry: EngineModel) {
     const key = `generation:${entry.id}`;
     if (generation?.key === key) return;
-    beginHeavyWork();
+    const owner = `load:${key}`;
+    await acquireGate(owner);
     try {
-      const previous = generation;
-      generation = undefined;
-      await release(previous);
-      generation = { key, context: await init({ model: entry.path, n_ctx: entry.context, n_batch: 512 }) };
+      if (generation?.key === key) return;
+      beginHeavyWork();
+      try {
+        const previous = generation;
+        generation = undefined;
+        await release(previous);
+        generation = { key, context: await init({ model: entry.path, n_ctx: entry.context, n_batch: 512 }) };
+      } finally {
+        endHeavyWork();
+      }
     } finally {
-      endHeavyWork();
+      releaseGate(owner);
     }
   },
 
   async countTokens(text: string): Promise<number> {
     if (!generation) throw new EngineError('generate', 'No generation model is loaded.');
-    const result = await generation.context.tokenize(text);
-    return result.tokens.length;
+    const owner = `tokens:${generation.key}`;
+    await acquireGate(owner);
+    try {
+      const current = generation;
+      if (!current) throw new EngineError('generate', 'No generation model is loaded.');
+      const result = await current.context.tokenize(text);
+      return result.tokens.length;
+    } finally {
+      releaseGate(owner);
+    }
   },
 
   async generate(input: { prompt: string; stops: readonly string[]; maxTokens: number; temperature?: number; topP?: number; signal: AbortSignal; onToken: (token: string) => void }): Promise<string> {
