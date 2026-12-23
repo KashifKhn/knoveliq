@@ -216,11 +216,19 @@ export function useLibrary(query: string) {
   }
 
   async function reindex(documentId: number) {
+    if (indexingRef.current) {
+      setImportState({ error: true, busy: false, message: 'Another document is still indexing. Try reindexing again when it finishes.' });
+      return;
+    }
     try {
       await prepareKeywordIndex(documentId);
       const document = await workspace.documents.open(documentId).catch(() => null);
       const indexed = await runEmbedding(documentId);
-      if (document && indexed) void notifyIndexingFinished(document.name);
+      if (!indexed) {
+        setImportState({ error: true, busy: false, message: 'Keyword index rebuilt, but semantic embeddings were not completed. Rebuild search embeddings from Storage.' });
+        return;
+      }
+      if (document) void notifyIndexingFinished(document.name);
     } catch (error) {
       setImportState({ error: true, busy: false, message: error instanceof Error ? error.message : 'Reindexing failed.' });
     }

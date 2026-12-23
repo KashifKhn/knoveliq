@@ -7,7 +7,7 @@ import { beginHeavyWork, endHeavyWork } from '@/resources/activity';
 import { embeddingEngine, llmEngine } from '@/engines/llm';
 import { acquireGate, releaseGate } from '@/resources/gate';
 import { MODEL_DOWNLOADS_ALLOWED } from '@/pilot';
-import { artifactMatches } from './verify';
+import { artifactMatches, pauseStateMatches } from './verify';
 
 export type DownloadPhase =
   | { status: 'idle' }
@@ -64,6 +64,7 @@ export async function downloadModel(input: {
   entry: CatalogEntry;
   resumed?: DownloadPauseState;
   resumedReceived?: number;
+  isCancelled?: () => boolean;
   onPhase: (phase: DownloadPhase) => void;
   register?: (control: DownloadControl) => void;
 }): Promise<DownloadOutcome> {
@@ -72,6 +73,7 @@ export async function downloadModel(input: {
     recordOutboundEvent({ destination: entry.url, providerLabel: 'Model download', model: entry.id, digest: entry.sha256, outcome: 'denied' });
     throw new WorkspaceError('Model downloads are disabled in this build.');
   }
+  if (input.isCancelled?.()) throw new WorkspaceError('The download was canceled.');
   const partial = modelFile(entry, true);
   const final = modelFile(entry, false);
   if (final.exists) {
@@ -85,6 +87,14 @@ export async function downloadModel(input: {
   }
 
   let pauseState = input.resumed;
+  if (pauseState && !pauseStateMatches(pauseState, {
+    url: entry.url,
+    fileUri: partial.uri,
+    partialSize: partial.exists ? partial.size ?? undefined : undefined,
+    received: input.resumedReceived,
+  })) {
+    pauseState = undefined;
+  }
   let task: DownloadTask | undefined;
   let onProgress = ({ bytesWritten, totalBytes }: { bytesWritten: number; totalBytes: number }) => {
     onPhase({ status: 'downloading', received: bytesWritten, total: totalBytes > 0 ? totalBytes : entry.size });
@@ -104,6 +114,7 @@ export async function downloadModel(input: {
   }
 
   let cancelRequested = false;
+  const cancelled = () => cancelRequested || Boolean(input.isCancelled?.());
   input.register?.({
     pause: async () => {
       if (task?.state === 'active') await task.pauseAsync();
@@ -117,19 +128,20 @@ export async function downloadModel(input: {
   onPhase({ status: 'downloading', received: pauseState ? input.resumedReceived ?? 0 : 0, total: entry.size });
   beginHeavyWork();
   let outcome: 'sent' | 'failed' | null = null;
-  let paused: DownloadOutcome | undefined;
   try {
+    if (cancelled()) throw new WorkspaceError('The download was canceled.');
     const file = pauseState ? await task.resumeAsync() : await task.downloadAsync();
+    if (cancelled()) throw new WorkspaceError('The download was canceled.');
     if (!file) {
       if (task.state === 'paused') {
         const received = partial.exists ? partial.size ?? input.resumedReceived ?? 0 : input.resumedReceived ?? 0;
-        paused = { status: 'paused', state: task.savable(), received };
-        return paused;
+        return { status: 'paused', state: task.savable(), received };
       }
       throw new WorkspaceError('The download was canceled.');
     }
     onPhase({ status: 'verifying' });
     const digest = await partial.digest('SHA-256');
+    if (cancelled()) throw new WorkspaceError('The download was canceled.');
     if (digest !== entry.sha256) {
       tryDelete(partial);
       throw new WorkspaceError('The downloaded file did not match its trusted checksum and was deleted.');
@@ -139,13 +151,22 @@ export async function downloadModel(input: {
       throw new WorkspaceError('The downloaded file has an unexpected size and was deleted.');
     }
     await partial.move(final, { overwrite: true });
+    if (cancelled()) {
+      tryDelete(final);
+      throw new WorkspaceError('The download was canceled.');
+    }
     await installVerified(entry, final);
+    if (cancelled()) {
+      tryDelete(final);
+      await workspace.models.remove(entry.id).catch(() => undefined);
+      throw new WorkspaceError('The download was canceled.');
+    }
     outcome = 'sent';
     return { status: 'complete' };
   } catch (error) {
     tryDelete(partial);
     outcome = 'failed';
-    if (cancelRequested || (error instanceof Error && error.name === 'AbortError')) {
+    if (cancelled() || (error instanceof Error && error.name === 'AbortError')) {
       throw new WorkspaceError('The download was canceled.');
     }
     if (error instanceof WorkspaceError) throw error;
@@ -155,7 +176,6 @@ export async function downloadModel(input: {
     if (outcome) {
       recordOutboundEvent({ destination: entry.url, providerLabel: 'Model download', model: entry.id, digest: entry.sha256, outcome });
     }
-    if (!paused) onPhase({ status: 'idle' });
     endHeavyWork();
   }
 }

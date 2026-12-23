@@ -1,4 +1,5 @@
 import { fromBase64, toBase64 } from './crypto.ts';
+import { chunkText, CHUNKER_VERSION } from '../../rag/chunker.ts';
 import {
   type BackupData,
   type BookmarkRow,
@@ -78,6 +79,11 @@ export async function restoreTables(run: RestoreSql, tables: BackupData['tables'
     await run(
       'INSERT INTO documents (id, name, body, original, hash, local_only, mime, revision, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
       document.id, document.name, document.body, fromBase64(document.original), document.hash, document.local_only, document.mime, document.revision, document.created_at, document.updated_at);
+    for (const chunk of chunkText(document.body)) {
+      await run(
+        'INSERT INTO chunks (document_id, seq, locator, text, chunker, revision) VALUES (?, ?, ?, ?, ?, ?)',
+        document.id, chunk.seq, chunk.locator, chunk.text, CHUNKER_VERSION, document.revision);
+    }
   }
   for (const revision of tables.documentRevisions) {
     await run(

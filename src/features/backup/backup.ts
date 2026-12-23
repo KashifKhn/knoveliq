@@ -1,7 +1,8 @@
 import { database } from '@/database/open';
 import { enqueueWrite } from '@/database/write-queue';
-import { prepareKeywordIndex, reindexEmbeddings } from '@/rag/indexer';
+import { reindexEmbeddings } from '@/rag/indexer';
 import { beginHeavyWork, endHeavyWork } from '@/resources/activity';
+import { acquireGate, releaseGate } from '@/resources/gate';
 import { isBackup, type BackupData } from './model';
 import { readBackupTables, restoreTables } from './tables';
 
@@ -10,6 +11,8 @@ export type { BackupQuery, RestoreSql } from './tables';
 export { readBackupTables, restoreTables } from './tables';
 
 export type RestoreSummary = { documents: number; chats: number; messages: number; notes: number; prompts: number; cards: number; quiz: number; memories: number; personas: number };
+
+let restoreSequence = 0;
 
 export async function collectBackup(): Promise<BackupData> {
   beginHeavyWork();
@@ -25,27 +28,20 @@ export async function collectBackup(): Promise<BackupData> {
 export async function restoreBackup(data: BackupData): Promise<RestoreSummary> {
   if (!isBackup(data)) throw new Error('This backup is not valid or comes from an unsupported version.');
   beginHeavyWork();
+  const owner = `restore:${++restoreSequence}`;
   try {
-    const db = await database();
-    const tables = data.tables;
-
-    await enqueueWrite(() => db.withTransactionAsync(async () => {
-      await restoreTables((sql, ...params) => db.runAsync(sql, ...params), tables);
-    }));
-
-    const failedIndexes: number[] = [];
-    for (const document of tables.documents) {
-      try {
-        await prepareKeywordIndex(document.id);
-      } catch {
-        failedIndexes.push(document.id);
-      }
-    }
-    if (failedIndexes.length > 0) {
-      throw new Error(`${failedIndexes.length} restored document${failedIndexes.length === 1 ? '' : 's'} could not be indexed. Re-index from Library.`);
+    await acquireGate(owner);
+    try {
+      const db = await database();
+      const tables = data.tables;
+      await enqueueWrite(() => db.withTransactionAsync(async () => {
+        await restoreTables((sql, ...params) => db.runAsync(sql, ...params), tables);
+      }));
+    } finally {
+      releaseGate(owner);
     }
     void reindexEmbeddings({}).catch(() => undefined);
-
+    const tables = data.tables;
     return {
       documents: tables.documents.length,
       chats: tables.chats.length,

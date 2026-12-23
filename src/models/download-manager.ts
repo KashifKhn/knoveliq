@@ -112,13 +112,15 @@ export async function restorePausedDownloads(vaultId: string): Promise<void> {
 }
 
 async function runDownload(entry: CatalogEntry, job: Job, resumed: DownloadPauseState | undefined, resumedReceived: number): Promise<void> {
-  const beforeBytes = await modelsDiskBytes().catch(() => 0);
   job.pauseState = undefined;
+  await persistPaused();
+  const beforeBytes = await modelsDiskBytes().catch(() => 0);
   try {
     const outcome = await downloadModel({
       entry,
       resumed,
       resumedReceived,
+      isCancelled: () => job.cancelRequested,
       onPhase: (phase) => {
         job.phase = phase;
         emit();
@@ -200,9 +202,8 @@ export async function cancelDownload(entry: CatalogEntry): Promise<void> {
     job.phase = { status: 'idle' };
     job.pauseState = undefined;
     await persistPaused();
-  } else if (job.control) {
-    job.control.cancel();
-    job.phase = { status: 'idle' };
+  } else {
+    job.control?.cancel();
   }
   emit();
 }

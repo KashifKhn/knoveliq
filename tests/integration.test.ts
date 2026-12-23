@@ -74,6 +74,9 @@ test('encrypted backup round-trip restores every content table and doubles as re
   assert.deepEqual(after, tables);
   const search = target.prepare("SELECT name FROM document_search WHERE document_search MATCH 'policy'").all() as { name: string }[];
   assert.deepEqual(search.map((row) => row.name), ['handbook.txt']);
+  const chunks = target.prepare('SELECT text FROM chunks WHERE document_id = 1').all() as { text: string }[];
+  assert.ok(chunks.length > 0);
+  assert.ok(chunks.some((chunk) => chunk.text.includes('local-only')));
   const evidence = JSON.parse((target.prepare('SELECT evidence FROM messages WHERE id = 1').get() as { evidence: string }).evidence) as Evidence[];
   assert.equal(evidence[0]?.id, 'S1');
 

@@ -12,6 +12,8 @@ export type IndexProgress = { done: number; total: number };
 
 export type IndexOutcome = { keywordReady: boolean; embedded: number };
 
+let indexSequence = 0;
+
 export async function prepareKeywordIndex(documentId: number): Promise<number> {
   beginHeavyWork();
   try {
@@ -26,7 +28,7 @@ export async function prepareKeywordIndex(documentId: number): Promise<number> {
 }
 
 export async function indexEmbeddings(input: { documentId: number; signal?: AbortSignal; onProgress?: (progress: IndexProgress) => void }): Promise<IndexOutcome> {
-  const owner = `index:${input.documentId}`;
+  const owner = `index:${input.documentId}:${++indexSequence}`;
   const model = await currentEmbeddingModel();
   const total = await workspace.chunks.count(input.documentId);
   if (!model || total === 0) return { keywordReady: total > 0, embedded: 0 };
@@ -68,7 +70,7 @@ export async function reindexEmbeddings(input: { signal?: AbortSignal; onProgres
   if (!entry?.embeddingDim) return { keywordReady: true, embedded: 0 };
   const rows = await workspace.chunks.missingEmbeddings(model.id, entry.embeddingDim);
   if (rows.length === 0) return { keywordReady: true, embedded: 0 };
-  const owner = `reindex:${model.id}`;
+  const owner = `reindex:${model.id}:${++indexSequence}`;
   beginHeavyWork();
   try {
     await acquireGate(owner, input.signal);
