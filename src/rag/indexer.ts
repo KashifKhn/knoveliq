@@ -66,7 +66,7 @@ export async function reindexEmbeddings(input: { signal?: AbortSignal; onProgres
   if (!model) return { keywordReady: true, embedded: 0 };
   const entry = catalogEntry(model.id);
   if (!entry?.embeddingDim) return { keywordReady: true, embedded: 0 };
-  const rows = await workspace.chunks.missingEmbeddings(model.id);
+  const rows = await workspace.chunks.missingEmbeddings(model.id, entry.embeddingDim);
   if (rows.length === 0) return { keywordReady: true, embedded: 0 };
   const owner = `reindex:${model.id}`;
   beginHeavyWork();

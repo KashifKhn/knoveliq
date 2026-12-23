@@ -342,10 +342,15 @@ export const chatBranchSourceQuery = `
   SELECT title, mode, model_id AS modelId, persona_id AS personaId FROM chats WHERE id = ?`;
 
 export const chatBranchFamilyQuery = `
+  WITH RECURSIVE descendants(id) AS (
+    SELECT id FROM chats WHERE id = ?
+    UNION ALL
+    SELECT c.id FROM chats c JOIN descendants d ON c.source_chat_id = d.id
+  )
   SELECT c.id, c.title, c.mode, c.model_id AS modelId, c.updated_at AS updatedAt, c.source_message_id AS sourceMessageId,
     (SELECT COUNT(*) FROM messages m WHERE m.chat_id = c.id) AS messageCount,
     (SELECT content FROM messages m WHERE m.chat_id = c.id ORDER BY m.id DESC LIMIT 1) AS lastMessage
-  FROM chats c WHERE c.id = ? OR c.source_chat_id = ?
+  FROM chats c JOIN descendants d ON d.id = c.id
   ORDER BY c.id`;
 
 export const chatForkMessageQuery = `
@@ -398,7 +403,7 @@ export const embeddingsUpsertQuery = `
 
 export const missingEmbeddingsQuery = `
   SELECT c.id AS chunkId, c.text AS text
-  FROM chunks c LEFT JOIN embeddings e ON e.chunk_id = c.id AND e.model_id = ?
+  FROM chunks c LEFT JOIN embeddings e ON e.chunk_id = c.id AND e.model_id = ? AND e.dim = ?
   WHERE e.chunk_id IS NULL ORDER BY c.id`;
 
 export const documentStatusQuery = `

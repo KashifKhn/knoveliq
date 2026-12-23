@@ -9,6 +9,7 @@ import {
   defaultRegistry,
   isRegistry,
   LEGACY_PROVIDER_KEY_REF,
+  LEGACY_VAULT_ID,
   providerKeyRef,
   removeVault,
   renameVault as renameIn,
@@ -95,7 +96,9 @@ async function deleteVaultFiles(meta: VaultMeta): Promise<string[]> {
     }
   }
   if (failures.length > 0) return failures;
-  for (const ref of [meta.keyRef, providerKeyRef(meta.id), ...vaultSecretKeys(meta.id)]) {
+  const refs = [meta.keyRef, providerKeyRef(meta.id), ...vaultSecretKeys(meta.id)];
+  if (meta.id === LEGACY_VAULT_ID) refs.push(LEGACY_PROVIDER_KEY_REF);
+  for (const ref of refs) {
     try {
       await deleteItemAsync(ref);
     } catch {

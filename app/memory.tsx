@@ -2,7 +2,7 @@ import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Button, ConfirmDialog, Dialog, Field, Notice, Page } from '@/components/atelier';
-import { Icon } from '@/components/shell';
+import { Icon, Toggle } from '@/components/shell';
 import { workspace, type MemoryRow } from '@/database/workspace';
 import { useTheme } from '@/theme';
 
@@ -22,6 +22,7 @@ export default function Memory() {
   const [editorOpen, setEditorOpen] = useState(false);
   const [editing, setEditing] = useState<MemoryRow | null>(null);
   const [body, setBody] = useState('');
+  const [restricted, setRestricted] = useState(true);
   const [deleteTarget, setDeleteTarget] = useState<MemoryRow | null>(null);
 
   const refresh = useCallback(async () => {
@@ -38,14 +39,15 @@ export default function Memory() {
   function openEditor(memory?: MemoryRow) {
     setEditing(memory ?? null);
     setBody(memory?.body ?? '');
+    setRestricted(memory?.restricted ?? true);
     setEditorOpen(true);
   }
 
   async function save() {
     const text = body.trim();
     if (!text) return;
-    if (editing) await workspace.memories.update(editing.id, text).catch(() => setError(true));
-    else await workspace.memories.create(text).catch(() => setError(true));
+    if (editing) await workspace.memories.update(editing.id, text, restricted).catch(() => setError(true));
+    else await workspace.memories.create(text, restricted).catch(() => setError(true));
     setEditorOpen(false);
     await refresh();
   }
@@ -69,7 +71,7 @@ export default function Memory() {
     </View>
 
     <Text style={[styles.body, { color: colors.textVariant }]}>
-      Nothing is remembered automatically. Each fact below is added to new answers only while it is saved here, and is never sent to a provider unless you approve a request whose exact payload includes it.
+      Nothing is remembered automatically. Each fact below is added to new answers only while it is saved here. Facts stay local-only unless you allow them in an approved remote request.
     </Text>
 
     {error && <Notice error message="Could not read your saved memory." />}
@@ -83,7 +85,7 @@ export default function Memory() {
     {memories.map((memory) => <View key={memory.id} style={[styles.card, { borderColor: colors.outline, backgroundColor: colors.containerLow }]}>
       <Text style={[styles.body, { color: colors.text }]}>{memory.body}</Text>
       <View style={[styles.cardFooter, { borderTopColor: colors.outline }]}>
-        <Text style={[styles.mono, { color: colors.accent }]}>Saved {savedOn(memory.createdAt)}</Text>
+        <Text style={[styles.mono, { color: colors.accent }]}>Saved {savedOn(memory.createdAt)} · {memory.restricted ? 'Local only' : 'Remote allowed'}</Text>
         <View style={styles.actions}>
           <Pressable accessibilityRole="button" accessibilityLabel="Edit memory" onPress={() => openEditor(memory)} hitSlop={8} style={styles.iconButton}>
             <Icon name="pencil-outline" size={18} color={colors.textVariant} />
@@ -97,6 +99,13 @@ export default function Memory() {
 
     <Dialog visible={editorOpen} title={editing ? 'Edit memory' : 'Add memory'} onClose={() => setEditorOpen(false)}>
       <Field label="Fact" value={body} onChangeText={setBody} multiline autoCapitalize="sentences" placeholder="Something durable and useful to remember" />
+      <View style={styles.toggleRow}>
+        <View style={styles.toggleText}>
+          <Text style={[styles.label, { color: colors.text }]}>Allow in approved remote requests</Text>
+          <Text style={[styles.body, { color: colors.textVariant }]}>{restricted ? 'Off: excluded from every remote payload.' : 'On: included in the exact payload you approve.'}</Text>
+        </View>
+        <Toggle label="Allow memory fact in approved remote requests" value={!restricted} onChange={(allow) => setRestricted(!allow)} />
+      </View>
       <Text style={[styles.body, { color: colors.textVariant }]}>Keep it short and factual. Avoid secrets, passwords or anything you would not want in an approved provider request.</Text>
       <Button label={editing ? 'Save changes' : 'Save memory'} disabled={!body.trim()} onPress={() => void save()} />
       <Button quiet label="Cancel" onPress={() => setEditorOpen(false)} />
@@ -121,6 +130,9 @@ const styles = StyleSheet.create({
   title: { fontFamily: 'Fraunces_500Medium', fontSize: 22, lineHeight: 28, letterSpacing: -0.2 },
   mono: { fontFamily: 'JetBrainsMono_500Medium', fontSize: 12, lineHeight: 16 },
   body: { fontFamily: 'Manrope_400Regular', fontSize: 14, lineHeight: 20 },
+  toggleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
+  toggleText: { flex: 1, minWidth: 0, gap: 2 },
+  label: { fontFamily: 'Manrope_600SemiBold', fontSize: 14, lineHeight: 20 },
   card: { borderWidth: 1, borderRadius: 20, padding: 16, gap: 12 },
   cardTitle: { fontFamily: 'Fraunces_500Medium', fontSize: 18, lineHeight: 24 },
   cardFooter: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, borderTopWidth: StyleSheet.hairlineWidth, paddingTop: 8 },

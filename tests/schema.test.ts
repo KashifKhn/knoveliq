@@ -168,8 +168,11 @@ test('embedding vectors are versioned per model and dedupe per chunk', () => {
   const restored = new Float32Array(new Uint8Array((db.prepare('SELECT vector FROM embeddings WHERE model_id = ?').get('bge') as { vector: Uint8Array }).vector).buffer, 0, 4);
   assert.deepEqual([...restored], [1, 2, 3, 4]);
 
-  const missing = db.prepare(missingEmbeddingsQuery).all('bge') as { chunkId: number }[];
+  const missing = db.prepare(missingEmbeddingsQuery).all('bge', 4) as { chunkId: number }[];
   assert.deepEqual(missing.map((row) => row.chunkId), [chunkRows[1]!.id]);
+  upsert.run(chunkRows[0]!.id, 'dimmodel', 8, bytes);
+  const missingWrongDim = db.prepare(missingEmbeddingsQuery).all('dimmodel', 4) as { chunkId: number }[];
+  assert.deepEqual(missingWrongDim.map((row) => row.chunkId), chunkRows.map((row) => row.id));
 
   db.prepare('DELETE FROM chunks WHERE id = ?').run(chunkRows[0]!.id);
   assert.equal((db.prepare('SELECT COUNT(*) AS c FROM embeddings').get() as { c: number }).c, 0);
@@ -406,16 +409,17 @@ test('v12 databases backfill document revision timestamps', () => {
   db.close();
 });
 
-test('v16 branch columns record the fork and the family query returns root plus branches', () => {
+test('v16 branch columns record the fork and the family query returns nested branches', () => {
   const db = open();
   const root = Number(db.prepare('INSERT INTO chats (title, mode, created_at, updated_at) VALUES (?, ?, ?, ?)').run('Root chat', 'general', 1, 1).lastInsertRowid);
   const message = Number(db.prepare('INSERT INTO messages (chat_id, role, content, state, created_at) VALUES (?, ?, ?, ?, ?)').run(root, 'user', 'Fork here', 'complete', 2).lastInsertRowid);
   const branch = Number(db.prepare('INSERT INTO chats (title, mode, source_chat_id, source_message_id, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)').run('Root chat · branch', 'general', root, message, 3, 3).lastInsertRowid);
+  const nested = Number(db.prepare('INSERT INTO chats (title, mode, source_chat_id, source_message_id, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)').run('Root chat · nested', 'general', branch, message, 4, 4).lastInsertRowid);
   const columns = (db.prepare('PRAGMA table_info(chats)').all() as { name: string }[]).map((row) => row.name);
   assert.ok(columns.includes('source_chat_id'));
   assert.ok(columns.includes('source_message_id'));
-  const rows = db.prepare(chatBranchFamilyQuery).all(root, root) as { id: number; sourceMessageId: number | null }[];
-  assert.deepEqual(rows.map((row) => row.id), [root, branch]);
+  const rows = db.prepare(chatBranchFamilyQuery).all(root) as { id: number; sourceMessageId: number | null }[];
+  assert.deepEqual(rows.map((row) => row.id), [root, branch, nested]);
   assert.equal(rows[1]?.sourceMessageId, message);
   assert.equal((db.prepare(chatForkMessageQuery).get(message) as { content: string }).content, 'Fork here');
   db.close();

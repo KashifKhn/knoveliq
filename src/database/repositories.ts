@@ -466,9 +466,17 @@ export const chats = {
     const current = await db.getFirstAsync<{ id: number; sourceChatId: number | null; sourceMessageId: number | null }>(
       'SELECT id, source_chat_id AS sourceChatId, source_message_id AS sourceMessageId FROM chats WHERE id = ?', chatId);
     if (!current) return null;
-    const rootId = current.sourceChatId ?? current.id;
+    let rootId = current.id;
+    const seen = new Set<number>();
+    while (!seen.has(rootId)) {
+      seen.add(rootId);
+      const parent = await db.getFirstAsync<{ sourceChatId: number | null }>(
+        'SELECT source_chat_id AS sourceChatId FROM chats WHERE id = ?', rootId);
+      if (!parent?.sourceChatId) break;
+      rootId = parent.sourceChatId;
+    }
     const root = await db.getFirstAsync<{ title: string }>('SELECT title FROM chats WHERE id = ?', rootId);
-    const branches = await db.getAllAsync<BranchRow>(chatBranchFamilyQuery, rootId, rootId);
+    const branches = await db.getAllAsync<BranchRow>(chatBranchFamilyQuery, rootId);
     const forkMessageId = current.sourceMessageId ?? branches.find((branch) => branch.sourceMessageId !== null)?.sourceMessageId ?? null;
     const fork = forkMessageId ? await db.getFirstAsync<{ content: string }>(chatForkMessageQuery, forkMessageId) : null;
     return {
@@ -669,7 +677,7 @@ export const messages = {
 export const models = {
   async install(input: StoredModel) {
     await (await database()).runAsync(
-      'INSERT INTO models (id, purpose, path, sha256, size, installed_at) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET path=excluded.path, sha256=excluded.sha256, size=excluded.size, installed_at=excluded.installed_at',
+      'INSERT INTO models (id, purpose, path, sha256, size, installed_at) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET purpose=excluded.purpose, path=excluded.path, sha256=excluded.sha256, size=excluded.size, installed_at=excluded.installed_at',
       input.id, input.purpose, input.path, input.sha256, input.size, input.installedAt);
   },
   async remove(id: string) {
@@ -729,8 +737,8 @@ export const chunks = {
       'SELECT COUNT(*) AS count FROM embeddings e JOIN chunks c ON c.id = e.chunk_id WHERE c.document_id = ? AND e.model_id = ?', documentId, modelId);
     return row?.count ?? 0;
   },
-  async missingEmbeddings(modelId: string) {
-    return (await database()).getAllAsync<{ chunkId: number; text: string }>(missingEmbeddingsQuery, modelId);
+  async missingEmbeddings(modelId: string, dim: number) {
+    return (await database()).getAllAsync<{ chunkId: number; text: string }>(missingEmbeddingsQuery, modelId, dim);
   },
   async keywordSearch(match: string, scopeIds: readonly number[]) {
     const { sql, params } = searchChunksQuery(match, scopeIds);
@@ -785,7 +793,7 @@ export const audit = {
     const db = await database();
     await db.runAsync(
       'INSERT INTO outbound_log (destination, provider_label, model, digest, outcome, status, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
-      input.destination, input.providerLabel ?? null, input.model ?? null, input.digest ?? null, input.outcome, input.status ?? null, now());
+      input.destination, input.providerLabel ?? null, input.model ?? null, input.digest ? input.digest.slice(0, 16) : null, input.outcome, input.status ?? null, now());
     await db.runAsync('DELETE FROM outbound_log WHERE id NOT IN (SELECT id FROM outbound_log ORDER BY id DESC LIMIT 500)');
   },
   async list(limit = 100): Promise<OutboundRow[]> {
@@ -814,8 +822,8 @@ export const personas = {
       'SELECT id, name, body, restricted, created_at AS createdAt FROM personas WHERE id = ?', id);
     return row ? { ...row, restricted: row.restricted === 1 } : null;
   },
-  async update(id: number, name: string, body: string) {
-    await (await database()).runAsync('UPDATE personas SET name = ?, body = ? WHERE id = ?', name, body, id);
+  async update(id: number, name: string, body: string, restricted: boolean) {
+    await (await database()).runAsync('UPDATE personas SET name = ?, body = ?, restricted = ? WHERE id = ?', name, body, restricted ? 1 : 0, id);
   },
   async remove(id: number) {
     await (await database()).runAsync('DELETE FROM personas WHERE id = ?', id);
@@ -832,8 +840,8 @@ export const memories = {
     return (await (await database()).getAllAsync<RawMemory>(memoryListQuery))
       .map((row) => ({ ...row, restricted: row.restricted === 1 }));
   },
-  async update(id: number, body: string) {
-    await (await database()).runAsync('UPDATE memories SET body = ? WHERE id = ?', body, id);
+  async update(id: number, body: string, restricted: boolean) {
+    await (await database()).runAsync('UPDATE memories SET body = ?, restricted = ? WHERE id = ?', body, restricted ? 1 : 0, id);
   },
   async remove(id: number) {
     await (await database()).runAsync('DELETE FROM memories WHERE id = ?', id);
