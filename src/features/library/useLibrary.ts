@@ -150,6 +150,7 @@ export function useLibrary(query: string) {
     let duplicates = 0;
     let failed = 0;
     const importedIds: number[] = [];
+    const importedNames: string[] = [];
     try {
       for (const item of items) {
         if (!item.document) continue;
@@ -163,6 +164,7 @@ export function useLibrary(query: string) {
             continue;
           }
           importedIds.push(documentId);
+          importedNames.push(item.name);
           imported += 1;
           updatePending(item.key, { status: 'imported', resultId: documentId, passages: chunks.length });
         } catch (error) {
@@ -176,9 +178,15 @@ export function useLibrary(query: string) {
       if (failed > 0) parts.push(`${failed} failed`);
       setImportState({ busy: false, error: failed > 0, message: parts.join(' · ') });
       if (imported > 0) {
-        void notifyIndexingFinished(imported === 1 ? items[0]?.name ?? 'File' : `${imported} documents`);
+        const label = imported === 1 ? importedNames[0] ?? 'File' : `${imported} documents`;
         if (await currentEmbeddingModel()) {
-          void (async () => { for (const id of importedIds) await runEmbedding(id); })();
+          void (async () => {
+            let indexed = true;
+            for (const id of importedIds) indexed = (await runEmbedding(id)) && indexed;
+            if (indexed) void notifyIndexingFinished(label);
+          })();
+        } else {
+          void notifyIndexingFinished(label);
         }
       }
     } finally {
@@ -186,14 +194,16 @@ export function useLibrary(query: string) {
     }
   }
 
-  async function runEmbedding(documentId: number) {
-    if (documentId <= 0 || indexingRef.current) return;
+  async function runEmbedding(documentId: number): Promise<boolean> {
+    if (documentId <= 0 || indexingRef.current) return false;
     const controller = new AbortController();
     indexingRef.current = controller;
     try {
       await indexEmbeddings({ documentId, signal: controller.signal, onProgress: (progress) => setIndexing({ id: documentId, ...progress }) });
+      return true;
     } catch {
       setIndexing(null);
+      return false;
     } finally {
       indexingRef.current = null;
       setIndexing(null);
@@ -209,8 +219,8 @@ export function useLibrary(query: string) {
     try {
       await prepareKeywordIndex(documentId);
       const document = await workspace.documents.open(documentId).catch(() => null);
-      if (document) void notifyIndexingFinished(document.name);
-      await runEmbedding(documentId);
+      const indexed = await runEmbedding(documentId);
+      if (document && indexed) void notifyIndexingFinished(document.name);
     } catch (error) {
       setImportState({ error: true, busy: false, message: error instanceof Error ? error.message : 'Reindexing failed.' });
     }

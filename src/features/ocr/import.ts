@@ -24,7 +24,13 @@ export async function importOcrText(input: { fileName: string; text: string; loc
     chunker: CHUNKER_VERSION,
   });
   if (!documentId) return 0;
-  void notifyIndexingFinished(name);
-  void indexEmbeddings({ documentId }).catch(() => undefined);
+  void (async () => {
+    try {
+      await indexEmbeddings({ documentId });
+    } catch {
+      return;
+    }
+    await notifyIndexingFinished(name);
+  })();
   return documentId;
 }
