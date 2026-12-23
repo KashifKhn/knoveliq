@@ -47,6 +47,10 @@ test('mode, provider kind and provider revision are part of the authorization', 
   const signature = providerSignature({
     kind: 'cloud', format: 'openai', label: 'Cloud', baseUrl: 'https://api.example.com/v1', model: 'model', apiKeyRef: 'key',
   });
+  const rotatedKey = providerSignature({
+    kind: 'cloud', format: 'openai', label: 'Cloud', baseUrl: 'https://api.example.com/v1', model: 'model', apiKeyRef: 'key', apiKey: 'new-secret',
+  });
+  assert.notEqual(signature, rotatedKey);
   const anthropic = providerSignature({
     kind: 'cloud', format: 'anthropic', label: 'Cloud', baseUrl: 'https://api.example.com/v1', model: 'model', apiKeyRef: 'key',
   });

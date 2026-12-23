@@ -128,6 +128,7 @@ export default function ProviderAdd() {
       baseUrl: baseUrl.trim().replace(/\/+$/, ''),
       model: model.trim(),
       apiKeyRef: ref,
+      apiKey: key,
     });
     const body = providerTestBody(format, model);
     setTesting(true);

@@ -168,7 +168,7 @@ export function useChatSession() {
     return chatConsentKey(vaultId, chat.id);
   }, [chat, temporary, vaultId]);
 
-  const refreshChatGrant = useCallback((provider?: ProviderIdentity) => {
+  const refreshChatGrant = useCallback(async (provider?: ProviderIdentity) => {
     const key = grantKey();
     if (!key) { setChatGranted(false); return; }
     if (workspaceMode === 'sealed') {
@@ -177,23 +177,24 @@ export function useChatSession() {
       return;
     }
     if (!provider || currentMode() !== provider.kind) { setChatGranted(false); return; }
+    const apiKey = (await getItemAsync(provider.apiKeyRef)) ?? '';
     setChatGranted(hasChatConsent(key, {
       endpoint: providerEndpoint(provider.baseUrl, provider.format),
-      signature: providerSignature(provider),
+      signature: providerSignature({ ...provider, apiKey }),
       mode: provider.kind,
     }));
   }, [grantKey, workspaceMode]);
 
   useFocusEffect(useCallback(() => {
     if (workspaceMode === 'sealed') {
-      refreshChatGrant();
+      void refreshChatGrant();
       return;
     }
     let active = true;
     void workspace.providers.get().then((provider) => {
       if (!active) return;
       setProviderLabel(provider?.label ?? null);
-      refreshChatGrant(provider);
+      void refreshChatGrant(provider);
     }).catch(() => undefined);
     return () => { active = false; };
   }, [refreshChatGrant, workspaceMode]));
@@ -304,15 +305,15 @@ export function useChatSession() {
     try {
       const provider = await workspace.providers.get();
       if (!provider) throw new Error('No provider is configured.');
-      if (providerSignature(provider) !== pending.signature) {
+      const apiKey = await getItemAsync(provider.apiKeyRef);
+      if (apiKey === null) throw new Error('The provider API key is missing. Re-enter it in Settings.');
+      if (providerSignature({ ...provider, apiKey }) !== pending.signature) {
         throw new Error('The provider settings changed. Review and approve this request again.');
       }
       const current = currentMode();
       if (current === 'sealed' || current !== pending.mode || current !== provider.kind) {
         throw new Error('The privacy mode changed. Review and approve this request again.');
       }
-      const apiKey = await getItemAsync(provider.apiKeyRef);
-      if (apiKey === null) throw new Error('The provider API key is missing. Re-enter it in Settings.');
       const digest = await payloadDigest(pending.body);
       if (options?.allowChat) {
         const key = grantKey();
@@ -522,10 +523,12 @@ export function useChatSession() {
       if (wantsProvider) {
         const provider = await workspace.providers.get();
         if (!provider) throw new Error('No provider is configured.');
+        const apiKey = await getItemAsync(provider.apiKeyRef);
+        if (apiKey === null) throw new Error('The provider API key is missing. Re-enter it in Settings.');
         const mode = currentMode();
         if (mode === 'sealed') throw new Error('Switch to Open or Home mode to use a provider.');
         if (mode !== provider.kind) throw new Error(`This ${provider.kind} provider is not available in ${mode} mode.`);
-        const signature = providerSignature(provider);
+        const signature = providerSignature({ ...provider, apiKey });
         const request = prepareRemote({
           endpoint: provider.baseUrl,
           format: provider.format,
