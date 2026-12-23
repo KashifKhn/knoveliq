@@ -23,3 +23,21 @@ test('long questions are not rewritten even when they contain pronouns', () => {
 test('no prior user turn leaves the question intact', () => {
   assert.equal(resolveQuery('What about it?', []), 'What about it?');
 });
+
+test('a standalone short wh-question is not rewritten with prior context', () => {
+  assert.equal(resolveQuery('When does Project Aurora launch?', history), 'When does Project Aurora launch?');
+  assert.equal(resolveQuery('What is the approved budget?', history), 'What is the approved budget?');
+  assert.equal(resolveQuery('Who is the chief executive?', history), 'Who is the chief executive?');
+});
+
+test('a short wh-fragment still uses prior context', () => {
+  assert.equal(resolveQuery('Why?', history), 'What was revenue in 2024? Why?');
+});
+
+test('prior context is truncated without cutting off the current question', () => {
+  const longHistory = [{ role: 'user' as const, content: 'background '.repeat(80) }];
+  const resolved = resolveQuery('How about it?', longHistory);
+  assert.ok(resolved.endsWith('How about it?'));
+  assert.ok(resolved.length <= 240);
+  assert.ok(resolved.includes('background'));
+});

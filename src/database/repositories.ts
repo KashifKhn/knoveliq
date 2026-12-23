@@ -24,6 +24,7 @@ import {
   restrictedDocumentsQuery,
   searchChunksQuery,
   searchDocuments,
+  staleChunkDocumentsQuery,
   storageQuery,
 } from './schema';
 import { keywordQuery } from '@/features/library/text';
@@ -727,6 +728,9 @@ export const chunks = {
   async documentChunks(documentId: number) {
     return (await database()).getAllAsync<{ chunkId: number; seq: number; locator: number; text: string }>(
       'SELECT id AS chunkId, seq, locator, text FROM chunks WHERE document_id = ? ORDER BY seq', documentId);
+  },
+  async staleDocuments(chunker: string) {
+    return (await database()).getAllAsync<{ id: number }>(staleChunkDocumentsQuery, chunker);
   },
   async count(documentId: number) {
     const row = await (await database()).getFirstAsync<{ count: number }>('SELECT COUNT(*) AS count FROM chunks WHERE document_id = ?', documentId);

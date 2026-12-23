@@ -69,3 +69,14 @@ test('markdown headings start a new structural segment', () => {
   assert.ok(!chunks[0]!.text.includes('## Renewal terms'));
   assertAligned(text, chunks);
 });
+
+test('a short preceding paragraph does not duplicate a later locator', () => {
+  const text = `Short intro.\n\n${'Long body '.repeat(100)}`;
+  const chunks = chunkText(text);
+  assert.ok(chunks.length > 1);
+  for (let index = 1; index < chunks.length; index += 1) {
+    assert.ok(chunks[index]!.locator > chunks[index - 1]!.locator);
+  }
+  assert.ok(!chunks[1]!.text.startsWith('Short intro.'));
+  assertAligned(text, chunks);
+});

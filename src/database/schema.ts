@@ -371,6 +371,12 @@ export const documentRevisionUpdateQuery = `
     local_only = CASE WHEN ? = 1 THEN 1 ELSE local_only END
   WHERE id = ?`;
 
+export const staleChunkDocumentsQuery = `
+  SELECT id FROM documents WHERE NOT EXISTS (SELECT 1 FROM chunks c WHERE c.document_id = documents.id)
+  UNION
+  SELECT DISTINCT document_id AS id FROM chunks WHERE chunker <> ?
+  ORDER BY id`;
+
 const chunkColumns = 'c.id AS chunkId, c.document_id AS documentId, d.name AS documentName, c.revision AS revision, c.locator AS locator, c.text AS text';
 
 export function searchChunksQuery(match: string, scopeIds: readonly number[]): { sql: string; params: (string | number)[] } {

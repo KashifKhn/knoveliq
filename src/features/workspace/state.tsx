@@ -2,6 +2,7 @@ import { createContext, useContext, useCallback, useEffect, useState, type Props
 import { workspace, type VaultMeta } from '@/database/workspace';
 import { textSizeOptions, themeOptions, type TextSize, type ThemeChoice } from '@/theme';
 import { reconcileModels } from '@/features/models/reconcile';
+import { reconcileChunkVersions } from '@/rag/indexer';
 import { releaseAllEngines } from '@/engines/llm';
 import { heavyWorkActive } from '@/resources/activity';
 import { clearChatConsents } from '@/privacy/chat-consent';
@@ -78,6 +79,7 @@ export function WorkspaceProvider({ children }: PropsWithChildren) {
         vaults,
         onboarded: preferences.get('onboarded') === 'yes',
       });
+      void reconcileChunkVersions().catch(() => undefined);
     } catch (error) {
       setState({ status: 'error', message: error instanceof Error ? error.message : 'Could not open encrypted storage.' });
     }

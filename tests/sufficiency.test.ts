@@ -40,3 +40,13 @@ test('a single common term is not enough when the key entity is missing', () => 
 test('a multi-term question with the named entity proceeds', () => {
   assert.equal(evidenceIsSufficient('When does Project Aurora launch?', [evidence('Project Aurora launches on 2026-03-14.')]), true);
 });
+
+test('substring collisions do not count as matching evidence', () => {
+  assert.equal(evidenceIsSufficient('What is the rate?', [evidence('Our corporate strategy is clear.')]), false);
+});
+
+test('proper nouns in the first position or acronyms must appear in evidence', () => {
+  assert.equal(evidenceIsSufficient('Mars budget?', [evidence('The approved budget is 120,000 credits.')]), false);
+  assert.equal(evidenceIsSufficient('What is the NASA budget?', [evidence('The approved budget is 120,000 credits.')]), false);
+  assert.equal(evidenceIsSufficient('What is the NASA budget?', [evidence('NASA approved the budget at 120,000 credits.')]), true);
+});

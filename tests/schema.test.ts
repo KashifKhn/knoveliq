@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
-import { chatBranchFamilyQuery, chatForkMessageQuery, chatListQuery, documentRevisionUpdateQuery, embeddingsUpsertQuery, migrations, missingEmbeddingsQuery, restrictedDocumentsQuery, searchChunksQuery } from '../src/database/schema.ts';
+import { chatBranchFamilyQuery, chatForkMessageQuery, chatListQuery, documentRevisionUpdateQuery, embeddingsUpsertQuery, migrations, missingEmbeddingsQuery, restrictedDocumentsQuery, searchChunksQuery, staleChunkDocumentsQuery } from '../src/database/schema.ts';
 import { decodeText, keywordQuery } from '../src/features/library/text.ts';
 
 type DB = DatabaseSync;
@@ -37,6 +37,19 @@ test('fresh install applies all migrations and reaches the latest version', () =
   }
   const providerColumns = (db.prepare('PRAGMA table_info(providers)').all() as { name: string }[]).map((row) => row.name);
   assert.ok(providerColumns.includes('format'), 'providers should carry the API format');
+  db.close();
+});
+
+test('stale chunk query finds missing chunks and older chunker versions', () => {
+  const db = open();
+  const missing = addDocument(db, 'missing.txt', 'body');
+  const old = addDocument(db, 'old.txt', 'old body');
+  const current = addDocument(db, 'current.txt', 'current body');
+  addChunks(db, old, ['legacy chunk']);
+  const insert = db.prepare('INSERT INTO chunks (document_id, seq, locator, text, chunker) VALUES (?, ?, ?, ?, ?)');
+  insert.run(current, 0, 0, 'current chunk', 'paragraph-v3');
+  const rows = db.prepare(staleChunkDocumentsQuery).all('paragraph-v3') as { id: number }[];
+  assert.deepEqual(rows.map((row) => row.id), [missing, old]);
   db.close();
 });
 

@@ -24,7 +24,9 @@ export function chunkText(text: string): Chunk[] {
   return spans.map((span, index) => {
     if (index === 0) return { seq: 0, locator: span.start, text: text.slice(span.start, span.end) };
     const previous = spans[index - 1]!;
-    const locator = tailStart(text, previous.start, previous.end);
+    const locator = previous.end - previous.start <= CHUNK_OVERLAP
+      ? span.start
+      : tailStart(text, previous.start, previous.end);
     return { seq: index, locator, text: text.slice(locator, span.end) };
   });
 }

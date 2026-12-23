@@ -27,6 +27,33 @@ export async function prepareKeywordIndex(documentId: number): Promise<number> {
   }
 }
 
+export async function reconcileChunkVersions(): Promise<number> {
+  const ids = await workspace.chunks.staleDocuments(CHUNKER_VERSION);
+  if (ids.length === 0) return 0;
+  const owner = `rechunk:${++indexSequence}`;
+  beginHeavyWork();
+  try {
+    await acquireGate(owner);
+    let changed = 0;
+    try {
+      for (const entry of ids) {
+        const row = await workspace.documents.body(entry.id);
+        if (!row) continue;
+        const list = chunkText(row.body);
+        if (list.length === 0) continue;
+        await workspace.chunks.replace(entry.id, list, CHUNKER_VERSION, row.revision);
+        changed += 1;
+      }
+    } finally {
+      releaseGate(owner);
+    }
+    if (changed > 0) void reindexEmbeddings({}).catch(() => undefined);
+    return changed;
+  } finally {
+    endHeavyWork();
+  }
+}
+
 export async function indexEmbeddings(input: { documentId: number; signal?: AbortSignal; onProgress?: (progress: IndexProgress) => void }): Promise<IndexOutcome> {
   const owner = `index:${input.documentId}:${++indexSequence}`;
   const model = await currentEmbeddingModel();
