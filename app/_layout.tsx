@@ -8,6 +8,7 @@ import { useFonts } from 'expo-font';
 import { useRouter, Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useRef, useState } from 'react';
+import { AppState } from 'react-native';
 import { ShareIntentProvider, useShareIntentContext } from 'expo-share-intent';
 import { Button, ConfirmDialog, Gem, Heading, Notice, NoticeDialog, Page } from '@/components/atelier';
 import { BootSplash } from '@/components/splash';
@@ -15,7 +16,7 @@ import { AppErrorBoundary } from '@/components/error-boundary';
 import { LockGate } from '@/components/lock-gate';
 import { ToastHost } from '@/components/toast';
 import { queueSharedFile } from '@/features/library/share';
-import { discardStaleOriginals } from '@/features/library/original';
+import { discardStaleCacheFiles } from '@/features/library/original';
 import { initializeLocalNotifications, syncScheduledNotificationsFromPreferences } from '@/features/notifications/local';
 import { useWorkspace, WorkspaceProvider } from '@/features/workspace/state';
 import { effectiveMode } from '@/features/workspace/mode';
@@ -23,6 +24,7 @@ import { workspace } from '@/database/workspace';
 import { releaseAllEngines } from '@/engines/llm';
 import { configureGateway, setOutboundRecorder } from '@/privacy/gateway';
 import { clearChatConsents } from '@/privacy/chat-consent';
+import { pauseAllDownloads, restorePausedDownloads } from '@/models/download-manager';
 import { AtelierTheme, textScaleFor, useTheme } from '@/theme';
 export default function RootLayout() {
   const [loaded, error] = useFonts({ Fraunces_500Medium, JetBrainsMono_400Regular, JetBrainsMono_500Medium, Manrope_400Regular, Manrope_500Medium, Manrope_600SemiBold });
@@ -84,11 +86,21 @@ function Root() {
     });
     return () => setOutboundRecorder(undefined);
   }, []);
-  useEffect(() => { discardStaleOriginals(); }, []);
+  useEffect(() => { discardStaleCacheFiles(); }, []);
   useEffect(() => { void initializeLocalNotifications().catch(() => undefined); }, []);
   useEffect(() => {
     if (state.status === 'ready') void syncScheduledNotificationsFromPreferences().catch(() => undefined);
   }, [state.status]);
+  const vaultId = state.status === 'ready' ? state.vaultId : null;
+  useEffect(() => {
+    if (vaultId) void restorePausedDownloads(vaultId).catch(() => undefined);
+  }, [vaultId]);
+  useEffect(() => {
+    const subscription = AppState.addEventListener('change', (next) => {
+      if (next !== 'active') void pauseAllDownloads().catch(() => undefined);
+    });
+    return () => subscription.remove();
+  }, []);
   const fontScale = state.status === 'ready' ? textScaleFor(state.textSize) : 1;
   const reduceMotion = state.status === 'ready' ? state.reduceMotion : false;
   return <AtelierTheme choice={state.status === 'ready' ? state.theme : 'system'} fontScale={fontScale} reduceMotion={reduceMotion}>

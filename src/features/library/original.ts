@@ -19,10 +19,10 @@ export function discardOriginalPdf(documentId: number, revision?: number): void 
   if (file.exists) file.delete();
 }
 
-export function discardStaleOriginals(): void {
+export function discardStaleCacheFiles(): void {
   try {
     for (const entry of new Directory(Paths.cache).list()) {
-      if (entry instanceof File && entry.name.startsWith('knoveliq-original-')) entry.delete();
+      if (entry instanceof File && entry.name.startsWith('knoveliq-')) entry.delete();
     }
   } catch {}
 }
