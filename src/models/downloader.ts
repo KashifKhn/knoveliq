@@ -20,6 +20,8 @@ export type DownloadOutcome = { status: 'complete' } | { status: 'paused'; state
 
 export type DownloadControl = { pause: () => Promise<void>; cancel: () => void };
 
+let unloadSequence = 0;
+
 const modelsDirectory = () => {
   const directory = new Directory(Paths.document, 'models');
   if (!directory.exists) directory.create({ idempotent: true });
@@ -184,7 +186,7 @@ export async function removeModel(id: string): Promise<void> {
   await llmEngine.unloadGeneration().catch(() => undefined);
   const entry = catalogEntry(id);
   if (entry?.purpose === 'embedding') {
-    const owner = 'unload:embedding';
+    const owner = `unload:embedding:${++unloadSequence}`;
     await acquireGate(owner);
     try {
       await embeddingEngine.unload().catch(() => undefined);

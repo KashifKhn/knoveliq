@@ -14,8 +14,10 @@ export class OcrError extends Error {
   }
 }
 
+let ocrSequence = 0;
+
 export async function recognizeImage(uri: string): Promise<string> {
-  const owner = 'ocr';
+  const owner = `ocr:${++ocrSequence}`;
   await acquireGate(owner);
   try {
     return await recognize(uri);

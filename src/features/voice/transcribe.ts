@@ -19,8 +19,10 @@ export class VoiceError extends Error {
   }
 }
 
+let speechSequence = 0;
+
 export async function transcribeWav(input: { modelPath: string; audioPath: string; signal?: AbortSignal }): Promise<string> {
-  const owner = 'speech';
+  const owner = `speech:${++speechSequence}`;
   await acquireGate(owner, input.signal);
   try {
     return await transcribe(input);

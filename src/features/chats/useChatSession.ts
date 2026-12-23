@@ -403,89 +403,97 @@ export function useChatSession() {
       patchMessage(input.assistantKey, { content: 'Stopped.', state: 'stopped' });
       return;
     }
-    try {
-      await llmEngine.ensureLoaded(entry);
-    } catch (error) {
-      patchMessage(input.assistantKey, {
-        content: error instanceof Error ? error.message : 'The model could not be loaded.',
-        state: 'failed',
-      });
-      return;
-    }
-    if (input.signal.aborted) {
-      patchMessage(input.assistantKey, { content: 'Stopped.', state: 'stopped' });
-      return;
-    }
-    const budget = contextCharBudget(entry.context, generationSettings.current.maxTokens);
-    let spec;
-    let evidence;
-    try {
-      ({ spec, evidence } = await fitPromptToTokens({
-        history: fitHistory(input.prior, Math.floor(budget * 0.35)),
-        evidence: fitEvidence(input.plan.evidence, Math.floor(budget * 0.6)),
-        build: (history, evidence) => buildPrompt(entry.template, {
-          mode: modeRef.current,
-          history,
-          question: input.question,
-          evidence,
-          system: personaRef.current?.body,
-          memory: memoryRef.current.map((fact) => fact.body),
-        }),
-        count: (prompt) => llmEngine.countTokens(prompt),
-        maxTokens: Math.max(256, entry.context - generationSettings.current.maxTokens - 64),
-      }));
-    } catch (error) {
-      patchMessage(input.assistantKey, {
-        content: error instanceof Error ? error.message : 'The prompt did not fit the model context.',
-        state: 'failed',
-      });
-      return;
-    }
     const restrictedInputs = Boolean(personaRef.current?.restricted)
       || memoryRef.current.some((fact) => fact.restricted)
       || historyHasRestricted(input.prior);
-    beginStream(input.assistantKey);
     try {
-      const text = await llmEngine.generate({
-        prompt: spec.prompt,
-        stops: spec.stops,
-        maxTokens: generationSettings.current.maxTokens,
-        temperature: generationSettings.current.temperature,
-        topP: generationSettings.current.topP,
-        signal: input.signal,
-        onToken: (token) => { pendingRef.current += token; },
-      });
-      const streamed = contentRef.current.length > text.length ? contentRef.current : text;
-      const cited = applyCitations(streamed, evidence, input.plan.localOnly);
-      const restricted = answerRestriction(evidence, input.plan.localOnly, cited, restrictedInputs);
-      const state: MessageRow['state'] = input.signal.aborted ? 'stopped' : 'complete';
-      patchMessage(input.assistantKey, {
-        content: cited.content,
-        state,
-        model: entry.id,
-        destination: 'local',
-        restricted,
-        evidence: cited.used,
-        retrieved: evidence,
-        unverified: cited.unverified,
-      });
-      await persistFinal(input.assistantKey, { role: 'assistant', content: cited.content, state, model: entry.id, destination: 'local', restricted, evidence: cited.used, retrieved: evidence });
+      await llmEngine.withGenerationLease(entry, async (lease) => {
+        if (input.signal.aborted) {
+          patchMessage(input.assistantKey, { content: 'Stopped.', state: 'stopped' });
+          return;
+        }
+        const budget = contextCharBudget(entry.context, generationSettings.current.maxTokens);
+        let spec;
+        let evidence;
+        try {
+          ({ spec, evidence } = await fitPromptToTokens({
+            history: fitHistory(input.prior, Math.floor(budget * 0.35)),
+            evidence: fitEvidence(input.plan.evidence, Math.floor(budget * 0.6)),
+            build: (history, evidence) => buildPrompt(entry.template, {
+              mode: modeRef.current,
+              history,
+              question: input.question,
+              evidence,
+              system: personaRef.current?.body,
+              memory: memoryRef.current.map((fact) => fact.body),
+            }),
+            count: (prompt) => lease.countTokens(prompt),
+            maxTokens: Math.max(256, entry.context - generationSettings.current.maxTokens - 64),
+          }));
+        } catch (error) {
+          if (input.signal.aborted) {
+            patchMessage(input.assistantKey, { content: 'Stopped.', state: 'stopped' });
+            return;
+          }
+          patchMessage(input.assistantKey, {
+            content: error instanceof Error ? error.message : 'The prompt did not fit the model context.',
+            state: 'failed',
+          });
+          return;
+        }
+        beginStream(input.assistantKey);
+        try {
+          const text = await lease.generate({
+            prompt: spec.prompt,
+            stops: spec.stops,
+            maxTokens: generationSettings.current.maxTokens,
+            temperature: generationSettings.current.temperature,
+            topP: generationSettings.current.topP,
+            signal: input.signal,
+            onToken: (token) => { pendingRef.current += token; },
+          });
+          const streamed = contentRef.current.length > text.length ? contentRef.current : text;
+          const cited = applyCitations(streamed, evidence, input.plan.localOnly);
+          const restricted = answerRestriction(evidence, input.plan.localOnly, cited, restrictedInputs);
+          const state: MessageRow['state'] = input.signal.aborted ? 'stopped' : 'complete';
+          patchMessage(input.assistantKey, {
+            content: cited.content,
+            state,
+            model: entry.id,
+            destination: 'local',
+            restricted,
+            evidence: cited.used,
+            retrieved: evidence,
+            unverified: cited.unverified,
+          });
+          await persistFinal(input.assistantKey, { role: 'assistant', content: cited.content, state, model: entry.id, destination: 'local', restricted, evidence: cited.used, retrieved: evidence });
+        } catch (error) {
+          if (input.signal.aborted) {
+            const partial = contentRef.current.trim();
+            const content = partial || 'Stopped.';
+            const restricted = restrictedInputs || evidence.some((item) => input.plan.localOnly.has(item.documentId));
+            patchMessage(input.assistantKey, { state: 'stopped', content, restricted, retrieved: evidence });
+            await persistFinal(input.assistantKey, { role: 'assistant', content, state: 'stopped', model: entry.id, destination: 'local', restricted, evidence: [], retrieved: evidence });
+          } else {
+            patchMessage(input.assistantKey, {
+              state: 'failed',
+              content: error instanceof Error && error.message ? error.message : 'Generation failed.',
+            });
+            await persistFinal(input.assistantKey, { role: 'assistant', content: error instanceof Error ? error.message : 'Generation failed.', state: 'failed', model: entry.id, destination: 'local', restricted: false, evidence: [], retrieved: [] });
+          }
+        } finally {
+          endStream();
+        }
+      }, input.signal);
     } catch (error) {
       if (input.signal.aborted) {
-        const partial = contentRef.current.trim();
-        const content = partial || 'Stopped.';
-        const restricted = restrictedInputs || evidence.some((item) => input.plan.localOnly.has(item.documentId));
-        patchMessage(input.assistantKey, { state: 'stopped', content, restricted, retrieved: evidence });
-        await persistFinal(input.assistantKey, { role: 'assistant', content, state: 'stopped', model: entry.id, destination: 'local', restricted, evidence: [], retrieved: evidence });
+        patchMessage(input.assistantKey, { content: 'Stopped.', state: 'stopped' });
       } else {
         patchMessage(input.assistantKey, {
+          content: error instanceof Error ? error.message : 'The model could not be loaded.',
           state: 'failed',
-          content: error instanceof Error && error.message ? error.message : 'Generation failed.',
         });
-        await persistFinal(input.assistantKey, { role: 'assistant', content: error instanceof Error ? error.message : 'Generation failed.', state: 'failed', model: entry.id, destination: 'local', restricted: false, evidence: [], retrieved: [] });
       }
-    } finally {
-      endStream();
     }
   }, [beginStream, endStream, generationEntry, patchMessage, persistFinal]);
 
