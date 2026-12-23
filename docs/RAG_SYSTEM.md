@@ -76,7 +76,7 @@ Evaluate HNSW or another ANN index only after a measured large-library bottlenec
 
 ## Release position
 
-Native scalar cosine is the right first production step and is now wired with a safe fallback. It does not fix retrieval quality, citation support or privacy inheritance by itself. Keep the local-only pilot until the P0 items in the team brief are complete, and do not re-enable remote AI by flipping the pilot flag without re-testing the outbound boundary.
+Native scalar cosine is the right first production step and is now wired with a safe fallback. It does not fix retrieval quality, citation support or privacy inheritance by itself. Remote AI is enabled with mode/provider/key-binding approval and excludes local-only material before preview; controlled-endpoint and physical-device validation remain release gates.
 
 ## References
 

@@ -1,5 +1,3 @@
-import { CHUNK_OVERLAP } from './chunker.ts';
-
 const TERM = /[\p{L}\p{N}\p{M}]+/gu;
 
 export type Excerpt = { text: string; start: number; end: number };
@@ -28,9 +26,14 @@ export function excerptAroundQuery(text: string, query: string, limit: number): 
     const space = text.lastIndexOf(' ', end);
     if (space > center) end = space;
   }
+  const raw = text.slice(start, end);
+  const trimmed = raw.trim();
+  if (!trimmed) return { text: '', start, end: start };
+  start += raw.length - raw.trimStart().length;
+  end = start + trimmed.length;
   const prefix = start > 0 ? '…' : '';
   const suffix = end < text.length ? '…' : '';
-  return { text: `${prefix}${text.slice(start, end).trim()}${suffix}`, start, end };
+  return { text: `${prefix}${trimmed}${suffix}`, start, end };
 }
 
 export function excerptBody(excerpt: string): string {
@@ -42,7 +45,7 @@ export function chunkExcerpt(body: string, query: string, locator: number, chunk
     const excerpt = excerptAroundQuery(chunkText, query, limit);
     return { text: excerpt.text, start: locator + excerpt.start, end: locator + excerpt.end };
   }
-  const windowStart = Math.max(0, locator - CHUNK_OVERLAP);
+  const windowStart = Math.max(0, locator);
   const windowEnd = Math.min(body.length, locator + chunkText.length);
   const excerpt = excerptAroundQuery(body.slice(windowStart, windowEnd), query, limit);
   return { text: excerpt.text, start: windowStart + excerpt.start, end: windowStart + excerpt.end };

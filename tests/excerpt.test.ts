@@ -18,6 +18,14 @@ test('returns the original text and full span when it already fits', () => {
   assert.deepEqual(excerpt, { text: short, start: 0, end: short.length });
 });
 
+test('trimmed excerpts keep start and end aligned to their text', () => {
+  const text = `   ${'space '.repeat(120)}   the answer is zirconium   ${'tail '.repeat(120)}`;
+  const excerpt = excerptAroundQuery(text, 'zirconium', 300);
+  const needle = excerpt.text.replace(/^…/, '').replace(/…$/, '').trim();
+  assert.equal(text.slice(excerpt.start, excerpt.end), needle);
+  assert.ok(excerpt.text.includes('zirconium'));
+});
+
 test('falls back to a bounded prefix when no query term appears', () => {
   const excerpt = excerptAroundQuery(body, 'unmentioned', 700);
   assert.ok(excerpt.text.length <= 702);

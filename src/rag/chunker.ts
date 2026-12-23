@@ -1,6 +1,6 @@
 export const CHUNK_TARGET = 900;
 export const CHUNK_OVERLAP = 120;
-export const CHUNKER_VERSION = 'paragraph-v2';
+export const CHUNKER_VERSION = 'paragraph-v3';
 
 export type Chunk = { seq: number; locator: number; text: string };
 
@@ -9,28 +9,23 @@ type Segment = { start: number; text: string };
 export function chunkText(text: string): Chunk[] {
   const segments: Segment[] = [];
   for (const paragraph of paragraphs(text)) segments.push(...bounded(paragraph));
-  const chunks: Segment[] = [];
-  let current: string[] = [];
-  let start = 0;
-  let length = 0;
-  const flush = () => {
-    if (current.length === 0) return;
-    chunks.push({ start, text: current.join('\n') });
-    current = [];
-    length = 0;
-  };
+  const spans: { start: number; end: number }[] = [];
+  let current: { start: number; end: number } | null = null;
   for (const segment of segments) {
-    if (length > 0 && length + segment.text.length + 1 > CHUNK_TARGET) flush();
-    if (length === 0) start = segment.start;
-    current.push(segment.text);
-    length += segment.text.length + 1;
+    const end = segment.start + segment.text.length;
+    if (current && end - current.start > CHUNK_TARGET) {
+      spans.push(current);
+      current = null;
+    }
+    if (!current) current = { start: segment.start, end };
+    else current.end = end;
   }
-  flush();
-  return chunks.map((chunk, index) => {
-    const previous = chunks[index - 1];
-    if (index === 0 || !previous) return { seq: index, locator: chunk.start, text: chunk.text };
-    const tail = overlap(previous.text);
-    return { seq: index, locator: chunk.start, text: `${tail}${tail ? '\n' : ''}${chunk.text}` };
+  if (current) spans.push(current);
+  return spans.map((span, index) => {
+    if (index === 0) return { seq: 0, locator: span.start, text: text.slice(span.start, span.end) };
+    const previous = spans[index - 1]!;
+    const locator = tailStart(text, previous.start, previous.end);
+    return { seq: index, locator, text: text.slice(locator, span.end) };
   });
 }
 
@@ -53,55 +48,41 @@ function push(result: Segment[], text: string, start: number) {
 
 function bounded(paragraph: Segment): Segment[] {
   if (paragraph.text.length <= CHUNK_TARGET) return [paragraph];
-  const sentences = paragraph.text.match(/[^.!?…\n]+(?:[.!?…]+["')\]]*|\n|$)/g) ?? [paragraph.text];
+  const text = paragraph.text;
   const segments: Segment[] = [];
-  let current = '';
-  for (const sentence of sentences) {
-    if (current.length > 0 && current.length + sentence.length > CHUNK_TARGET) {
-      segments.push({ start: paragraph.start, text: current.trim() });
-      current = tail(current);
-    }
-    if (sentence.length > CHUNK_TARGET) {
-      for (const piece of windows(sentence)) {
-        if (current.length + piece.length > CHUNK_TARGET && current.trim()) {
-          segments.push({ start: paragraph.start, text: current.trim() });
-          current = tail(current);
-        }
-        current = `${current} ${piece}`.trim();
-      }
-      continue;
-    }
-    current = `${current} ${sentence}`.trim();
+  let cursor = 0;
+  while (cursor < text.length) {
+    while (cursor < text.length && /\s/.test(text[cursor]!)) cursor += 1;
+    if (cursor >= text.length) break;
+    const maxEnd = Math.min(text.length, cursor + CHUNK_TARGET);
+    const end = maxEnd >= text.length ? text.length : cutPoint(text, cursor, maxEnd);
+    let trimmedEnd = end;
+    while (trimmedEnd > cursor && /\s/.test(text[trimmedEnd - 1]!)) trimmedEnd -= 1;
+    if (trimmedEnd > cursor) segments.push({ start: paragraph.start + cursor, text: text.slice(cursor, trimmedEnd) });
+    cursor = end;
   }
-  if (current.trim()) segments.push({ start: paragraph.start, text: current.trim() });
   return segments;
 }
 
-function windows(sentence: string): string[] {
-  const words = sentence.split(/\s+/);
-  const pieces: string[] = [];
-  let current: string[] = [];
-  let length = 0;
-  for (const word of words) {
-    if (length > 0 && length + word.length + 1 > CHUNK_TARGET) {
-      pieces.push(current.join(' '));
-      current = tail(current.join(' ')).split(/\s+/).filter(Boolean);
-      length = current.join(' ').length;
-    }
-    current.push(word);
-    length += word.length + 1;
+function cutPoint(text: string, start: number, maxEnd: number): number {
+  let fallback = -1;
+  for (let index = maxEnd; index > start + 1; index -= 1) {
+    if (!/\s/.test(text[index] ?? '')) continue;
+    if (fallback < 0) fallback = index;
+    const previous = text[index - 1]!;
+    if (previous === '\n' || /[.!?…]/.test(previous)) return index;
   }
-  if (current.length > 0) pieces.push(current.join(' '));
-  return pieces;
+  return fallback > start + 1 ? fallback : maxEnd;
 }
 
-function overlap(text: string): string {
-  if (text.length <= CHUNK_OVERLAP) return text;
-  const slice = text.slice(-CHUNK_OVERLAP);
-  const space = slice.indexOf(' ');
-  return (space === -1 ? slice : slice.slice(space + 1)).trim();
-}
-
-function tail(text: string): string {
-  return overlap(text) ? `${overlap(text)} ` : '';
+function tailStart(text: string, start: number, end: number): number {
+  if (end - start <= CHUNK_OVERLAP) return start;
+  const wanted = end - CHUNK_OVERLAP;
+  for (let index = wanted; index < end; index += 1) {
+    if (!/\s/.test(text[index]!)) continue;
+    let next = index + 1;
+    while (next < end && /\s/.test(text[next]!)) next += 1;
+    return next < end ? next : wanted;
+  }
+  return wanted;
 }

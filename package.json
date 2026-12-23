@@ -13,6 +13,8 @@
     "typecheck": "tsc --noEmit",
     "test": "node --test tests/*.test.ts",
     "eval:rag": "node benchmarks/rag/evaluate.ts",
+    "eval:rag:quality": "node benchmarks/rag/evaluate-quality.ts",
+    "bench:rag:large": "node benchmarks/rag/benchmark-large.ts",
     "android:smoke": "node scripts/android-smoke.mjs"
   },
   "dependencies": {

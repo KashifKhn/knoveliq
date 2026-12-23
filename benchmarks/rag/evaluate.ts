@@ -1,55 +1,9 @@
-import { chunkText } from '../../src/rag/chunker.ts';
 import { chunkExcerpt } from '../../src/rag/excerpt.ts';
-import { keywordQuery } from '../../src/features/library/text.ts';
 import { evidenceIsSufficient } from '../../src/rag/sufficiency.ts';
-import type { Evidence } from '../../src/rag/citations.ts';
 import { evalDocs, evalQuestions } from './corpus.ts';
+import { buildChunks, evidenceFor, rankQuestion } from './harness.ts';
 
-type ChunkHit = { documentId: number; documentName: string; body: string; seq: number; locator: number; text: string };
-
-const chunks: ChunkHit[] = evalDocs.flatMap((doc) => chunkText(doc.body).map((chunk) => ({
-  documentId: doc.id,
-  documentName: doc.name,
-  body: doc.body,
-  seq: chunk.seq,
-  locator: chunk.locator,
-  text: chunk.text,
-})));
-
-function queryTerms(question: string): string[] {
-  return keywordQuery(question)
-    .split(/\s+OR\s+/)
-    .map((term) => term.replace(/^"|"$/g, '').toLowerCase())
-    .filter((term) => term.length > 0 && term !== 'or');
-}
-
-function rank(question: string): ChunkHit[] {
-  const terms = queryTerms(question);
-  if (terms.length === 0) return [];
-  return chunks
-    .map((chunk) => {
-      const haystack = chunk.text.toLowerCase();
-      const score = terms.reduce((total, term) => total + (haystack.includes(term) ? 1 : 0), 0);
-      return { chunk, score };
-    })
-    .filter((entry) => entry.score > 0)
-    .sort((a, b) => b.score - a.score || a.chunk.documentId - b.chunk.documentId || a.chunk.seq - b.chunk.seq)
-    .map((entry) => entry.chunk);
-}
-
-function evidenceFor(question: string, hits: readonly ChunkHit[]): Evidence[] {
-  return hits.map((hit, index) => {
-    const excerpt = chunkExcerpt(hit.body, question, hit.locator, hit.text, 1200);
-    return {
-      id: `S${index + 1}`,
-      documentId: hit.documentId,
-      documentName: hit.documentName,
-      locator: excerpt.start,
-      end: excerpt.end,
-      excerpt: excerpt.text,
-    };
-  });
-}
+const chunks = buildChunks(evalDocs);
 
 let recall1 = 0;
 let recall3 = 0;
@@ -60,7 +14,7 @@ let abstainTotal = 0;
 const rows: string[] = [];
 
 for (const item of evalQuestions) {
-  const hits = rank(item.question);
+  const hits = rankQuestion(item.question, chunks);
   const top = hits.slice(0, 3);
   const answerable = item.documentId !== null;
   const hit1 = answerable && top[0]?.documentId === item.documentId;
